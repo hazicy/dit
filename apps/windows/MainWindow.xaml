@@ -21,6 +21,11 @@
                 <TextBlock x:Name="Status" Text="未连接" Style="{ThemeResource SubtitleTextBlockStyle}"/>
               </StackPanel>
               <ComboBox x:Name="Picker" Header="代理节点" PlaceholderText="请先添加订阅" HorizontalAlignment="Stretch"/>
+              <ComboBox x:Name="ModePicker" Header="分流模式" HorizontalAlignment="Stretch">
+                <ComboBoxItem Content="全局" Tag="global"/>
+                <ComboBoxItem Content="规则（内网直连）" Tag="rule"/>
+                <ComboBoxItem Content="直连" Tag="direct"/>
+              </ComboBox>
               <Button x:Name="Toggle" Content="连接" Style="{ThemeResource AccentButtonStyle}" HorizontalAlignment="Stretch" Height="44"/>
               <TextBlock Text="HTTP / SOCKS5   ·   127.0.0.1:2080" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
             </StackPanel>
@@ -34,12 +39,16 @@
               <StackPanel Spacing="8"><TextBlock Text="↑  上传"/><TextBlock x:Name="Up" Text="—" Style="{ThemeResource SubtitleTextBlockStyle}"/><TextBlock x:Name="UpTotal" Text="本次 —"/></StackPanel>
             </Border>
           </Grid>
-          <TextBlock Text="请在应用中设置上方代理地址。dit 不会修改系统代理。" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+          <TextBlock Text="连接后自动启用系统代理（127.0.0.1:2080），断开或退出时自动恢复。" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
         </StackPanel>
         <StackPanel x:Name="NodesPage" Visibility="Collapsed" Spacing="14">
           <TextBox x:Name="Search" PlaceholderText="搜索名称、协议或订阅"/>
           <ListView x:Name="Nodes" MaxHeight="380" SelectionMode="Single"/>
-          <Button x:Name="Choose" Content="使用所选节点" Style="{ThemeResource AccentButtonStyle}"/>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button x:Name="Choose" Content="使用所选节点" Style="{ThemeResource AccentButtonStyle}"/>
+            <Button x:Name="PingButton" Content="测速"/>
+            <TextBlock x:Name="DelayText" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+          </StackPanel>
         </StackPanel>
         <StackPanel x:Name="Subscriptions" Visibility="Collapsed" Spacing="14">
           <ComboBox x:Name="Feeds" Header="已有订阅" HorizontalAlignment="Stretch" PlaceholderText="暂无订阅"/>

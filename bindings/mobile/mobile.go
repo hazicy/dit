@@ -122,6 +122,14 @@ func (c *Client) SetRoutingMode(mode string) error {
 	return c.app.SetRoutingMode(routing.Mode(mode))
 }
 
+func (c *Client) SelectedNode() int64 {
+	return c.app.SelectedNode()
+}
+
+func (c *Client) SetSelectedNode(node int64) error {
+	return c.app.SetSelectedNode(node)
+}
+
 // TrafficSnapshot is a gomobile-compatible traffic counter snapshot.
 type TrafficSnapshot struct {
 	Upload   int64

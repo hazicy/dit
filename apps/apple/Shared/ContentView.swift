@@ -40,6 +40,16 @@ struct ContentView: View {
                     }
                     .disabled(store.isConnected || store.busy)
 
+                    Picker("分流模式", selection: Binding(
+                        get: { store.routingMode },
+                        set: { store.setRoutingMode($0) }
+                    )) {
+                        Text("全局").tag("global")
+                        Text("规则（内网直连）").tag("rule")
+                        Text("直连").tag("direct")
+                    }
+                    .disabled(store.isConnected || store.busy)
+
                     Button {
                         Task { await store.toggleConnection() }
                     } label: {
@@ -66,6 +76,15 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
+                    if let ms = store.delays[node.id] {
+                        Text(ms > 0 ? "\(ms) ms" : "超时")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("测速") {
+                        Task { await store.testDelay(for: node.id) }
+                    }
+                    .buttonStyle(.borderless)
                     if store.selectedNodeID == node.id {
                         Image(systemName: "checkmark").foregroundStyle(.tint)
                     }

@@ -91,6 +91,39 @@ func dit_set_mode(mode *C.char) C.int {
 	return 0
 }
 
+//export dit_get_mode
+func dit_get_mode() *C.char {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return C.CString("global")
+	}
+	return C.CString(string(a.RoutingMode()))
+}
+
+//export dit_selected_node
+func dit_selected_node() C.longlong {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return 0
+	}
+	return C.longlong(a.SelectedNode())
+}
+
+//export dit_set_selected_node
+func dit_set_selected_node(node C.longlong) C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.SetSelectedNode(int64(node)) != nil {
+		return -1
+	}
+	return 0
+}
+
 //export dit_delay
 func dit_delay(node C.longlong) C.longlong {
 	mu.Lock()

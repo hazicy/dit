@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net"
+	"strconv"
 	"sync"
 )
 
@@ -118,6 +119,19 @@ func (a *App) SetRoutingMode(mode routing.Mode) error {
 	return nil
 }
 
+func (a *App) SelectedNode() int64 {
+	raw, ok, err := a.store.GetSetting("selected_node")
+	if err != nil || !ok {
+		return 0
+	}
+	id, _ := strconv.ParseInt(raw, 10, 64)
+	return id
+}
+
+func (a *App) SetSelectedNode(nodeID int64) error {
+	return a.store.SetSetting("selected_node", strconv.FormatInt(nodeID, 10))
+}
+
 func (a *App) TestDelay(ctx context.Context, nodeID int64) (int64, error) {
 	node, err := a.store.GetNode(nodeID)
 	if err != nil {
@@ -209,6 +223,7 @@ func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {
 	a.mu.Lock()
 	a.nodeID = nodeID
 	a.mu.Unlock()
+	_ = a.SetSelectedNode(nodeID)
 	a.logger.Info("connected")
 	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnected, NodeID: nodeID})
 	return nil

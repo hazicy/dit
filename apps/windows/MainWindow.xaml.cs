@@ -42,8 +42,21 @@ public sealed partial class MainWindow : Window
         tray.Visible = true;
         action.Click += (_, _) => DispatcherQueue.TryEnqueue(() => ChangeConnection());
         Toggle.Click += (_, _) => ChangeConnection();
-        Picker.SelectionChanged += (_, _) => UpdateControls();
-        Nodes.SelectionChanged += (_, _) => UpdateControls();
+        Picker.SelectionChanged += (_, _) => {
+            if (Picker.SelectedItem is Node n) DitCore.dit_set_selected_node(n.Id);
+            UpdateControls();
+        };
+        ModePicker.SelectionChanged += (_, _) => {
+            if (ModePicker.SelectedItem is ComboBoxItem item && item.Tag is string m)
+                DitCore.dit_set_mode(m);
+        };
+        Nodes.SelectionChanged += (_, _) => { DelayText.Text = ""; UpdateControls(); };
+        PingButton.Click += async (_, _) => {
+            if (Nodes.SelectedItem is not Node selected) return;
+            DelayText.Text = "测速中…";
+            var ms = await DitCore.Delay(selected.Id);
+            if (!closed) DelayText.Text = ms > 0 ? $"{ms} ms" : "超时";
+        };
         Search.TextChanged += (_, _) => Filter();
         Choose.Click += (_, _) => {
             if (Nodes.SelectedItem is not Node selected) return;
@@ -74,6 +87,8 @@ public sealed partial class MainWindow : Window
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "dit");
         var binary = Environment.GetEnvironmentVariable("DIT_ENGINE") ?? Path.Combine(AppContext.BaseDirectory,"mihomo.exe");
         if (DitCore.dit_init(binary, root) != 0) throw new InvalidOperationException("无法初始化 dit");
+        var savedMode = DitCore.GetMode();
+        ModePicker.SelectedItem = ModePicker.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string?)i.Tag == savedMode) ?? ModePicker.Items[0];
         Modify("list");
     }
 
@@ -82,10 +97,10 @@ public sealed partial class MainWindow : Window
 
     void UpdateControls()
     {
-        Picker.IsEnabled = !busy && !running;
+        Picker.IsEnabled = ModePicker.IsEnabled = !busy && !running;
         Toggle.IsEnabled = action.Enabled = !busy && (running || Picker.SelectedItem != null);
         Toggle.Content = action.Text = running ? "断开连接" : "连接";
-        Choose.IsEnabled = !busy && Nodes.SelectedItem != null;
+        Choose.IsEnabled = PingButton.IsEnabled = !busy && Nodes.SelectedItem != null;
         Choose.Content = running ? "切换并重新连接" : "使用所选节点";
         Add.IsEnabled = Import.IsEnabled = !busy && !running;
         Refresh.IsEnabled = Remove.IsEnabled = !busy && !running && Feeds.SelectedItem != null;
@@ -118,10 +133,11 @@ public sealed partial class MainWindow : Window
             throw new InvalidOperationException("名称已存在，请更换名称或更新现有订阅。");
         var source = op == "subscribe" ? Source.Password.Trim() : op == "import" ? Links.Text : "";
         var prior = Picker.SelectedItem as Node;
+        var savedId = prior?.Id ?? DitCore.dit_selected_node();
         nodes = await DitCore.Request(new { op, id, source });
         if (closed) return;
         Picker.ItemsSource = nodes;
-        Picker.SelectedItem = nodes.FirstOrDefault(n => n.Id == prior?.Id) ?? nodes.FirstOrDefault();
+        Picker.SelectedItem = nodes.FirstOrDefault(n => n.Id == savedId) ?? nodes.FirstOrDefault();
         var feeds = nodes.Select(n => n.Subscription).Distinct().ToArray();
         Feeds.ItemsSource = feeds;
         Feeds.SelectedItem = feeds.FirstOrDefault(f => f == id) ?? feeds.FirstOrDefault();

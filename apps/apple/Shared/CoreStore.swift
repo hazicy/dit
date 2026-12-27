@@ -17,7 +17,13 @@ final class CoreStore {
     static let tunnelBundleID = "app.dit.client.tunnel"
 
     var nodes: [Node] = []
-    var selectedNodeID: Int64?
+    var selectedNodeID: Int64? {
+        didSet {
+            if let id = selectedNodeID { try? client?.setSelectedNode(id) }
+        }
+    }
+    var routingMode: String = "global"
+    var delays: [Int64: Int64] = [:]
     var vpnStatus: NEVPNStatus = .disconnected
     var errorMessage: String?
     var busy = false
@@ -39,6 +45,10 @@ final class CoreStore {
             var err: NSError?
             client = MobileOpen(root, &err)
             if let err { throw err }
+            routingMode = client?.routingMode() ?? "global"
+            if let saved = client?.selectedNode(), saved > 0 {
+                selectedNodeID = saved
+            }
             try reloadNodes()
             try await loadTunnelManager()
         } catch {
@@ -83,6 +93,25 @@ final class CoreStore {
             try self.client?.remove(id)
             try self.reloadNodes()
         }
+    }
+
+    func setRoutingMode(_ mode: String) {
+        do {
+            try client?.setRoutingMode(mode)
+            routingMode = mode
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func testDelay(for nodeID: Int64) async {
+        guard let client else { return }
+        let ms: Int64 = await Task.detached {
+            var val: Int64 = -1
+            try? client.testDelay(nodeID, ret0_: &val)
+            return val
+        }.value
+        delays[nodeID] = ms
     }
 
     func toggleConnection() async {

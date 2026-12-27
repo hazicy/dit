@@ -34,6 +34,15 @@ internal static class DitCore
     internal static extern int dit_set_mode([MarshalAs(UnmanagedType.LPUTF8Str)] string mode);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr dit_get_mode();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern long dit_selected_node();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_set_selected_node(long node);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern long dit_delay(long node);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -44,6 +53,15 @@ internal static class DitCore
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern void dit_free(IntPtr ptr);
+
+    internal static string GetMode()
+    {
+        var ptr = dit_get_mode();
+        try { return Marshal.PtrToStringUTF8(ptr) ?? "global"; }
+        finally { dit_free(ptr); }
+    }
+
+    internal static Task<long> Delay(long nodeId) => Task.Run(() => dit_delay(nodeId));
 
     internal static Task ConnectNode(long nodeId) => Task.Run(() =>
     {
