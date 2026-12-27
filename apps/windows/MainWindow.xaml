@@ -7,15 +7,25 @@
         <MicaBackdrop Kind="BaseAlt"/>
     </Window.SystemBackdrop>
 
-    <NavigationView
-        x:Name="Nav"
-        IsBackButtonVisible="Collapsed"
-        IsSettingsVisible="False"
-        OpenPaneLength="172"
-        CompactModeThresholdWidth="520"
-        ExpandedModeThresholdWidth="640"
-        PaneDisplayMode="Auto"
-        PaneTitle="dit">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="AppTitleBar" Padding="16,0" VerticalAlignment="Stretch">
+            <TextBlock Text="dit" Style="{StaticResource DitCaptionStyle}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </Grid>
+
+        <NavigationView
+            x:Name="Nav"
+            Grid.Row="1"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            OpenPaneLength="172"
+            CompactModeThresholdWidth="520"
+            ExpandedModeThresholdWidth="640"
+            PaneDisplayMode="Auto">
 
         <NavigationView.MenuItems>
             <NavigationViewItem Content="仪表" Icon="Home"/>
@@ -24,7 +34,7 @@
             <NavigationViewItem Content="设置" Icon="Setting"/>
         </NavigationView.MenuItems>
 
-        <Grid Padding="20,38,20,16" RowSpacing="10">
+        <Grid Padding="20,16,20,16" RowSpacing="10">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -259,5 +269,6 @@
                 </ScrollViewer>
             </Grid>
         </Grid>
-    </NavigationView>
+        </NavigationView>
+    </Grid>
 </Window>
