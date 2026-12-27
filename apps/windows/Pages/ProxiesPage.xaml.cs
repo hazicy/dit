@@ -15,21 +15,26 @@ internal sealed class ProxyCardItem
     public string TypeLabel { get; }
     public string DelayText { get; }
     public Brush DelayBrush { get; }
+    public Brush CardBackground { get; }
+    public Brush CardBorderBrush { get; }
 
-    public ProxyCardItem(string name, string typeLabel, string delayText, Brush delayBrush)
+    public ProxyCardItem(string name, string typeLabel, string delayText, Brush delayBrush, Brush cardBackground, Brush cardBorderBrush)
     {
         Name = name;
         TypeLabel = typeLabel;
         DelayText = delayText;
         DelayBrush = delayBrush;
+        CardBackground = cardBackground;
+        CardBorderBrush = cardBorderBrush;
     }
 }
 
 internal sealed class ProxyGroupItem
 {
     public string Name { get; }
-    public string Type { get; }
+    public string MetaLabel { get; }
     public string Now { get; }
+    public Visibility NowVisibility => !string.IsNullOrEmpty(Now) ? Visibility.Visible : Visibility.Collapsed;
     public ImageSource? IconSource { get; }
     public Visibility IconVisibility => IconSource != null ? Visibility.Visible : Visibility.Collapsed;
     public bool IsExpanded { get; }
@@ -39,7 +44,7 @@ internal sealed class ProxyGroupItem
     public ProxyGroupItem(ProxyGroup group, bool expanded, ProxyCardItem[] cards)
     {
         Name = group.Name;
-        Type = group.Type;
+        MetaLabel = $"{group.Type} · {cards.Length}";
         Now = group.Now;
         IsExpanded = expanded;
         Cards = cards;
@@ -116,7 +121,10 @@ public sealed partial class ProxiesPage : UserControl
                         delayBrush = (Brush)res[ms <= 0 ? "DitStatusMutedBrush" : ms < 150 ? "DitStatusSuccessBrush" : ms < 400 ? "DitStatusWarningBrush" : "DitStatusDangerBrush"];
                     }
                 }
-                return new ProxyCardItem(member, typeLabel, delayText, delayBrush);
+                var isSelected = member == grp.Now;
+                var cardBg = (Brush)res[isSelected ? "DitGroupBadgeBgBrush" : "DitSurfaceCardBrush"];
+                var cardBorder = (Brush)res[isSelected ? "DitGroupBadgeFgBrush" : "DitBorderSubtleBrush"];
+                return new ProxyCardItem(member, typeLabel, delayText, delayBrush, cardBg, cardBorder);
             }).ToArray();
 
             var expanded = expandedGroups.Contains(grp.Name) || !string.IsNullOrEmpty(query);
@@ -124,6 +132,16 @@ public sealed partial class ProxiesPage : UserControl
         }
 
         GroupsRepeater.ItemsSource = items;
+        if (items.Count == 0)
+        {
+            EmptyStateText.Text = string.IsNullOrEmpty(query) ? "暂无代理分组" : "未找到匹配的节点";
+            EmptyStateSubText.Text = string.IsNullOrEmpty(query) ? "请先在「订阅」页添加订阅" : $"没有包含 “{query}” 的分组或节点";
+            EmptyState.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            EmptyState.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void Group_Expanding(Expander sender, ExpanderExpandingEventArgs args)

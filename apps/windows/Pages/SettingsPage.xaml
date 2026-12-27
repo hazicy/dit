@@ -11,7 +11,7 @@
         <TextBlock Text="设置" Style="{StaticResource DitPageTitleStyle}"/>
 
         <ScrollViewer Grid.Row="1">
-            <StackPanel Spacing="16" MaxWidth="680" HorizontalAlignment="Left">
+            <StackPanel Spacing="16">
                 <StackPanel Spacing="6">
                     <TextBlock Text="流量接管" Style="{StaticResource DitSectionTitleStyle}"/>
                     <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">

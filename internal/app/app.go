@@ -200,6 +200,24 @@ func (a *App) SetSelectedNode(nodeID int64) error {
 	return a.store.SetSetting("selected_node", strconv.FormatInt(nodeID, 10))
 }
 
+func (a *App) Pref(key string) (string, bool) {
+	if key == "" {
+		return "", false
+	}
+	val, ok, err := a.store.GetSetting("pref:" + key)
+	if err != nil || !ok {
+		return "", false
+	}
+	return val, true
+}
+
+func (a *App) SetPref(key, value string) error {
+	if key == "" {
+		return errors.New("invalid preference key")
+	}
+	return a.store.SetSetting("pref:"+key, value)
+}
+
 func (a *App) TUNEnabled() bool {
 	val, ok, err := a.store.GetSetting("tun_enabled")
 	return err == nil && ok && val == "1"

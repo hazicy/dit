@@ -189,6 +189,32 @@ func dit_get_mode() *C.char {
 	return C.CString(string(a.RoutingMode()))
 }
 
+//export dit_get_setting
+func dit_get_setting(key *C.char) *C.char {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return C.CString("")
+	}
+	val, ok := a.Pref(C.GoString(key))
+	if !ok {
+		return C.CString("")
+	}
+	return C.CString(val)
+}
+
+//export dit_set_setting
+func dit_set_setting(key, value *C.char) C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.SetPref(C.GoString(key), C.GoString(value)) != nil {
+		return -1
+	}
+	return 0
+}
+
 //export dit_get_tun
 func dit_get_tun() C.int {
 	mu.Lock()

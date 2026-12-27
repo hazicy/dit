@@ -1,5 +1,6 @@
 using Dit.Services;
 using Microsoft.UI.Xaml.Controls;
+using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace Dit.Pages;
@@ -14,11 +15,14 @@ public sealed partial class SettingsPage : UserControl
         InitializeComponent();
         SysProxyToggle.Toggled += (_, _) => { if (!syncing) state.SetSystemProxy(SysProxyToggle.IsOn); };
         TunToggle.Toggled += async (_, _) => { if (!syncing) await state.SetTun(TunToggle.IsOn); };
-        CopyPortButton.Click += (_, _) =>
+        CopyPortButton.Click += async (_, _) =>
         {
             var pkg = new DataPackage();
             pkg.SetText("http://127.0.0.1:2080");
             Clipboard.SetContent(pkg);
+            CopyPortButton.Content = "已复制";
+            await Task.Delay(1500);
+            CopyPortButton.Content = "复制";
         };
 
         state.StateChanged += Sync;

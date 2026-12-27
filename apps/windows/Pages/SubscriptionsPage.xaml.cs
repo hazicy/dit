@@ -41,7 +41,7 @@ public sealed partial class SubscriptionsPage : UserControl
 
     private void Sync()
     {
-        AddSubButton.IsEnabled = RefreshAllButton.IsEnabled = !state.Busy && !state.Running;
+        AddSubButton.IsEnabled = RefreshAllButton.IsEnabled = !state.Busy;
         var list = state.Nodes
             .GroupBy(n => n.Subscription)
             .Select(g => new SubRowItem(g.Key, g.Count(), state.SubUpdated.TryGetValue(g.Key, out var t) ? t : null))
@@ -79,14 +79,12 @@ public sealed partial class SubscriptionsPage : UserControl
     private async void SubRefresh_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string id }) return;
-        if (state.Running) return;
         await state.RunSubscriptionOp("refresh", id, "");
     }
 
     private async void SubRemove_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuFlyoutItem { Tag: string id }) return;
-        if (state.Running) return;
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
@@ -94,7 +92,7 @@ public sealed partial class SubscriptionsPage : UserControl
             PrimaryButtonText = "删除",
             CloseButtonText = "取消"
         };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary && !state.Running)
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
             await state.RunSubscriptionOp("remove", id, "");
     }
 }

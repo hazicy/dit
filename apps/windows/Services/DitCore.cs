@@ -44,6 +44,14 @@ internal static class DitCore
     internal static extern int dit_disconnect();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr dit_get_setting([MarshalAs(UnmanagedType.LPUTF8Str)] string key);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_set_setting(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string key,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_get_tun();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -66,6 +74,19 @@ internal static class DitCore
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern void dit_free(IntPtr ptr);
+
+    internal static string GetSetting(string key, string fallback = "")
+    {
+        var ptr = dit_get_setting(key);
+        try
+        {
+            var val = Marshal.PtrToStringUTF8(ptr);
+            return string.IsNullOrEmpty(val) ? fallback : val;
+        }
+        finally { dit_free(ptr); }
+    }
+
+    internal static void SetSetting(string key, string value) => dit_set_setting(key, value);
 
     internal static string GetMode()
     {

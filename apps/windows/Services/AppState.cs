@@ -52,6 +52,7 @@ internal sealed class AppState
 
         Mode = DitCore.GetMode();
         TunEnabled = DitCore.dit_get_tun() == 1;
+        SystemProxyEnabled = DitCore.GetSetting("system_proxy", "1") == "1";
         initialized = true;
         _ = RunSubscriptionOp("list", "", "");
     }
@@ -110,6 +111,7 @@ internal sealed class AppState
     public void SetSystemProxy(bool enabled)
     {
         SystemProxyEnabled = enabled;
+        DitCore.SetSetting("system_proxy", enabled ? "1" : "0");
         if (Running)
         {
             if (enabled) SystemProxy.Enable();
@@ -185,7 +187,7 @@ internal sealed class AppState
 
     public async Task RefreshAllSubscriptions()
     {
-        if (Busy || Running || closed) return;
+        if (Busy || closed) return;
         Busy = true;
         NotifyState();
         try

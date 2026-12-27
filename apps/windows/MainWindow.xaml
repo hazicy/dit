@@ -22,6 +22,7 @@
             x:Name="Nav"
             Grid.Row="1"
             IsBackButtonVisible="Collapsed"
+            IsPaneToggleButtonVisible="False"
             IsSettingsVisible="False"
             OpenPaneLength="172"
             CompactModeThresholdWidth="520"
@@ -35,13 +36,13 @@
                 <NavigationViewItem Content="设置" Icon="Setting"/>
             </NavigationView.MenuItems>
 
-            <Grid Padding="20,16,20,16" RowSpacing="10">
+            <Grid Padding="20,16,20,16">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <InfoBar x:Name="Notice" Severity="Error" IsOpen="False"/>
+                <InfoBar x:Name="Notice" Severity="Error" IsOpen="False" Margin="0,0,0,10"/>
 
                 <pages:DashboardPage x:Name="DashboardView" Grid.Row="1"/>
                 <pages:ProxiesPage x:Name="ProxiesView" Grid.Row="1" Visibility="Collapsed"/>

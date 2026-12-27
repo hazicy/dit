@@ -8,6 +8,7 @@ namespace Dit.Pages;
 public sealed partial class DashboardPage : UserControl
 {
     private readonly AppState state = AppState.Current;
+    private bool syncing;
 
     public DashboardPage()
     {
@@ -16,8 +17,8 @@ public sealed partial class DashboardPage : UserControl
         ModeRule.Click += async (_, _) => await state.SetMode("rule");
         ModeGlobal.Click += async (_, _) => await state.SetMode("global");
         ModeDirect.Click += async (_, _) => await state.SetMode("direct");
-        QuickSysProxy.Click += (_, _) => state.SetSystemProxy(QuickSysProxy.IsChecked == true);
-        QuickTun.Click += async (_, _) => await state.SetTun(QuickTun.IsChecked == true);
+        QuickSysProxy.Toggled += (_, _) => { if (!syncing) state.SetSystemProxy(QuickSysProxy.IsOn); };
+        QuickTun.Toggled += async (_, _) => { if (!syncing) await state.SetTun(QuickTun.IsOn); };
 
         state.StateChanged += Sync;
         Unloaded += (_, _) => state.StateChanged -= Sync;
@@ -26,6 +27,7 @@ public sealed partial class DashboardPage : UserControl
 
     private void Sync()
     {
+        syncing = true;
         var res = Application.Current.Resources;
         StatusText.Text = state.StatusText;
         SpeedText.Text = state.SpeedText;
@@ -42,9 +44,8 @@ public sealed partial class DashboardPage : UserControl
         ModeGlobal.IsChecked = state.Mode == "global";
         ModeDirect.IsChecked = state.Mode == "direct";
 
-        QuickSysProxy.IsChecked = state.SystemProxyEnabled;
-        QuickSysProxy.Content = state.SystemProxyEnabled ? "开" : "关";
-        QuickTun.IsChecked = state.TunEnabled;
-        QuickTun.Content = state.TunEnabled ? "开" : "关";
+        QuickSysProxy.IsOn = state.SystemProxyEnabled;
+        QuickTun.IsOn = state.TunEnabled;
+        syncing = false;
     }
 }
