@@ -21,6 +21,12 @@ internal static class DitCore
         [MarshalAs(UnmanagedType.LPUTF8Str)] string root);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_start_core();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_pause();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_connect_all();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -67,6 +73,18 @@ internal static class DitCore
         try { return Marshal.PtrToStringUTF8(ptr) ?? "rule"; }
         finally { dit_free(ptr); }
     }
+
+    internal static Task StartCore() => Task.Run(() =>
+    {
+        if (dit_start_core() != 0)
+            throw new InvalidOperationException("启动后台内核失败");
+    });
+
+    internal static Task Pause() => Task.Run(() =>
+    {
+        if (dit_pause() != 0)
+            throw new InvalidOperationException("断开失败");
+    });
 
     internal static Task ConnectAll() => Task.Run(() =>
     {

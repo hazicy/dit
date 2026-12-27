@@ -47,6 +47,28 @@ func dit_active() C.int {
 	return 0
 }
 
+//export dit_start_core
+func dit_start_core() C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.StartCore(kernel.StartOptions{}) != nil {
+		return -1
+	}
+	return 0
+}
+
+//export dit_pause
+func dit_pause() C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.Pause() != nil {
+		return -1
+	}
+	return 0
+}
+
 //export dit_disconnect
 func dit_disconnect() C.int {
 	mu.Lock()

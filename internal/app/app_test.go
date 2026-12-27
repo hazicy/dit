@@ -80,7 +80,6 @@ func (s *stubKernel) CompileAll([]model.Node, routing.Config, kernel.StartOption
 func (s *stubKernel) InjectRuntime(string, routing.Config, kernel.StartOptions) (string, error) {
 	return "", nil
 }
-func (s *stubKernel) ParseGroups(string, map[string]string) []model.ProxyGroup { return nil }
 func (s *stubKernel) Start(string, kernel.StartOptions) error { return nil }
 func (s *stubKernel) Stop() error                             { return nil }
 func (s *stubKernel) Active() bool                            { return true }

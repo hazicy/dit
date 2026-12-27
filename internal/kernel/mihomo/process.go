@@ -51,10 +51,6 @@ func (e *ProcessEngine) InjectRuntime(rawConfig string, route routing.Config, op
 	return InjectRuntime(rawConfig, route, opts)
 }
 
-func (e *ProcessEngine) ParseGroups(rawConfig string, saved map[string]string) []model.ProxyGroup {
-	return ParseYAMLGroups(rawConfig, saved)
-}
-
 func (e *ProcessEngine) BuildGroups(nodes []model.Node, saved map[string]string) []model.ProxyGroup {
 	return BuildGroups(nodes, saved)
 }
@@ -94,11 +90,20 @@ func (e *ProcessEngine) Groups() ([]model.ProxyGroup, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
 		return nil, err
 	}
-	var out []model.ProxyGroup
-	for name, p := range payload.Proxies {
-		if name == "GLOBAL" || len(p.All) == 0 {
-			continue
+	out := make([]model.ProxyGroup, 0, len(payload.Proxies))
+	seen := make(map[string]struct{}, len(payload.Proxies))
+	appendGroup := func(name string) {
+		if name == "GLOBAL" {
+			return
 		}
+		if _, ok := seen[name]; ok {
+			return
+		}
+		p, ok := payload.Proxies[name]
+		if !ok || len(p.All) == 0 {
+			return
+		}
+		seen[name] = struct{}{}
 		out = append(out, model.ProxyGroup{
 			Name:    name,
 			Type:    p.Type,
@@ -106,6 +111,14 @@ func (e *ProcessEngine) Groups() ([]model.ProxyGroup, error) {
 			Icon:    p.Icon,
 			Proxies: p.All,
 		})
+	}
+	if global, ok := payload.Proxies["GLOBAL"]; ok {
+		for _, name := range global.All {
+			appendGroup(name)
+		}
+	}
+	for name := range payload.Proxies {
+		appendGroup(name)
 	}
 	return out, nil
 }
@@ -151,7 +164,34 @@ func (e *ProcessEngine) Start(config string, opts kernel.StartOptions) error {
 	e.ctrlPort = opts.ControllerPort
 	e.ctrlSecret = opts.ControllerSecret
 	e.mu.Unlock()
+	if opts.ControllerPort != 0 {
+		e.waitController(opts.ControllerPort, opts.ControllerSecret)
+	}
 	return nil
+}
+
+func (e *ProcessEngine) waitController(port int, secret string) {
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if !e.Active() {
+			return
+		}
+		req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/version", port), nil)
+		if err != nil {
+			return
+		}
+		if secret != "" {
+			req.Header.Set("Authorization", "Bearer "+secret)
+		}
+		resp, err := controllerHTTP.Do(req)
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 func (e *ProcessEngine) start(path string, temporary bool) error {

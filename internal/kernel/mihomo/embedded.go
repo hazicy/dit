@@ -40,10 +40,6 @@ func (e *EmbeddedEngine) InjectRuntime(rawConfig string, route routing.Config, o
 	return InjectRuntime(rawConfig, route, opts)
 }
 
-func (e *EmbeddedEngine) ParseGroups(rawConfig string, saved map[string]string) []model.ProxyGroup {
-	return ParseYAMLGroups(rawConfig, saved)
-}
-
 func (e *EmbeddedEngine) BuildGroups(nodes []model.Node, saved map[string]string) []model.ProxyGroup {
 	return BuildGroups(nodes, saved)
 }

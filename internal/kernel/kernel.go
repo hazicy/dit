@@ -21,7 +21,6 @@ type Kernel interface {
 	Compile(node model.Node, route routing.Config, opts StartOptions) (string, error)
 	CompileAll(nodes []model.Node, route routing.Config, opts StartOptions) (string, error)
 	InjectRuntime(rawConfig string, route routing.Config, opts StartOptions) (string, error)
-	ParseGroups(rawConfig string, saved map[string]string) []model.ProxyGroup
 	Start(config string, opts StartOptions) error
 	Stop() error
 	Active() bool

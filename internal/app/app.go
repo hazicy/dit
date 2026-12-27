@@ -136,43 +136,10 @@ func (a *App) activeClashYAML() string {
 }
 
 func (a *App) Groups() ([]model.ProxyGroup, error) {
-	saved, _ := a.store.ListSettingsByPrefix("group:")
-	var base []model.ProxyGroup
-	if raw := a.activeClashYAML(); raw != "" {
-		base = a.kernel.ParseGroups(raw, saved)
-	}
-	if len(base) == 0 {
-		nodes, err := a.store.ListAllNodes()
-		if err != nil {
-			return nil, err
-		}
-		base = a.kernel.BuildGroups(nodes, saved)
-	}
 	if !a.Active() {
-		return base, nil
+		return nil, nil
 	}
-	live, err := a.kernel.Groups()
-	if err != nil || len(live) == 0 {
-		return base, nil
-	}
-	liveByName := make(map[string]model.ProxyGroup, len(live))
-	for _, g := range live {
-		liveByName[g.Name] = g
-	}
-	for i, g := range base {
-		if lg, ok := liveByName[g.Name]; ok {
-			if lg.Now != "" {
-				base[i].Now = lg.Now
-			}
-			if len(lg.Proxies) > 0 {
-				base[i].Proxies = lg.Proxies
-			}
-			if lg.Icon != "" {
-				base[i].Icon = lg.Icon
-			}
-		}
-	}
-	return base, nil
+	return a.kernel.Groups()
 }
 
 func (a *App) SelectGroupProxy(group, name string) error {
@@ -289,6 +256,9 @@ func (a *App) Subscribe(id, url string) (int, error) {
 		} else {
 			_ = a.store.DeleteSetting("clash_yaml:" + id)
 		}
+		if a.Active() {
+			_ = a.ReloadCore()
+		}
 	}
 	return count, err
 }
@@ -308,6 +278,9 @@ func (a *App) ImportSubscription(id, body string) (int, error) {
 		} else {
 			_ = a.store.DeleteSetting("clash_yaml:" + id)
 		}
+		if a.Active() {
+			_ = a.ReloadCore()
+		}
 	}
 	return count, err
 }
@@ -322,7 +295,11 @@ func (a *App) RefreshSubscription(id string) (int, error) {
 
 func (a *App) RemoveSubscription(id string) error {
 	_ = a.store.DeleteSetting("clash_yaml:" + id)
-	return a.store.RemoveSubscription(id)
+	err := a.store.RemoveSubscription(id)
+	if err == nil && a.Active() {
+		_ = a.ReloadCore()
+	}
+	return err
 }
 
 // Connection Lifecycle
@@ -338,16 +315,18 @@ func (a *App) CompileConfig(nodeID int64, opts kernel.StartOptions) (string, err
 	return a.kernel.Compile(node, route, opts)
 }
 
-func (a *App) ConnectAll(opts kernel.StartOptions) error {
+// StartCore starts the background proxy kernel in standby mode (DesktopTUN disabled)
+// so that Mihomo API is immediately available for querying groups, selecting proxies, etc.
+func (a *App) StartCore(opts kernel.StartOptions) error {
+	if a.Active() {
+		return nil
+	}
 	nodes, err := a.store.ListAllNodes()
 	if err != nil {
 		return err
 	}
 	if len(nodes) == 0 {
-		return errors.New("no nodes available")
-	}
-	if !opts.VPN {
-		opts.DesktopTUN = a.TUNEnabled()
+		return nil
 	}
 	if !opts.VPN && opts.ControllerPort == 0 {
 		if port, secret, err := allocateController(); err == nil {
@@ -358,7 +337,6 @@ func (a *App) ConnectAll(opts kernel.StartOptions) error {
 	a.mu.Lock()
 	route := a.routing
 	a.mu.Unlock()
-	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnecting})
 	var cfg string
 	if raw := a.activeClashYAML(); raw != "" {
 		cfg, err = a.kernel.InjectRuntime(raw, route, opts)
@@ -367,17 +345,48 @@ func (a *App) ConnectAll(opts kernel.StartOptions) error {
 	}
 	if err != nil {
 		a.logger.Error("compile config failed: " + err.Error())
-		a.emit(model.Event{Type: model.EventError, State: model.StateError, Message: err.Error()})
 		return err
 	}
 	if err = a.kernel.Start(cfg, opts); err != nil {
 		a.logger.Error("kernel start failed: " + err.Error())
-		a.emit(model.Event{Type: model.EventError, State: model.StateError, Message: err.Error()})
 		return err
 	}
 	if saved, err := a.store.ListSettingsByPrefix("group:"); err == nil {
 		for group, target := range saved {
 			_ = a.kernel.SelectProxy(group, target)
+		}
+	}
+	return nil
+}
+
+// ReloadCore restarts the background kernel with the latest subscription config.
+func (a *App) ReloadCore() error {
+	_ = a.kernel.Stop()
+	return a.StartCore(kernel.StartOptions{})
+}
+
+func (a *App) ConnectAll(opts kernel.StartOptions) error {
+	if !a.Active() {
+		nodes, err := a.store.ListAllNodes()
+		if err != nil {
+			return err
+		}
+		if len(nodes) == 0 {
+			return errors.New("no nodes available")
+		}
+		if !opts.VPN {
+			opts.DesktopTUN = a.TUNEnabled()
+		}
+		a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnecting})
+		if err := a.StartCore(opts); err != nil {
+			a.emit(model.Event{Type: model.EventError, State: model.StateError, Message: err.Error()})
+			return err
+		}
+	} else if !opts.VPN {
+		if a.TUNEnabled() {
+			if err := a.kernel.SetTUN(true); err != nil {
+				return err
+			}
 		}
 	}
 	a.logger.Info("connected")
@@ -413,6 +422,16 @@ func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {
 	_ = a.SetSelectedNode(nodeID)
 	a.logger.Info("connected")
 	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnected, NodeID: nodeID})
+	return nil
+}
+
+// Pause disables active TUN takeover without stopping the standby kernel process.
+func (a *App) Pause() error {
+	if a.Active() && a.TUNEnabled() {
+		_ = a.kernel.SetTUN(false)
+	}
+	a.logger.Info("paused")
+	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateDisconnected})
 	return nil
 }
 

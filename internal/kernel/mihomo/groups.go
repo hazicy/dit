@@ -55,44 +55,6 @@ func BuildGroups(nodes []model.Node, saved map[string]string) []model.ProxyGroup
 	}
 }
 
-// ParseYAMLGroups extracts proxy-groups in their original order from a Clash/Mihomo YAML subscription.
-func ParseYAMLGroups(rawYAML string, saved map[string]string) []model.ProxyGroup {
-	var doc struct {
-		Groups []struct {
-			Name    string   `yaml:"name"`
-			Type    string   `yaml:"type"`
-			Icon    string   `yaml:"icon"`
-			Proxies []string `yaml:"proxies"`
-		} `yaml:"proxy-groups"`
-	}
-	if err := yaml.Unmarshal([]byte(rawYAML), &doc); err != nil || len(doc.Groups) == 0 {
-		return nil
-	}
-	out := make([]model.ProxyGroup, 0, len(doc.Groups))
-	for _, g := range doc.Groups {
-		if g.Name == "" {
-			continue
-		}
-		now := ""
-		if len(g.Proxies) > 0 {
-			now = g.Proxies[0]
-		}
-		if saved != nil {
-			if v, ok := saved[g.Name]; ok && (len(g.Proxies) == 0 || slices.Contains(g.Proxies, v)) {
-				now = v
-			}
-		}
-		out = append(out, model.ProxyGroup{
-			Name:    g.Name,
-			Type:    g.Type,
-			Now:     now,
-			Icon:    g.Icon,
-			Proxies: g.Proxies,
-		})
-	}
-	return out
-}
-
 // InjectRuntime preserves a Clash/Mihomo YAML subscription's proxies, proxy-groups, and rules,
 // overriding only runtime inbound, controller, routing mode, and TUN settings.
 func InjectRuntime(rawYAML string, route routing.Config, opts kernel.StartOptions) (string, error) {

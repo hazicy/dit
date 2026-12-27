@@ -73,7 +73,7 @@ internal sealed class AppState
         {
             if (Running)
             {
-                await DitCore.Disconnect();
+                await DitCore.Pause();
                 if (!closed) Reset();
                 return;
             }
@@ -171,6 +171,8 @@ internal sealed class AppState
             if (closed) return;
             if (op is "refresh" or "subscribe" or "import")
                 SubUpdated[id] = "刚刚更新";
+            if (Nodes.Length > 0)
+                await DitCore.StartCore();
             await RefreshGroups();
         }
         catch (Exception e) { EmitError(e.Message); }
