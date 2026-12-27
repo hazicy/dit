@@ -12,8 +12,10 @@ import (
 	"dit/internal/subscription"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net"
 	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -116,7 +118,59 @@ func (a *App) SetRoutingMode(mode routing.Mode) error {
 	a.mu.Lock()
 	a.routing.Mode = parsed
 	a.mu.Unlock()
+	if a.Active() {
+		_ = a.kernel.SetMode(parsed)
+	}
 	return nil
+}
+
+func (a *App) SelectProxy(name string) error {
+	if name == "AUTO" || name == "" {
+		if err := a.SetSelectedNode(0); err != nil {
+			return err
+		}
+		if a.Active() {
+			return a.kernel.SelectProxy("PROXY", "AUTO")
+		}
+		return nil
+	}
+	if idStr, ok := strings.CutPrefix(name, "node-"); ok {
+		if id, err := strconv.ParseInt(idStr, 10, 64); err == nil && id > 0 {
+			_ = a.SetSelectedNode(id)
+		}
+	}
+	if a.Active() {
+		return a.kernel.SelectProxy("PROXY", name)
+	}
+	return nil
+}
+
+func (a *App) TestAllDelays(ctx context.Context) (map[int64]int64, error) {
+	nodes, err := a.store.ListAllNodes()
+	if err != nil {
+		return nil, err
+	}
+	results := make(map[int64]int64, len(nodes))
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 16)
+	for _, n := range nodes {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(node model.Node) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			ms, err := diagnostics.TCPDelay(ctx, node.Server, node.Port)
+			if err != nil {
+				ms = -1
+			}
+			mu.Lock()
+			results[node.ID] = ms
+			mu.Unlock()
+		}(n)
+	}
+	wg.Wait()
+	return results, nil
 }
 
 func (a *App) SelectedNode() int64 {
@@ -199,6 +253,43 @@ func (a *App) CompileConfig(nodeID int64, opts kernel.StartOptions) (string, err
 	route := a.routing
 	a.mu.Unlock()
 	return a.kernel.Compile(node, route, opts)
+}
+
+func (a *App) ConnectAll(opts kernel.StartOptions) error {
+	nodes, err := a.store.ListAllNodes()
+	if err != nil {
+		return err
+	}
+	if len(nodes) == 0 {
+		return errors.New("no nodes available")
+	}
+	if !opts.VPN && opts.ControllerPort == 0 {
+		if port, secret, err := allocateController(); err == nil {
+			opts.ControllerPort = port
+			opts.ControllerSecret = secret
+		}
+	}
+	a.mu.Lock()
+	route := a.routing
+	a.mu.Unlock()
+	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnecting})
+	cfg, err := a.kernel.CompileAll(nodes, route, opts)
+	if err != nil {
+		a.logger.Error("compile config failed: " + err.Error())
+		a.emit(model.Event{Type: model.EventError, State: model.StateError, Message: err.Error()})
+		return err
+	}
+	if err = a.kernel.Start(cfg, opts); err != nil {
+		a.logger.Error("kernel start failed: " + err.Error())
+		a.emit(model.Event{Type: model.EventError, State: model.StateError, Message: err.Error()})
+		return err
+	}
+	if saved := a.SelectedNode(); saved > 0 {
+		_ = a.kernel.SelectProxy("PROXY", fmt.Sprintf("node-%d", saved))
+	}
+	a.logger.Info("connected")
+	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnected})
+	return nil
 }
 
 func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {

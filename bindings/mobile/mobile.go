@@ -7,6 +7,7 @@ import (
 	"dit/internal/kernel/mihomo"
 	"dit/internal/model"
 	"dit/internal/routing"
+	"encoding/json"
 )
 
 // Shared TUN parameters used by Android VpnService and Apple NEPacketTunnelProvider.
@@ -107,7 +108,23 @@ func (c *Client) Remove(id string) error {
 }
 
 func (c *Client) Start(fd int32, node int64) error {
-	return c.app.Connect(node, kernel.StartOptions{VPN: true, TunFD: fd})
+	if node > 0 {
+		_ = c.app.SetSelectedNode(node)
+	}
+	return c.app.ConnectAll(kernel.StartOptions{VPN: true, TunFD: fd})
+}
+
+func (c *Client) SelectProxy(name string) error {
+	return c.app.SelectProxy(name)
+}
+
+func (c *Client) TestAllDelaysJSON() (string, error) {
+	delays, err := c.app.TestAllDelays(context.Background())
+	if err != nil {
+		return "{}", err
+	}
+	raw, err := json.Marshal(delays)
+	return string(raw), err
 }
 
 func (c *Client) Stop() {

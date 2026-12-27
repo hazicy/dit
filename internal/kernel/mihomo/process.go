@@ -1,6 +1,7 @@
 package mihomo
 
 import (
+	"bytes"
 	"dit/internal/kernel"
 	"dit/internal/model"
 	"dit/internal/routing"
@@ -8,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"sync"
@@ -39,6 +41,10 @@ func NewProcessEngine(binary, root string) *ProcessEngine {
 
 func (e *ProcessEngine) Compile(node model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
 	return Compile(node, route, opts)
+}
+
+func (e *ProcessEngine) CompileAll(nodes []model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
+	return CompileAll(nodes, route, opts)
 }
 
 func (e *ProcessEngine) command(testOnly bool, path string) *exec.Cmd {
@@ -183,4 +189,67 @@ func (e *ProcessEngine) Traffic() (model.TrafficStats, error) {
 		return model.TrafficStats{}, err
 	}
 	return model.TrafficStats{Upload: payload.UploadTotal, Download: payload.DownloadTotal}, nil
+}
+
+func (e *ProcessEngine) SelectProxy(group, name string) error {
+	e.mu.Lock()
+	active := e.activeLocked()
+	port, secret := e.ctrlPort, e.ctrlSecret
+	e.mu.Unlock()
+	if !active || port == 0 {
+		return nil
+	}
+	body, _ := json.Marshal(map[string]string{"name": name})
+	endpoint := fmt.Sprintf("http://127.0.0.1:%d/proxies/%s", port, url.PathEscape(group))
+	req, err := http.NewRequest(http.MethodPut, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if secret != "" {
+		req.Header.Set("Authorization", "Bearer "+secret)
+	}
+	resp, err := controllerHTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("select proxy HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func (e *ProcessEngine) SetMode(mode routing.Mode) error {
+	e.mu.Lock()
+	active := e.activeLocked()
+	port, secret := e.ctrlPort, e.ctrlSecret
+	e.mu.Unlock()
+	if !active || port == 0 {
+		return nil
+	}
+	mihomoMode := "rule"
+	if mode == routing.ModeDirect {
+		mihomoMode = "direct"
+	} else if mode == routing.ModeGlobal {
+		mihomoMode = "global"
+	}
+	body, _ := json.Marshal(map[string]string{"mode": mihomoMode})
+	req, err := http.NewRequest(http.MethodPatch, fmt.Sprintf("http://127.0.0.1:%d/configs", port), bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if secret != "" {
+		req.Header.Set("Authorization", "Bearer "+secret)
+	}
+	resp, err := controllerHTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("set mode HTTP %d", resp.StatusCode)
+	}
+	return nil
 }

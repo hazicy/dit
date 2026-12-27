@@ -44,11 +44,12 @@ struct ContentView: View {
                         get: { store.routingMode },
                         set: { store.setRoutingMode($0) }
                     )) {
+                        Text("规则").tag("rule")
                         Text("全局").tag("global")
-                        Text("规则（内网直连）").tag("rule")
                         Text("直连").tag("direct")
                     }
-                    .disabled(store.isConnected || store.busy)
+                    .pickerStyle(.segmented)
+                    .disabled(store.busy)
 
                     Button {
                         Task { await store.toggleConnection() }
@@ -58,7 +59,7 @@ struct ContentView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(store.isConnected ? .red : .accentColor)
-                    .disabled(store.busy || (!store.isConnected && store.selectedNodeID == nil))
+                    .disabled(store.busy || (!store.isConnected && store.nodes.isEmpty))
                 }
             }
             .navigationTitle("dit")
@@ -90,7 +91,13 @@ struct ContentView: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { store.selectedNodeID = node.id }
+                .onTapGesture { store.selectProxy("node-\(node.id)") }
+            }
+            .toolbar {
+                ToolbarItemGroup {
+                    Button("AUTO") { store.selectProxy("AUTO") }
+                    Button("⚡ 测速") { Task { await store.testAllDelays() } }
+                }
             }
             .navigationTitle("节点")
         }

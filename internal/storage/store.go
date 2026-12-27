@@ -129,6 +129,30 @@ func (s *Store) GetNode(id int64) (model.Node, error) {
 	return node, nil
 }
 
+func (s *Store) ListAllNodes() ([]model.Node, error) {
+	rows, err := s.db.Query("SELECT id, subscription, spec FROM nodes ORDER BY subscription, id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []model.Node
+	for rows.Next() {
+		var id int64
+		var sub, raw string
+		if err := rows.Scan(&id, &sub, &raw); err != nil {
+			return nil, err
+		}
+		var node model.Node
+		if err := json.Unmarshal([]byte(raw), &node); err != nil {
+			return nil, err
+		}
+		node.ID = id
+		node.Subscription = sub
+		items = append(items, node)
+	}
+	return items, rows.Err()
+}
+
 func (s *Store) GetSetting(key string) (string, bool, error) {
 	var val string
 	err := s.db.QueryRow("SELECT value FROM settings WHERE key=?", key).Scan(&val)

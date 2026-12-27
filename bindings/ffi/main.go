@@ -80,6 +80,44 @@ func dit_connect_node(node C.longlong) C.int {
 	return 0
 }
 
+//export dit_connect_all
+func dit_connect_all() C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.ConnectAll(kernel.StartOptions{}) != nil {
+		return -1
+	}
+	return 0
+}
+
+//export dit_select_proxy
+func dit_select_proxy(name *C.char) C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.SelectProxy(C.GoString(name)) != nil {
+		return -1
+	}
+	return 0
+}
+
+//export dit_test_all_delays
+func dit_test_all_delays() *C.char {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return C.CString("{}")
+	}
+	delays, err := a.TestAllDelays(context.Background())
+	if err != nil {
+		return C.CString("{}")
+	}
+	raw, _ := json.Marshal(delays)
+	return C.CString(string(raw))
+}
+
 //export dit_set_mode
 func dit_set_mode(mode *C.char) C.int {
 	mu.Lock()

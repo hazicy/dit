@@ -71,12 +71,19 @@ type stubKernel struct {
 	stats model.TrafficStats
 }
 
-func (s *stubKernel) Compile(model.Node, routing.Config, kernel.StartOptions) (string, error) { return "", nil }
-func (s *stubKernel) Start(string, kernel.StartOptions) error                                  { return nil }
-func (s *stubKernel) Stop() error                                                              { return nil }
-func (s *stubKernel) Active() bool                                                             { return true }
-func (s *stubKernel) Done() <-chan error                                                       { return nil }
-func (s *stubKernel) Traffic() (model.TrafficStats, error)                                     { return s.stats, nil }
+func (s *stubKernel) Compile(model.Node, routing.Config, kernel.StartOptions) (string, error) {
+	return "", nil
+}
+func (s *stubKernel) CompileAll([]model.Node, routing.Config, kernel.StartOptions) (string, error) {
+	return "", nil
+}
+func (s *stubKernel) Start(string, kernel.StartOptions) error { return nil }
+func (s *stubKernel) Stop() error                             { return nil }
+func (s *stubKernel) Active() bool                            { return true }
+func (s *stubKernel) Done() <-chan error                      { return nil }
+func (s *stubKernel) Traffic() (model.TrafficStats, error)    { return s.stats, nil }
+func (s *stubKernel) SelectProxy(string, string) error        { return nil }
+func (s *stubKernel) SetMode(routing.Mode) error              { return nil }
 
 func TestAppTrafficDelegation(t *testing.T) {
 	a, err := app.New(t.TempDir(), &stubKernel{stats: model.TrafficStats{Upload: 1234, Download: 5678}})

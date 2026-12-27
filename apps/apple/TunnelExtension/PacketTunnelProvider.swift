@@ -7,11 +7,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var client: MobileClient?
 
     override func startTunnel(options: [String: NSObject]? = nil) async throws {
-        guard let nodeID = (options?["nodeID"] as? NSNumber)?.int64Value, nodeID > 0 else {
-            throw NSError(domain: "app.dit.tunnel", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Missing nodeID option"
-            ])
-        }
+        let nodeID = (options?["nodeID"] as? NSNumber)?.int64Value ?? 0
 
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
         settings.mtu = NSNumber(value: MobileTunMTU)

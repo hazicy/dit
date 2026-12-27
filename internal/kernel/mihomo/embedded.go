@@ -7,9 +7,11 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub"
 	"github.com/metacubex/mihomo/hub/executor"
+	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
@@ -27,6 +29,10 @@ func NewEmbeddedEngine(root string) *EmbeddedEngine {
 
 func (e *EmbeddedEngine) Compile(node model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
 	return Compile(node, route, opts)
+}
+
+func (e *EmbeddedEngine) CompileAll(nodes []model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
+	return CompileAll(nodes, route, opts)
 }
 
 func (e *EmbeddedEngine) Start(config string, opts kernel.StartOptions) error {
@@ -83,4 +89,44 @@ func (e *EmbeddedEngine) Traffic() (model.TrafficStats, error) {
 		Upload:   snap.UploadTotal,
 		Download: snap.DownloadTotal,
 	}, nil
+}
+
+func (e *EmbeddedEngine) SelectProxy(group, name string) error {
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return nil
+	}
+	p, ok := tunnel.Proxies()[group]
+	if !ok {
+		return errors.New("proxy group not found")
+	}
+	type selectable interface {
+		ForceSet(name string) error
+	}
+	if ap, ok := p.(*adapter.Proxy); ok {
+		if sel, ok := ap.ProxyAdapter.(selectable); ok {
+			return sel.ForceSet(name)
+		}
+	}
+	return errors.New("proxy group is not selectable")
+}
+
+func (e *EmbeddedEngine) SetMode(mode routing.Mode) error {
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return nil
+	}
+	switch mode {
+	case routing.ModeDirect:
+		tunnel.SetMode(tunnel.Direct)
+	case routing.ModeGlobal:
+		tunnel.SetMode(tunnel.Global)
+	default:
+		tunnel.SetMode(tunnel.Rule)
+	}
+	return nil
 }

@@ -34,7 +34,14 @@ object Core {
     fun setRoutingMode(mode: String) = client.setRoutingMode(mode)
     fun selectedNode(): Long = client.selectedNode()
     fun setSelectedNode(id: Long) = client.setSelectedNode(id)
+    fun selectProxy(name: String) = client.selectProxy(name)
     fun testDelay(id: Long): Long = runCatching { client.testDelay(id) }.getOrDefault(-1L)
+    fun testAllDelays(): Map<Long, Long> = runCatching {
+        val obj = org.json.JSONObject(client.testAllDelaysJSON())
+        buildMap {
+            obj.keys().forEach { k -> k.toLongOrNull()?.let { put(it, obj.getLong(k)) } }
+        }
+    }.getOrDefault(emptyMap())
     fun addFeed(id: String, input: String) {
         if (input.startsWith("https://", true) || input.startsWith("http://", true)) client.subscribe(id, input)
         else client.add(id, input)

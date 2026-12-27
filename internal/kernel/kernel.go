@@ -18,11 +18,14 @@ type StartOptions struct {
 // Desktop uses an out-of-process runner; mobile uses an in-process embedded runner.
 type Kernel interface {
 	Compile(node model.Node, route routing.Config, opts StartOptions) (string, error)
+	CompileAll(nodes []model.Node, route routing.Config, opts StartOptions) (string, error)
 	Start(config string, opts StartOptions) error
 	Stop() error
 	Active() bool
 	Done() <-chan error
 	Traffic() (model.TrafficStats, error)
+	SelectProxy(group, name string) error
+	SetMode(mode routing.Mode) error
 }
 
 // ProfileRunner is an optional capability for kernels that can validate and run local profile files.

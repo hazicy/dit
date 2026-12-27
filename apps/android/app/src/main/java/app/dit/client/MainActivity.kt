@@ -140,10 +140,10 @@ private fun Home() {
                     item { Rates(session.ready) }
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("global" to "全局", "rule" to "规则", "direct" to "直连").forEach { (key, label) ->
+                            listOf("rule" to "规则", "global" to "全局", "direct" to "直连").forEach { (key, label) ->
                                 FilterChip(
                                     selected = mode == key,
-                                    enabled = !active && !busy,
+                                    enabled = !busy,
                                     onClick = {
                                         scope.launch {
                                             withContext(Dispatchers.IO) { Core.setRoutingMode(key) }
@@ -166,14 +166,35 @@ private fun Home() {
                 }
                 1 -> {
                     item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = selected == 0L,
+                                onClick = {
+                                    selected = 0L
+                                    scope.launch { withContext(Dispatchers.IO) { Core.selectProxy("AUTO") } }
+                                },
+                                label = { Text("AUTO 自动选择") }
+                            )
+                            OutlinedButton(onClick = {
+                                scope.launch {
+                                    val res = withContext(Dispatchers.IO) { Core.testAllDelays() }
+                                    delays.clear()
+                                    delays.putAll(res)
+                                }
+                            }) { Text("⚡ 一键测速") }
+                        }
+                    }
+                    item {
                         OutlinedTextField(filter,{ filter = it },Modifier.fillMaxWidth(),singleLine = true,
                             leadingIcon = { Icon(Icons.Default.Search,null) },label = { Text("搜索节点或订阅") })
                     }
-                    if (active) item { Text("切换节点前请先断开 VPN") }
                     if (nodes.isEmpty()) item { TextButton(onClick = { page = 2 }) { Text("添加订阅") } }
                     items(nodes.filter { it.name.contains(filter,true) || it.feed.contains(filter,true) ||
                             it.protocol.contains(filter,true) },key = { it.id }) { node ->
-                        Card(onClick = { selected = node.id; page = 0 },enabled = !active && !busy) {
+                        Card(onClick = {
+                            selected = node.id
+                            scope.launch { withContext(Dispatchers.IO) { Core.selectProxy("node-${node.id}") } }
+                        }, enabled = !busy) {
                             ListItem(
                                 headlineContent = { Text(node.name) },
                                 supportingContent = {

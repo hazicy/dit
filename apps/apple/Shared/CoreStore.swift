@@ -96,6 +96,34 @@ final class CoreStore {
         }
     }
 
+    func selectProxy(_ name: String) {
+        do {
+            try client?.selectProxy(name)
+            if name == "AUTO" {
+                selectedNodeID = nil
+            } else if name.hasPrefix("node-"), let id = Int64(name.dropFirst(5)) {
+                selectedNodeID = id
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func testAllDelays() async {
+        guard let client else { return }
+        let json: String = await Task.detached {
+            (try? client.testAllDelaysJSON()) ?? "{}"
+        }.value
+        if let data = json.data(using: .utf8),
+           let raw = try? JSONSerialization.jsonObject(with: data) as? [String: NSNumber] {
+            var next: [Int64: Int64] = [:]
+            for (k, v) in raw {
+                if let id = Int64(k) { next[id] = v.int64Value }
+            }
+            delays = next
+        }
+    }
+
     func setRoutingMode(_ mode: String) {
         do {
             try client?.setRoutingMode(mode)
@@ -122,9 +150,9 @@ final class CoreStore {
                 manager.connection.stopVPNTunnel()
                 return
             }
-            guard let nodeID = self.selectedNodeID else { return }
+            guard !self.nodes.isEmpty else { return }
             try manager.connection.startVPNTunnel(options: [
-                "nodeID": NSNumber(value: nodeID)
+                "nodeID": NSNumber(value: self.selectedNodeID ?? 0)
             ])
         }
     }

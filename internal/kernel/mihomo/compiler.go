@@ -12,17 +12,66 @@ import (
 
 type object = map[string]any
 
-// Compile translates a kernel-independent model.Node and routing.Config into Mihomo YAML.
+const (
+	GroupProxy = "PROXY"
+	GroupAuto  = "AUTO"
+)
+
+// ProxyName returns the deterministic Mihomo proxy identifier for a node.
+func ProxyName(nodeID int64) string {
+	return fmt.Sprintf("node-%d", nodeID)
+}
+
+// Compile translates a single model.Node into Mihomo YAML (used by CLI config/single-node tests).
 func Compile(node model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
-	proxy, err := compileProxy(node)
+	proxy, err := compileProxy("proxy", node)
 	if err != nil {
 		return "", err
 	}
+	return compileDocument([]object{proxy}, nil, "proxy", route, opts)
+}
+
+// CompileAll translates all nodes into Mihomo YAML with PROXY (select) and AUTO (url-test) groups.
+func CompileAll(nodes []model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
+	if len(nodes) == 0 {
+		return "", errors.New("no nodes available")
+	}
+	proxies := make([]object, 0, len(nodes))
+	names := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		name := ProxyName(n.ID)
+		p, err := compileProxy(name, n)
+		if err != nil {
+			return "", err
+		}
+		proxies = append(proxies, p)
+		names = append(names, name)
+	}
+	selectMembers := append([]string{GroupAuto}, names...)
+	groups := []object{
+		{
+			"name":    GroupProxy,
+			"type":    "select",
+			"proxies": selectMembers,
+		},
+		{
+			"name":      GroupAuto,
+			"type":      "url-test",
+			"proxies":   names,
+			"url":       "http://www.gstatic.com/generate_204",
+			"interval":  300,
+			"tolerance": 50,
+		},
+	}
+	return compileDocument(proxies, groups, GroupProxy, route, opts)
+}
+
+func compileDocument(proxies []object, groups []object, target string, route routing.Config, opts kernel.StartOptions) (string, error) {
 	mixedPort := opts.MixedPort
 	if mixedPort == 0 {
 		mixedPort = 2080
 	}
-	rules := []string{"MATCH,proxy"}
+	rules := []string{"MATCH," + target}
 	mode := "rule"
 	switch route.Mode {
 	case routing.ModeDirect:
@@ -33,7 +82,7 @@ func Compile(node model.Node, route routing.Config, opts kernel.StartOptions) (s
 			"IP-CIDR,10.0.0.0/8,DIRECT",
 			"IP-CIDR,172.16.0.0/12,DIRECT",
 			"IP-CIDR,192.168.0.0/16,DIRECT",
-			"MATCH,proxy",
+			"MATCH," + target,
 		}
 	}
 	cfg := object{
@@ -41,9 +90,12 @@ func Compile(node model.Node, route routing.Config, opts kernel.StartOptions) (s
 		"log-level":    "info",
 		"allow-lan":    false,
 		"ipv6":         true,
-		"proxies":      []object{proxy},
+		"proxies":      proxies,
 		"rules":        rules,
 		"bind-address": "127.0.0.1",
+	}
+	if len(groups) > 0 {
+		cfg["proxy-groups"] = groups
 	}
 	if opts.VPN {
 		tun := object{
@@ -70,9 +122,9 @@ func Compile(node model.Node, route routing.Config, opts kernel.StartOptions) (s
 	return string(raw), err
 }
 
-func compileProxy(n model.Node) (object, error) {
+func compileProxy(name string, n model.Node) (object, error) {
 	p := object{
-		"name":   "proxy",
+		"name":   name,
 		"server": n.Server,
 		"port":   n.Port,
 	}

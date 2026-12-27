@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -7,7 +8,7 @@ namespace Dit;
 
 internal record Node(long Id, string Name, string Subscription, string Protocol)
 {
-    public override string ToString() => $"{Name}    ·    {Protocol.ToUpperInvariant()}    ·    {Subscription}";
+    public string ProxyName => $"node-{Id}";
 }
 
 internal static class DitCore
@@ -19,10 +20,10 @@ internal static class DitCore
         [MarshalAs(UnmanagedType.LPUTF8Str)] string root);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_connect([MarshalAs(UnmanagedType.LPUTF8Str)] string id);
+    internal static extern int dit_connect_all();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_connect_node(long node);
+    internal static extern int dit_select_proxy([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_active();
@@ -40,13 +41,10 @@ internal static class DitCore
     internal static extern long dit_selected_node();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_set_selected_node(long node);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern long dit_delay(long node);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_traffic(out long upload, out long download);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr dit_test_all_delays();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr dit_request([MarshalAs(UnmanagedType.LPUTF8Str)] string request);
@@ -61,12 +59,22 @@ internal static class DitCore
         finally { dit_free(ptr); }
     }
 
-    internal static Task<long> Delay(long nodeId) => Task.Run(() => dit_delay(nodeId));
-
-    internal static Task ConnectNode(long nodeId) => Task.Run(() =>
+    internal static Task ConnectAll() => Task.Run(() =>
     {
-        if (dit_connect_node(nodeId) != 0)
-            throw new InvalidOperationException("连接失败");
+        if (dit_connect_all() != 0)
+            throw new InvalidOperationException("启动代理失败");
+    });
+
+    internal static Task SelectProxy(string name) => Task.Run(() =>
+    {
+        if (dit_select_proxy(name) != 0)
+            throw new InvalidOperationException("切换节点失败");
+    });
+
+    internal static Task SetMode(string mode) => Task.Run(() =>
+    {
+        if (dit_set_mode(mode) != 0)
+            throw new InvalidOperationException("切换模式失败");
     });
 
     internal static Task<(long Upload, long Download)> Traffic() => Task.Run(() =>
@@ -74,6 +82,17 @@ internal static class DitCore
         if (dit_traffic(out var up, out var down) != 0)
             throw new InvalidOperationException("统计接口暂不可用");
         return (up, down);
+    });
+
+    internal static Task<Dictionary<long, long>> TestAllDelays() => Task.Run(() =>
+    {
+        var ptr = dit_test_all_delays();
+        try
+        {
+            var json = Marshal.PtrToStringUTF8(ptr) ?? "{}";
+            return JsonSerializer.Deserialize<Dictionary<long, long>>(json) ?? new();
+        }
+        finally { dit_free(ptr); }
     });
 
     internal static Task<Node[]> Request(object request) => Task.Run(() =>
