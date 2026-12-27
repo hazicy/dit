@@ -1,25 +1,46 @@
 using Dit.Services;
+using H.NotifyIcon;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using System;
-using Forms = System.Windows.Forms;
+using System.IO;
+using System.Windows.Input;
 
 namespace Dit;
 
+internal sealed class RelayCommand : ICommand
+{
+    private readonly Action execute;
+    public RelayCommand(Action execute) => this.execute = execute;
+    public event EventHandler? CanExecuteChanged { add { } remove { } }
+    public bool CanExecute(object? parameter) => true;
+    public void Execute(object? parameter) => execute();
+}
+
 public sealed partial class MainWindow : Window
 {
-    private readonly Forms.NotifyIcon tray = new() { Icon = System.Drawing.SystemIcons.Application, Text = "dit" };
-    private readonly Forms.ToolStripMenuItem trayAction = new("连接");
     private readonly AppState state = AppState.Current;
+    private System.Drawing.Icon? trayDrawingIcon;
     private bool allowClose;
 
     public MainWindow()
     {
-        state.Initialize();
+        state.Initialize(DispatcherQueue);
         InitializeComponent();
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "dit.ico");
+        if (File.Exists(iconPath))
+        {
+            AppWindow.SetIcon(iconPath);
+            trayDrawingIcon = new System.Drawing.Icon(iconPath);
+            TrayIcon.Icon = trayDrawingIcon;
+        }
+        TrayIcon.LeftClickCommand = new RelayCommand(ShowMain);
+        TrayIcon.DoubleClickCommand = new RelayCommand(ShowMain);
+        TrayIcon.ForceCreate();
 
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         var winW = Math.Clamp((int)(area.Width * 0.50), 960, Math.Min(1180, area.Width - 80));
@@ -45,15 +66,6 @@ public sealed partial class MainWindow : Window
         };
         Nav.SelectedItem = Nav.MenuItems[0];
 
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("显示 dit", null, (_, _) => ShowMain());
-        menu.Items.Add(trayAction);
-        menu.Items.Add("退出", null, (_, _) => DispatcherQueue.TryEnqueue(() => { allowClose = true; Close(); }));
-        tray.ContextMenuStrip = menu;
-        tray.DoubleClick += (_, _) => ShowMain();
-        tray.Visible = true;
-        trayAction.Click += (_, _) => DispatcherQueue.TryEnqueue(async () => await state.ToggleConnection());
-
         state.StateChanged += SyncTray;
         state.ErrorOccurred += ShowError;
         state.NavigationRequested += NavigateTo;
@@ -75,12 +87,16 @@ public sealed partial class MainWindow : Window
             state.StateChanged -= SyncTray;
             state.ErrorOccurred -= ShowError;
             state.NavigationRequested -= NavigateTo;
-            tray.Dispose();
-            menu.Dispose();
+            TrayIcon.Dispose();
+            trayDrawingIcon?.Dispose();
             state.Shutdown();
         };
         SyncTray();
     }
+
+    private void TrayShow_Click(object sender, RoutedEventArgs e) => ShowMain();
+    private async void TrayToggle_Click(object sender, RoutedEventArgs e) => await state.ToggleConnection();
+    private void TrayExit_Click(object sender, RoutedEventArgs e) { allowClose = true; Close(); }
 
     private void NavigateTo(int pageIndex)
     {
@@ -92,9 +108,9 @@ public sealed partial class MainWindow : Window
 
     private void SyncTray()
     {
-        trayAction.Text = state.Running ? "断开" : "连接";
-        trayAction.Enabled = !state.Busy && (state.Running || state.Nodes.Length > 0);
-        tray.Text = $"dit · {state.StatusText}";
+        TrayToggleItem.Text = state.Running ? "断开" : "连接";
+        TrayToggleItem.IsEnabled = !state.Busy && (state.Running || state.Nodes.Length > 0);
+        TrayIcon.ToolTipText = $"dit · {state.StatusText}";
         TitleStatusDot.Fill = ThemeHelper.Brush(Content as FrameworkElement, state.StatusText switch
         {
             "已连接" => "DitStatusSuccessBrush",

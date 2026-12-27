@@ -1,3 +1,4 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using System;
@@ -57,6 +58,7 @@ internal sealed class AppState
     public string SpeedText { get; private set; } = "↓ —   ↑ —";
 
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private DispatcherQueue? dispatcher;
     private bool initialized, polling, closed;
     private int generation;
     private long lastDown, lastUp, lastTime;
@@ -66,14 +68,12 @@ internal sealed class AppState
         timer.Tick += async (_, _) => await SampleTraffic();
     }
 
-    public void RequestNavigate(int pageIndex)
-    {
-        if (!closed) NavigationRequested?.Invoke(pageIndex);
-    }
+    public void RequestNavigate(int pageIndex) => Dispatch(() => NavigationRequested?.Invoke(pageIndex));
 
-    public void Initialize()
+    public void Initialize(DispatcherQueue uiDispatcher)
     {
         if (initialized) return;
+        dispatcher = uiDispatcher;
         var root = Environment.GetEnvironmentVariable("DIT_HOME") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "dit");
         var binary = Environment.GetEnvironmentVariable("DIT_ENGINE") ??
@@ -391,7 +391,14 @@ internal sealed class AppState
         return $"{bytes:0.#}{units[i]}";
     }
 
-    private void NotifyState() { if (!closed) StateChanged?.Invoke(); }
-    private void NotifyGroups() { if (!closed) GroupsChanged?.Invoke(); }
-    private void EmitError(string msg) { if (!closed) ErrorOccurred?.Invoke(msg); }
+    private void Dispatch(Action action)
+    {
+        if (closed) return;
+        if (dispatcher == null || dispatcher.HasThreadAccess) action();
+        else dispatcher.TryEnqueue(() => { if (!closed) action(); });
+    }
+
+    private void NotifyState() => Dispatch(() => StateChanged?.Invoke());
+    private void NotifyGroups() => Dispatch(() => GroupsChanged?.Invoke());
+    private void EmitError(string msg) => Dispatch(() => ErrorOccurred?.Invoke(msg));
 }
