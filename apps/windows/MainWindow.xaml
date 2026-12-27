@@ -58,7 +58,7 @@
           </StackPanel>
           <TextBlock Text="添加订阅" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,12,0,0"/>
           <TextBox x:Name="FeedName" Header="订阅名称" PlaceholderText="小写字母、数字、连字符或下划线" MaxLength="64"/>
-          <PasswordBox x:Name="Source" Header="HTTPS 订阅地址"/>
+          <PasswordBox x:Name="Source" Header="订阅地址 (HTTP / HTTPS)"/>
           <Button x:Name="Add" Content="添加订阅" Style="{ThemeResource AccentButtonStyle}"/>
           <TextBox x:Name="Links" Header="或粘贴节点链接 / Base64 订阅" AcceptsReturn="True" Height="90" TextWrapping="Wrap"/>
           <Button x:Name="Import" Content="导入文本"/>

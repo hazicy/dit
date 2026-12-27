@@ -170,16 +170,16 @@ func parseLink(line string) (model.Node, error) {
 	return n, nil
 }
 
-// Download fetches a remote subscription over HTTPS with strict redirect and size limits.
+// Download fetches a remote subscription over HTTP/HTTPS with redirect and size limits.
 func Download(source string) (string, error) {
 	u, e := url.Parse(source)
-	if e != nil || u.Scheme != "https" || u.Hostname() == "" {
-		return "", errors.New("HTTPS required")
+	if e != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
+		return "", errors.New("HTTP or HTTPS URL required")
 	}
 	client := http.Client{
 		Timeout: 30 * time.Second,
 		CheckRedirect: func(r *http.Request, via []*http.Request) error {
-			if r.URL.Scheme != "https" || len(via) > 3 {
+			if (r.URL.Scheme != "https" && r.URL.Scheme != "http") || len(via) > 5 {
 				return errors.New("redirect rejected")
 			}
 			return nil

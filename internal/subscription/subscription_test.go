@@ -54,8 +54,8 @@ func TestInvalid(t *testing.T) {
 			t.Error("invalid subscription accepted")
 		}
 	}
-	if _, err := Download("http://example.org"); err == nil {
-		t.Fatal("accepted HTTP")
+	if _, err := Download("ftp://example.org"); err == nil {
+		t.Fatal("accepted non-HTTP scheme")
 	}
 }
 

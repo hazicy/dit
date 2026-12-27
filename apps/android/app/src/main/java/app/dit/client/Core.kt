@@ -36,7 +36,7 @@ object Core {
     fun setSelectedNode(id: Long) = client.setSelectedNode(id)
     fun testDelay(id: Long): Long = runCatching { client.testDelay(id) }.getOrDefault(-1L)
     fun addFeed(id: String, input: String) {
-        if (input.startsWith("https://", true)) client.subscribe(id, input)
+        if (input.startsWith("https://", true) || input.startsWith("http://", true)) client.subscribe(id, input)
         else client.add(id, input)
     }
 }

@@ -72,7 +72,8 @@ final class CoreStore {
         await perform {
             guard let client else { return }
             let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed.lowercased().hasPrefix("https://") {
+            let lower = trimmed.lowercased()
+            if lower.hasPrefix("https://") || lower.hasPrefix("http://") {
                 try client.subscribe(id, url: trimmed)
             } else {
                 try client.add(id, body: trimmed)
