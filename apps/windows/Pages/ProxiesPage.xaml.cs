@@ -230,20 +230,23 @@ public sealed partial class ProxiesPage : UserControl
             _ => ("\uE8CB", "默认")
         };
 
-        var allExpanded = state.Groups.Length > 0 && expandedGroups.Count >= state.Groups.Length;
-        ToggleAllIcon.Glyph = allExpanded ? "\uE70E" : "\uE70D";
+        var anyExpanded = currentItems.Count > 0
+            ? currentItems.Any(i => i.IsExpanded)
+            : expandedGroups.Count > 0;
+        ToggleAllIcon.Glyph = anyExpanded ? "\uE70E" : "\uE70D";
+        ToolTipService.SetToolTip(ToggleAllButton, anyExpanded ? "全部折叠" : "全部展开");
     }
 
     private void ToggleAllGroups()
     {
-        if (state.Groups.Length == 0) return;
-        var expand = expandedGroups.Count < state.Groups.Length;
+        if (currentItems.Count == 0) return;
+        var expand = !currentItems.Any(i => i.IsExpanded);
         expandedGroups.Clear();
-        if (expand)
+        foreach (var item in currentItems)
         {
-            foreach (var g in state.Groups) expandedGroups.Add(g.Name);
+            if (expand) expandedGroups.Add(item.Name);
+            item.IsExpanded = expand;
         }
-        foreach (var item in currentItems) item.IsExpanded = expand;
         SyncToolbar();
     }
 

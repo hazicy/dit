@@ -36,11 +36,13 @@
                     <TextBlock x:Name="EmptyStateSubText" Text="请先在「订阅」页添加订阅" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center"/>
                 </StackPanel>
 
-                <ItemsRepeater x:Name="GroupsRepeater" Margin="0,0,12,12">
-                    <ItemsRepeater.Layout>
-                        <StackLayout Spacing="8"/>
-                    </ItemsRepeater.Layout>
-                    <ItemsRepeater.ItemTemplate>
+                <ItemsControl x:Name="GroupsRepeater" Margin="0,0,12,12">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="8"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Expander
                                 IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
@@ -141,8 +143,8 @@
                                 </Expander.Content>
                             </Expander>
                         </DataTemplate>
-                    </ItemsRepeater.ItemTemplate>
-                </ItemsRepeater>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Grid>
         </ScrollViewer>
     </Grid>
