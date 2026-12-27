@@ -185,7 +185,12 @@ func Download(source string) (string, error) {
 			return nil
 		},
 	}
-	resp, e := client.Get(source)
+	req, e := http.NewRequest(http.MethodGet, source, nil)
+	if e != nil {
+		return "", errors.New("invalid subscription URL")
+	}
+	req.Header.Set("User-Agent", "clash.meta/1.19 mihomo/1.19")
+	resp, e := client.Do(req)
 	if e != nil {
 		return "", errors.New("subscription download failed")
 	}
