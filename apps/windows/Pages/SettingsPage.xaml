@@ -11,7 +11,7 @@
         <TextBlock Text="设置" Style="{StaticResource DitPageTitleStyle}"/>
 
         <ScrollViewer Grid.Row="1">
-            <StackPanel Spacing="16">
+            <StackPanel Spacing="16" Margin="0,0,12,12">
                 <StackPanel Spacing="6">
                     <TextBlock Text="流量接管" Style="{StaticResource DitSectionTitleStyle}"/>
                     <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
@@ -80,7 +80,7 @@
                                 <TextBlock Text="混合监听地址" Style="{StaticResource DitBodyStrongStyle}"/>
                                 <TextBlock Text="http://127.0.0.1:2080" Style="{StaticResource DitCaptionStyle}"/>
                             </StackPanel>
-                            <Button x:Name="CopyPortButton" Grid.Column="2" Content="复制" Height="{StaticResource ControlHeightCompact}"/>
+                            <Button x:Name="CopyPortButton" Grid.Column="2" Content="复制" MinHeight="{StaticResource ControlHeightCompact}"/>
                         </Grid>
                     </Border>
                 </StackPanel>

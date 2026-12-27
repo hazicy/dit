@@ -17,13 +17,13 @@
             </Grid.ColumnDefinitions>
             <TextBlock Text="代理" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
             <AutoSuggestBox x:Name="SearchBox" Grid.Column="1" PlaceholderText="搜索节点" QueryIcon="Find" Width="196" VerticalAlignment="Center"/>
-            <Button x:Name="SortModeButton" Grid.Column="2" Height="30" Padding="10,0" FontSize="12" ToolTipService.ToolTip="切换排序方式（默认 / 按延迟 / 按名称）">
+            <Button x:Name="SortModeButton" Grid.Column="2" MinHeight="{StaticResource ControlHeightStandard}" Padding="10,0" FontSize="12" VerticalAlignment="Center" ToolTipService.ToolTip="切换排序方式（默认 / 按延迟 / 按名称）">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon x:Name="SortModeIcon" Glyph="&#xE8CB;" FontSize="12"/>
-                    <TextBlock x:Name="SortModeText" Text="默认" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="SortModeText" Text="默认" VerticalAlignment="Center" TextLineBounds="Tight"/>
                 </StackPanel>
             </Button>
-            <Button x:Name="ToggleAllButton" Grid.Column="3" Height="30" Width="32" Padding="0" ToolTipService.ToolTip="展开 / 折叠全部">
+            <Button x:Name="ToggleAllButton" Grid.Column="3" MinHeight="{StaticResource ControlHeightStandard}" Width="32" Padding="0" VerticalAlignment="Center" ToolTipService.ToolTip="展开 / 折叠全部">
                 <FontIcon x:Name="ToggleAllIcon" Glyph="&#xE70D;" FontSize="11"/>
             </Button>
         </Grid>
@@ -72,7 +72,7 @@
                                         </Border>
                                         <Button
                                             Grid.Column="3"
-                                            Height="24"
+                                            MinHeight="24"
                                             MinWidth="26"
                                             Padding="6,0"
                                             Margin="0,0,4,0"
