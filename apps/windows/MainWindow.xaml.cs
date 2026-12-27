@@ -132,9 +132,10 @@ public sealed partial class MainWindow : Window
         Nav.SelectionChanged += (_, _) =>
         {
             var page = Nav.MenuItems.IndexOf(Nav.SelectedItem);
-            ProxiesPage.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
-            SubscriptionsPage.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
-            SettingsPage.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
+            DashboardPage.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ProxiesPage.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
+            SubscriptionsPage.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
+            SettingsPage.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
         };
         Nav.SelectedItem = Nav.MenuItems[0];
 
@@ -256,8 +257,10 @@ public sealed partial class MainWindow : Window
         suppressing = true;
         SysProxyToggle.IsOn = true;
         QuickSysProxy.IsChecked = true;
+        QuickSysProxy.Content = "开";
         TunToggle.IsOn = tunOn;
         QuickTun.IsChecked = tunOn;
+        QuickTun.Content = tunOn ? "开" : "关";
         suppressing = false;
 
         SysProxyToggle.Toggled += (_, _) => { if (!suppressing) SetSysProxy(SysProxyToggle.IsOn); };
@@ -273,6 +276,7 @@ public sealed partial class MainWindow : Window
         suppressing = true;
         SysProxyToggle.IsOn = on;
         QuickSysProxy.IsChecked = on;
+        QuickSysProxy.Content = on ? "开" : "关";
         suppressing = false;
         if (!running) return;
         if (on) SystemProxy.Enable();
@@ -284,6 +288,7 @@ public sealed partial class MainWindow : Window
         suppressing = true;
         TunToggle.IsOn = on;
         QuickTun.IsChecked = on;
+        QuickTun.Content = on ? "开" : "关";
         suppressing = false;
         try { await DitCore.SetTUN(on); }
         catch (Exception e)
@@ -292,6 +297,7 @@ public sealed partial class MainWindow : Window
             suppressing = true;
             TunToggle.IsOn = !on;
             QuickTun.IsChecked = !on;
+            QuickTun.Content = !on ? "开" : "关";
             suppressing = false;
         }
     }
