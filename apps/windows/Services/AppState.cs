@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -8,6 +9,28 @@ using System.Threading.Tasks;
 
 namespace Dit.Services;
 
+internal static class ThemeHelper
+{
+    public static Brush Brush(FrameworkElement? element, string key)
+    {
+        var isLight = element != null
+            ? element.ActualTheme == ElementTheme.Light
+            : Application.Current.RequestedTheme == ApplicationTheme.Light;
+        var dictKey = isLight ? "Light" : "Default";
+        foreach (var merged in Application.Current.Resources.MergedDictionaries)
+        {
+            if (merged.ThemeDictionaries.TryGetValue(dictKey, out var tdObj) &&
+                tdObj is ResourceDictionary td &&
+                td.TryGetValue(key, out var val) &&
+                val is Brush b)
+                return b;
+        }
+        if (Application.Current.Resources.TryGetValue(key, out var fallback) && fallback is Brush fb)
+            return fb;
+        return new SolidColorBrush();
+    }
+}
+
 internal sealed class AppState
 {
     public static AppState Current { get; } = new();
@@ -15,10 +38,13 @@ internal sealed class AppState
     public event Action? StateChanged;
     public event Action? GroupsChanged;
     public event Action<string>? ErrorOccurred;
+    public event Action<int>? NavigationRequested;
 
     public Node[] Nodes { get; private set; } = Array.Empty<Node>();
     public ProxyGroup[] Groups { get; private set; } = Array.Empty<ProxyGroup>();
-    public Dictionary<long, long> Delays { get; private set; } = new();
+    public Dictionary<string, long> Delays { get; private set; } = new(StringComparer.Ordinal);
+    public HashSet<string> TestingGroups { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> TestingProxies { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> SubUpdated { get; } = new();
 
     public bool Busy { get; private set; }
@@ -26,6 +52,7 @@ internal sealed class AppState
     public bool TestingDelays { get; private set; }
     public bool SystemProxyEnabled { get; private set; } = true;
     public bool TunEnabled { get; private set; }
+    public bool CloseToTray { get; private set; } = true;
     public string Mode { get; private set; } = "rule";
     public string StatusText { get; private set; } = "未连接";
     public string SpeedText { get; private set; } = "↓ —   ↑ —";
@@ -38,6 +65,11 @@ internal sealed class AppState
     private AppState()
     {
         timer.Tick += async (_, _) => await SampleTraffic();
+    }
+
+    public void RequestNavigate(int pageIndex)
+    {
+        if (!closed) NavigationRequested?.Invoke(pageIndex);
     }
 
     public void Initialize()
@@ -53,6 +85,7 @@ internal sealed class AppState
         Mode = DitCore.GetMode();
         TunEnabled = DitCore.dit_get_tun() == 1;
         SystemProxyEnabled = DitCore.GetSetting("system_proxy", "1") == "1";
+        CloseToTray = DitCore.GetSetting("close_to_tray", "1") == "1";
         initialized = true;
         _ = RunSubscriptionOp("list", "", "");
     }
@@ -85,6 +118,8 @@ internal sealed class AppState
             if (closed) { DitCore.dit_disconnect(); return; }
             if (SystemProxyEnabled) SystemProxy.Enable();
             Running = true;
+            StatusText = "已连接";
+            lastTime = 0;
             await RefreshGroups();
             timer.Start();
         }
@@ -97,6 +132,7 @@ internal sealed class AppState
         {
             Busy = false;
             NotifyState();
+            NotifyGroups();
         }
     }
 
@@ -117,6 +153,13 @@ internal sealed class AppState
             if (enabled) SystemProxy.Enable();
             else SystemProxy.Disable();
         }
+        NotifyState();
+    }
+
+    public void SetCloseToTray(bool enabled)
+    {
+        CloseToTray = enabled;
+        DitCore.SetSetting("close_to_tray", enabled ? "1" : "0");
         NotifyState();
     }
 
@@ -150,16 +193,97 @@ internal sealed class AppState
 
     public async Task TestAllDelays()
     {
-        if (Busy || TestingDelays || Nodes.Length == 0) return;
+        if (Busy || TestingDelays || Groups.Length == 0) return;
         TestingDelays = true;
+        var groupNames = new HashSet<string>(Groups.Select(g => g.Name), StringComparer.Ordinal);
+        // Only test groups that contain actual outbound nodes (not pure selector-of-groups),
+        // falling back to all groups if every group is nested.
+        var targets = Groups
+            .Where(g => (g.Proxies ?? Array.Empty<string>()).Any(m => !groupNames.Contains(m) && m is not ("DIRECT" or "REJECT")))
+            .ToArray();
+        if (targets.Length == 0) targets = Groups;
+
+        foreach (var g in targets) TestingGroups.Add(g.Name);
         NotifyGroups();
-        try { Delays = await DitCore.TestAllDelays(); }
-        catch (Exception e) { EmitError(e.Message); }
+
+        try
+        {
+            var tasks = targets.Select(async grp =>
+            {
+                try
+                {
+                    var res = await DitCore.TestGroupDelay(grp.Name);
+                    if (closed) return;
+                    ApplyGroupDelays(grp, res, groupNames);
+                }
+                catch { }
+                finally
+                {
+                    TestingGroups.Remove(grp.Name);
+                    if (!closed) NotifyGroups();
+                }
+            });
+            await Task.WhenAll(tasks);
+        }
         finally
         {
             TestingDelays = false;
+            TestingGroups.Clear();
             if (!closed) NotifyGroups();
         }
+    }
+
+    public async Task TestGroupDelays(string groupName)
+    {
+        if (Busy || TestingGroups.Contains(groupName)) return;
+        var grp = Groups.FirstOrDefault(g => g.Name == groupName);
+        if (grp == null) return;
+        TestingGroups.Add(groupName);
+        NotifyGroups();
+        try
+        {
+            var res = await DitCore.TestGroupDelay(groupName);
+            if (closed) return;
+            var groupNames = new HashSet<string>(Groups.Select(g => g.Name), StringComparer.Ordinal);
+            ApplyGroupDelays(grp, res, groupNames);
+            Groups = await DitCore.Groups();
+        }
+        catch (Exception e) { EmitError(e.Message); }
+        finally
+        {
+            TestingGroups.Remove(groupName);
+            if (!closed) NotifyGroups();
+        }
+    }
+
+    public async Task TestProxyDelay(string proxyName)
+    {
+        if (Busy || TestingProxies.Contains(proxyName)) return;
+        TestingProxies.Add(proxyName);
+        NotifyGroups();
+        try
+        {
+            var ms = await DitCore.TestProxyDelay(proxyName);
+            if (closed) return;
+            Delays[proxyName] = ms > 0 ? ms : -1;
+        }
+        catch { Delays[proxyName] = -1; }
+        finally
+        {
+            TestingProxies.Remove(proxyName);
+            if (!closed) NotifyGroups();
+        }
+    }
+
+    private void ApplyGroupDelays(ProxyGroup grp, Dictionary<string, long> res, HashSet<string> groupNames)
+    {
+        foreach (var m in grp.Proxies ?? Array.Empty<string>())
+        {
+            if (groupNames.Contains(m) || m is "DIRECT" or "REJECT") continue;
+            Delays[m] = res.TryGetValue(m, out var ms) && ms > 0 ? ms : -1;
+        }
+        foreach (var kv in res)
+            if (kv.Value > 0) Delays[kv.Key] = kv.Value;
     }
 
     public async Task RunSubscriptionOp(string op, string id, string source)
@@ -172,16 +296,31 @@ internal sealed class AppState
             Nodes = await DitCore.Request(new { op, id, source });
             if (closed) return;
             if (op is "refresh" or "subscribe" or "import")
-                SubUpdated[id] = "刚刚更新";
+            {
+                var stamp = DateTime.Now.ToString("MM-dd HH:mm");
+                SubUpdated[id] = stamp;
+                DitCore.SetSetting($"sub_updated:{id}", stamp);
+            }
+            else if (op == "list")
+            {
+                foreach (var subId in Nodes.Select(n => n.Subscription).Distinct())
+                {
+                    var saved = DitCore.GetSetting($"sub_updated:{subId}", "");
+                    if (!string.IsNullOrEmpty(saved)) SubUpdated[subId] = saved;
+                }
+            }
             if (Nodes.Length > 0)
                 await DitCore.StartCore();
-            await RefreshGroups();
+            else if (Running)
+                Reset();
+            Groups = await DitCore.Groups();
         }
         catch (Exception e) { EmitError(e.Message); }
         finally
         {
             Busy = false;
             NotifyState();
+            NotifyGroups();
         }
     }
 
@@ -193,18 +332,21 @@ internal sealed class AppState
         try
         {
             var ids = Nodes.Select(n => n.Subscription).Distinct().ToArray();
+            var stamp = DateTime.Now.ToString("MM-dd HH:mm");
             foreach (var id in ids)
             {
                 Nodes = await DitCore.Request(new { op = "refresh", id, source = "" });
-                SubUpdated[id] = "刚刚更新";
+                SubUpdated[id] = stamp;
+                DitCore.SetSetting($"sub_updated:{id}", stamp);
             }
-            if (!closed) await RefreshGroups();
+            if (!closed) Groups = await DitCore.Groups();
         }
         catch (Exception e) { EmitError(e.Message); }
         finally
         {
             Busy = false;
             NotifyState();
+            NotifyGroups();
         }
     }
 

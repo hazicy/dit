@@ -167,6 +167,37 @@ func dit_test_all_delays() *C.char {
 	return C.CString(string(raw))
 }
 
+//export dit_test_proxy_delay
+func dit_test_proxy_delay(name *C.char) C.longlong {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return -1
+	}
+	ms, err := a.TestProxyDelay(C.GoString(name))
+	if err != nil {
+		return -1
+	}
+	return C.longlong(ms)
+}
+
+//export dit_test_group_delay
+func dit_test_group_delay(group *C.char) *C.char {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return C.CString("{}")
+	}
+	delays, err := a.TestGroupDelay(C.GoString(group))
+	if err != nil {
+		return C.CString("{}")
+	}
+	raw, _ := json.Marshal(delays)
+	return C.CString(string(raw))
+}
+
 //export dit_set_mode
 func dit_set_mode(mode *C.char) C.int {
 	mu.Lock()

@@ -159,32 +159,58 @@ func (a *App) SelectProxy(name string) error {
 	return a.SelectGroupProxy("PROXY", name)
 }
 
-func (a *App) TestAllDelays(ctx context.Context) (map[int64]int64, error) {
-	nodes, err := a.store.ListAllNodes()
+func (a *App) TestProxyDelay(name string) (int64, error) {
+	if !a.Active() || name == "" {
+		return -1, nil
+	}
+	return a.kernel.TestProxyDelay(name)
+}
+
+func (a *App) TestGroupDelay(group string) (map[string]int64, error) {
+	if !a.Active() || group == "" {
+		return map[string]int64{}, nil
+	}
+	res, err := a.kernel.TestGroupDelay(group)
 	if err != nil {
 		return nil, err
 	}
-	results := make(map[int64]int64, len(nodes))
+	if res == nil {
+		return map[string]int64{}, nil
+	}
+	return res, nil
+}
+
+func (a *App) TestAllDelays(ctx context.Context) (map[string]int64, error) {
+	if !a.Active() {
+		return map[string]int64{}, nil
+	}
+	if res, err := a.kernel.TestGroupDelay("GLOBAL"); err == nil && len(res) > 0 {
+		return res, nil
+	}
+	groups, err := a.kernel.Groups()
+	if err != nil {
+		return nil, err
+	}
+	merged := make(map[string]int64)
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 16)
-	for _, n := range nodes {
+	for _, g := range groups {
 		wg.Add(1)
-		sem <- struct{}{}
-		go func(node model.Node) {
+		go func(name string) {
 			defer wg.Done()
-			defer func() { <-sem }()
-			ms, err := diagnostics.TCPDelay(ctx, node.Server, node.Port)
+			res, err := a.kernel.TestGroupDelay(name)
 			if err != nil {
-				ms = -1
+				return
 			}
 			mu.Lock()
-			results[node.ID] = ms
+			for k, v := range res {
+				merged[k] = v
+			}
 			mu.Unlock()
-		}(n)
+		}(g.Name)
 	}
 	wg.Wait()
-	return results, nil
+	return merged, nil
 }
 
 func (a *App) SelectedNode() int64 {

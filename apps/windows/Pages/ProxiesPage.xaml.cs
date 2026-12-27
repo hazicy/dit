@@ -17,6 +17,9 @@ internal sealed class ProxyCardItem : INotifyPropertyChanged
     public string GroupName { get; }
     public string Name { get; }
     public string TypeLabel { get; }
+    public bool CanSelect { get; }
+    public bool CanTestDelay { get; }
+    public Visibility DelayButtonVisibility => CanTestDelay ? Visibility.Visible : Visibility.Collapsed;
 
     private string delayText;
     public string DelayText
@@ -46,19 +49,30 @@ internal sealed class ProxyCardItem : INotifyPropertyChanged
         private set { if (cardBorderBrush != value) { cardBorderBrush = value; OnChanged(nameof(CardBorderBrush)); } }
     }
 
-    public ProxyCardItem(string groupName, string name, string typeLabel, string delayText, Brush delayBrush, Brush cardBackground, Brush cardBorderBrush)
+    private bool isSelected;
+    public Visibility SelectedIndicatorVisibility => isSelected ? Visibility.Visible : Visibility.Collapsed;
+
+    public ProxyCardItem(string groupName, string name, string typeLabel, bool canSelect, bool canTestDelay, bool isSelected, string delayText, Brush delayBrush, Brush cardBackground, Brush cardBorderBrush)
     {
         GroupName = groupName;
         Name = name;
         TypeLabel = typeLabel;
+        CanSelect = canSelect;
+        CanTestDelay = canTestDelay;
+        this.isSelected = isSelected;
         this.delayText = delayText;
         this.delayBrush = delayBrush;
         this.cardBackground = cardBackground;
         this.cardBorderBrush = cardBorderBrush;
     }
 
-    public void Update(string newDelayText, Brush newDelayBrush, Brush newBg, Brush newBorder)
+    public void Update(bool selected, string newDelayText, Brush newDelayBrush, Brush newBg, Brush newBorder)
     {
+        if (isSelected != selected)
+        {
+            isSelected = selected;
+            OnChanged(nameof(SelectedIndicatorVisibility));
+        }
         DelayText = newDelayText;
         DelayBrush = newDelayBrush;
         CardBackground = newBg;
@@ -74,6 +88,8 @@ internal sealed class ProxyGroupItem : INotifyPropertyChanged
 
     public string Name { get; }
     public string MetaLabel { get; }
+    public bool CanPing { get; }
+    public Visibility CanPingVisibility => CanPing ? Visibility.Visible : Visibility.Collapsed;
 
     private string now;
     public string Now
@@ -84,28 +100,87 @@ internal sealed class ProxyGroupItem : INotifyPropertyChanged
             if (now != value)
             {
                 now = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Now)));
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NowVisibility)));
+                OnChanged(nameof(Now));
+                OnChanged(nameof(NowVisibility));
             }
         }
     }
 
+    private bool isExpanded;
+    public bool IsExpanded
+    {
+        get => isExpanded;
+        set
+        {
+            if (isExpanded != value)
+            {
+                isExpanded = value;
+                OnChanged(nameof(IsExpanded));
+            }
+        }
+    }
+
+    private bool isTesting;
+    public bool IsTesting
+    {
+        get => isTesting;
+        set
+        {
+            if (isTesting != value)
+            {
+                isTesting = value;
+                OnChanged(nameof(IsTesting));
+                OnChanged(nameof(CanPingNow));
+                OnChanged(nameof(PingIconVisibility));
+                OnChanged(nameof(PingSpinnerVisibility));
+            }
+        }
+    }
+
+    public bool CanPingNow => !isTesting;
+    public Visibility PingIconVisibility => isTesting ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility PingSpinnerVisibility => isTesting ? Visibility.Visible : Visibility.Collapsed;
+
     public Visibility NowVisibility => !string.IsNullOrEmpty(Now) ? Visibility.Visible : Visibility.Collapsed;
     public ImageSource? IconSource { get; }
     public Visibility IconVisibility => IconSource != null ? Visibility.Visible : Visibility.Collapsed;
-    public bool IsExpanded { get; }
     public ProxyCardItem[] Cards { get; }
 
-    public ProxyGroupItem(ProxyGroup group, bool expanded, ProxyCardItem[] cards)
+    public ProxyGroupItem(ProxyGroup group, bool expanded, bool canPing, bool isTesting, ProxyCardItem[] cards)
     {
         Name = group.Name;
-        MetaLabel = $"{group.Type} · {cards.Length}";
+        MetaLabel = $"{FormatType(group.Type)} · {cards.Length}";
+        CanPing = canPing;
         now = group.Now;
-        IsExpanded = expanded;
+        isExpanded = expanded;
+        this.isTesting = isTesting;
         Cards = cards;
         if (!string.IsNullOrWhiteSpace(group.Icon) && Uri.TryCreate(group.Icon, UriKind.Absolute, out var uri))
             IconSource = new BitmapImage(uri);
     }
+
+    private void OnChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    internal static string FormatType(string raw) => raw.ToLowerInvariant() switch
+    {
+        "selector" or "select" => "手动",
+        "urltest" or "url-test" => "自动",
+        "fallback" => "故障转移",
+        "loadbalance" or "load-balance" => "负载均衡",
+        "shadowsocks" or "ss" => "SS",
+        "shadowsocksr" or "ssr" => "SSR",
+        "vmess" => "VMess",
+        "vless" => "VLESS",
+        "trojan" => "Trojan",
+        "hysteria2" => "Hy2",
+        "hysteria" => "Hysteria",
+        "tuic" => "TUIC",
+        "anytls" => "AnyTLS",
+        "wireguard" => "WG",
+        "direct" => "直连",
+        "reject" => "拒绝",
+        _ => raw
+    };
 }
 
 public sealed partial class ProxiesPage : UserControl
@@ -113,40 +188,82 @@ public sealed partial class ProxiesPage : UserControl
     private readonly AppState state = AppState.Current;
     private readonly HashSet<string> expandedGroups = new(StringComparer.Ordinal);
     private List<ProxyGroupItem> currentItems = new();
-    private bool sortByDelay;
+    private string sortMode = "default"; // "default" | "delay" | "name"
 
     public ProxiesPage()
     {
         InitializeComponent();
-        sortByDelay = DitCore.GetSetting("sort_by_delay", "0") == "1";
-        SortDelayButton.IsChecked = sortByDelay;
+        sortMode = DitCore.GetSetting("proxy_sort", "default");
+        if (sortMode is not ("default" or "delay" or "name")) sortMode = "default";
+
         SearchBox.TextChanged += (_, _) => Render();
-        SortDelayButton.Click += (_, _) =>
+        SortModeButton.Click += (_, _) =>
         {
-            sortByDelay = SortDelayButton.IsChecked == true;
-            DitCore.SetSetting("sort_by_delay", sortByDelay ? "1" : "0");
+            sortMode = sortMode switch
+            {
+                "default" => "delay",
+                "delay" => "name",
+                _ => "default"
+            };
+            DitCore.SetSetting("proxy_sort", sortMode);
             Render();
         };
-        PingAllButton.Click += async (_, _) => await state.TestAllDelays();
+        ToggleAllButton.Click += (_, _) => ToggleAllGroups();
 
         state.GroupsChanged += Render;
-        Unloaded += (_, _) => state.GroupsChanged -= Render;
+        state.StateChanged += SyncToolbar;
+        ActualThemeChanged += (_, _) => Render();
+        Unloaded += (_, _) =>
+        {
+            state.GroupsChanged -= Render;
+            state.StateChanged -= SyncToolbar;
+        };
         Render();
+    }
+
+    private void SyncToolbar()
+    {
+        (SortModeIcon.Glyph, SortModeText.Text) = sortMode switch
+        {
+            "delay" => ("\uE945", "按延迟"),
+            "name" => ("\uE8D2", "按名称"),
+            _ => ("\uE8CB", "默认")
+        };
+
+        var allExpanded = state.Groups.Length > 0 && expandedGroups.Count >= state.Groups.Length;
+        ToggleAllIcon.Glyph = allExpanded ? "\uE70E" : "\uE70D";
+    }
+
+    private void ToggleAllGroups()
+    {
+        if (state.Groups.Length == 0) return;
+        var expand = expandedGroups.Count < state.Groups.Length;
+        expandedGroups.Clear();
+        if (expand)
+        {
+            foreach (var g in state.Groups) expandedGroups.Add(g.Name);
+        }
+        foreach (var item in currentItems) item.IsExpanded = expand;
+        SyncToolbar();
     }
 
     private void Render()
     {
-        PingAllButton.IsEnabled = !state.Busy && !state.TestingDelays && state.Nodes.Length > 0;
-        PingAllButton.Content = state.TestingDelays ? "测速中" : "测速";
-
         if (expandedGroups.Count == 0 && state.Groups.Length > 0)
             expandedGroups.Add(state.Groups[0].Name);
 
-        var nodeByName = new Dictionary<string, Node>(StringComparer.Ordinal);
-        foreach (var n in state.Nodes) nodeByName.TryAdd(n.Name, n);
+        SyncToolbar();
+
         var groupByName = state.Groups.ToDictionary(g => g.Name, StringComparer.Ordinal);
         var query = SearchBox.Text.Trim();
-        var res = Application.Current.Resources;
+        var mutedBrush = ThemeHelper.Brush(this, "DitStatusMutedBrush");
+        var successBrush = ThemeHelper.Brush(this, "DitStatusSuccessBrush");
+        var warningBrush = ThemeHelper.Brush(this, "DitStatusWarningBrush");
+        var dangerBrush = ThemeHelper.Brush(this, "DitStatusDangerBrush");
+        var selectedBg = ThemeHelper.Brush(this, "DitGroupBadgeBgBrush");
+        var normalBg = ThemeHelper.Brush(this, "DitSurfaceCardBrush");
+        var selectedBorder = ThemeHelper.Brush(this, "DitAccentBorderBrush");
+        var normalBorder = ThemeHelper.Brush(this, "DitBorderSubtleBrush");
 
         var items = new List<ProxyGroupItem>(state.Groups.Length);
         foreach (var grp in state.Groups)
@@ -157,40 +274,63 @@ public sealed partial class ProxiesPage : UserControl
             if (!string.IsNullOrEmpty(query) && members.Count == 0 && !grp.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            if (sortByDelay)
+            if (sortMode == "delay")
             {
                 members = members.OrderBy(m =>
                 {
-                    if (!nodeByName.TryGetValue(m, out var n) || !state.Delays.TryGetValue(n.Id, out var d)) return long.MaxValue - 1;
+                    if (!state.Delays.TryGetValue(m, out var d)) return long.MaxValue - 1;
                     return d > 0 ? d : long.MaxValue;
                 }).ToList();
             }
+            else if (sortMode == "name")
+            {
+                members = members.OrderBy(m => m, StringComparer.OrdinalIgnoreCase).ToList();
+            }
+
+            var canSelect = grp.Type.Equals("Selector", StringComparison.OrdinalIgnoreCase) ||
+                            grp.Type.Equals("select", StringComparison.OrdinalIgnoreCase);
+            var groupTesting = state.TestingGroups.Contains(grp.Name);
 
             var cards = members.Select(member =>
             {
-                nodeByName.TryGetValue(member, out var node);
-                groupByName.TryGetValue(member, out var subGrp);
-                var typeLabel = subGrp != null ? subGrp.Type : node != null ? node.Protocol.ToUpperInvariant() : member;
+                string rawType = "";
+                if (grp.MemberTypes != null && grp.MemberTypes.TryGetValue(member, out var mt))
+                    rawType = mt;
+                else if (groupByName.TryGetValue(member, out var subGrp))
+                    rawType = subGrp.Type;
+                else if (member is "DIRECT" or "REJECT")
+                    rawType = member;
+                var typeLabel = string.IsNullOrEmpty(rawType) ? "节点" : ProxyGroupItem.FormatType(rawType);
 
+                var canTestDelay = !groupByName.ContainsKey(member) && member is not ("DIRECT" or "REJECT");
                 string delayText = "";
-                Brush delayBrush = (Brush)res["DitStatusMutedBrush"];
-                if (node != null)
+                Brush delayBrush = mutedBrush;
+                if (canTestDelay)
                 {
-                    if (state.TestingDelays) delayText = "…";
-                    else if (state.Delays.TryGetValue(node.Id, out var ms))
+                    if (groupTesting || state.TestingProxies.Contains(member))
+                        delayText = "…";
+                    else if (state.Delays.TryGetValue(member, out var ms))
                     {
                         delayText = ms > 0 ? $"{ms} ms" : "超时";
-                        delayBrush = (Brush)res[ms <= 0 ? "DitStatusMutedBrush" : ms < 150 ? "DitStatusSuccessBrush" : ms < 400 ? "DitStatusWarningBrush" : "DitStatusDangerBrush"];
+                        delayBrush = ms <= 0 ? mutedBrush : ms < 150 ? successBrush : ms < 400 ? warningBrush : dangerBrush;
                     }
                 }
                 var isSelected = member == grp.Now;
-                var cardBg = (Brush)res[isSelected ? "DitGroupBadgeBgBrush" : "DitSurfaceCardBrush"];
-                var cardBorder = (Brush)res[isSelected ? "DitGroupBadgeFgBrush" : "DitBorderSubtleBrush"];
-                return new ProxyCardItem(grp.Name, member, typeLabel, delayText, delayBrush, cardBg, cardBorder);
+                return new ProxyCardItem(
+                    grp.Name,
+                    member,
+                    typeLabel,
+                    canSelect,
+                    canTestDelay,
+                    isSelected,
+                    delayText,
+                    delayBrush,
+                    isSelected ? selectedBg : normalBg,
+                    isSelected ? selectedBorder : normalBorder);
             }).ToArray();
 
             var expanded = expandedGroups.Contains(grp.Name) || !string.IsNullOrEmpty(query);
-            items.Add(new ProxyGroupItem(grp, expanded, cards));
+            items.Add(new ProxyGroupItem(grp, expanded, true, groupTesting, cards));
         }
 
         if (CanUpdateInPlace(items))
@@ -198,10 +338,11 @@ public sealed partial class ProxiesPage : UserControl
             for (int i = 0; i < items.Count; i++)
             {
                 currentItems[i].Now = items[i].Now;
+                currentItems[i].IsTesting = items[i].IsTesting;
                 for (int j = 0; j < items[i].Cards.Length; j++)
                 {
                     var src = items[i].Cards[j];
-                    currentItems[i].Cards[j].Update(src.DelayText, src.DelayBrush, src.CardBackground, src.CardBorderBrush);
+                    currentItems[i].Cards[j].Update(src.SelectedIndicatorVisibility == Visibility.Visible, src.DelayText, src.DelayBrush, src.CardBackground, src.CardBorderBrush);
                 }
             }
         }
@@ -240,17 +381,29 @@ public sealed partial class ProxiesPage : UserControl
 
     private void Group_Expanding(Expander sender, ExpanderExpandingEventArgs args)
     {
-        if (sender.Tag is string name) expandedGroups.Add(name);
+        if (sender.Tag is string name) { expandedGroups.Add(name); SyncToolbar(); }
     }
 
     private void Group_Collapsed(Expander sender, ExpanderCollapsedEventArgs args)
     {
-        if (sender.Tag is string name) expandedGroups.Remove(name);
+        if (sender.Tag is string name) { expandedGroups.Remove(name); SyncToolbar(); }
+    }
+
+    private async void GroupPing_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string groupName })
+            await state.TestGroupDelays(groupName);
+    }
+
+    private async void NodeDelay_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ProxyCardItem card } && card.CanTestDelay)
+            await state.TestProxyDelay(card.Name);
     }
 
     private async void NodeCard_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: ProxyCardItem card })
+        if (sender is Button { DataContext: ProxyCardItem card } && card.CanSelect)
             await state.SelectGroupProxy(card.GroupName, card.Name);
     }
 }

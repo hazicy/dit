@@ -85,8 +85,10 @@ func (s *stubKernel) Stop() error                             { return nil }
 func (s *stubKernel) Active() bool                            { return true }
 func (s *stubKernel) Done() <-chan error                      { return nil }
 func (s *stubKernel) Traffic() (model.TrafficStats, error)    { return s.stats, nil }
-func (s *stubKernel) Groups() ([]model.ProxyGroup, error)     { return nil, nil }
-func (s *stubKernel) SelectProxy(string, string) error        { return nil }
+func (s *stubKernel) Groups() ([]model.ProxyGroup, error)             { return nil, nil }
+func (s *stubKernel) TestGroupDelay(string) (map[string]int64, error) { return nil, nil }
+func (s *stubKernel) TestProxyDelay(string) (int64, error)            { return -1, nil }
+func (s *stubKernel) SelectProxy(string, string) error                { return nil }
 func (s *stubKernel) SetMode(routing.Mode) error       { return nil }
 func (s *stubKernel) SetTUN(bool) error                { return nil }
 

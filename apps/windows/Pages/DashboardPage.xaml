@@ -56,7 +56,7 @@
                         </Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE774;" FontSize="16" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Text="系统代理" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
-                        <ToggleSwitch x:Name="QuickSysProxy" Grid.Column="2" OnContent="" OffContent="" MinWidth="0"/>
+                        <ToggleSwitch x:Name="QuickSysProxy" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
                     </Grid>
                 </Border>
                 <Border Grid.Column="1" Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
@@ -68,7 +68,7 @@
                         </Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE968;" FontSize="16" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Text="TUN 模式" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
-                        <ToggleSwitch x:Name="QuickTun" Grid.Column="2" OnContent="" OffContent="" MinWidth="0"/>
+                        <ToggleSwitch x:Name="QuickTun" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
                     </Grid>
                 </Border>
             </Grid>
@@ -79,24 +79,51 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,14">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="节点" Style="{StaticResource DitCaptionStyle}"/>
-                        <TextBlock x:Name="NodeCountText" Text="0" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
-                    </StackPanel>
-                </Border>
-                <Border Grid.Column="1" Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,14">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="策略分组" Style="{StaticResource DitCaptionStyle}"/>
-                        <TextBlock x:Name="GroupCountText" Text="0" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
-                    </StackPanel>
-                </Border>
-                <Border Grid.Column="2" Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,14">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="监听端口" Style="{StaticResource DitCaptionStyle}"/>
-                        <TextBlock Text="2080" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
-                    </StackPanel>
-                </Border>
+                <Button x:Name="NodesCardButton" Style="{StaticResource DitCardButtonStyle}">
+                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,14">
+                        <Grid RowSpacing="4">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <TextBlock Text="节点" Style="{StaticResource DitCaptionStyle}"/>
+                                <FontIcon Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                            <TextBlock x:Name="NodeCountText" Grid.Row="1" Text="0" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
+                        </Grid>
+                    </Border>
+                </Button>
+                <Button x:Name="GroupsCardButton" Grid.Column="1" Style="{StaticResource DitCardButtonStyle}">
+                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,14">
+                        <Grid RowSpacing="4">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <TextBlock Text="策略分组" Style="{StaticResource DitCaptionStyle}"/>
+                                <FontIcon Glyph="&#xE76C;" FontSize="10" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                            <TextBlock x:Name="GroupCountText" Grid.Row="1" Text="0" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
+                        </Grid>
+                    </Border>
+                </Button>
+                <Button x:Name="PortCardButton" Grid.Column="2" Style="{StaticResource DitCardButtonStyle}" ToolTipService.ToolTip="点击复制混合代理地址">
+                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,14">
+                        <Grid RowSpacing="4">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <TextBlock x:Name="PortLabelText" Text="监听端口" Style="{StaticResource DitCaptionStyle}"/>
+                                <FontIcon Glyph="&#xE8C8;" FontSize="10" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                            <TextBlock Grid.Row="1" Text="2080" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
+                        </Grid>
+                    </Border>
+                </Button>
             </Grid>
         </StackPanel>
     </ScrollViewer>

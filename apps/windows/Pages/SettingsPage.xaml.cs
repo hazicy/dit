@@ -15,6 +15,7 @@ public sealed partial class SettingsPage : UserControl
         InitializeComponent();
         SysProxyToggle.Toggled += (_, _) => { if (!syncing) state.SetSystemProxy(SysProxyToggle.IsOn); };
         TunToggle.Toggled += async (_, _) => { if (!syncing) await state.SetTun(TunToggle.IsOn); };
+        CloseToTrayToggle.Toggled += (_, _) => { if (!syncing) state.SetCloseToTray(CloseToTrayToggle.IsOn); };
         CopyPortButton.Click += async (_, _) =>
         {
             var pkg = new DataPackage();
@@ -35,6 +36,7 @@ public sealed partial class SettingsPage : UserControl
         syncing = true;
         SysProxyToggle.IsOn = state.SystemProxyEnabled;
         TunToggle.IsOn = state.TunEnabled;
+        CloseToTrayToggle.IsOn = state.CloseToTray;
         syncing = false;
     }
 }

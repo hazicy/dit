@@ -26,7 +26,7 @@
                                 <TextBlock Text="系统代理" Style="{StaticResource DitBodyStrongStyle}"/>
                                 <TextBlock Text="127.0.0.1:2080" Style="{StaticResource DitCaptionStyle}"/>
                             </StackPanel>
-                            <ToggleSwitch x:Name="SysProxyToggle" Grid.Column="2" OnContent="" OffContent="" MinWidth="0"/>
+                            <ToggleSwitch x:Name="SysProxyToggle" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
                         </Grid>
                     </Border>
 
@@ -42,7 +42,26 @@
                                 <TextBlock Text="TUN 模式" Style="{StaticResource DitBodyStrongStyle}"/>
                                 <TextBlock Text="需要管理员权限" Style="{StaticResource DitCaptionStyle}"/>
                             </StackPanel>
-                            <ToggleSwitch x:Name="TunToggle" Grid.Column="2" OnContent="" OffContent="" MinWidth="0"/>
+                            <ToggleSwitch x:Name="TunToggle" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Spacing="6">
+                    <TextBlock Text="常规" Style="{StaticResource DitSectionTitleStyle}"/>
+                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE7E8;" FontSize="16" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="关闭窗口时最小化到托盘" Style="{StaticResource DitBodyStrongStyle}"/>
+                                <TextBlock Text="保持代理在后台运行，可从系统托盘退出" Style="{StaticResource DitCaptionStyle}"/>
+                            </StackPanel>
+                            <ToggleSwitch x:Name="CloseToTrayToggle" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
                         </Grid>
                     </Border>
                 </StackPanel>

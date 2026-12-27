@@ -11,6 +11,7 @@ public sealed partial class MainWindow : Window
     private readonly Forms.NotifyIcon tray = new() { Icon = System.Drawing.SystemIcons.Application, Text = "dit" };
     private readonly Forms.ToolStripMenuItem trayAction = new("连接");
     private readonly AppState state = AppState.Current;
+    private bool allowClose;
 
     public MainWindow()
     {
@@ -47,7 +48,7 @@ public sealed partial class MainWindow : Window
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("显示 dit", null, (_, _) => ShowMain());
         menu.Items.Add(trayAction);
-        menu.Items.Add("退出", null, (_, _) => DispatcherQueue.TryEnqueue(Close));
+        menu.Items.Add("退出", null, (_, _) => DispatcherQueue.TryEnqueue(() => { allowClose = true; Close(); }));
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (_, _) => ShowMain();
         tray.Visible = true;
@@ -55,15 +56,35 @@ public sealed partial class MainWindow : Window
 
         state.StateChanged += SyncTray;
         state.ErrorOccurred += ShowError;
+        state.NavigationRequested += NavigateTo;
+        if (Content is FrameworkElement rootEl)
+            rootEl.ActualThemeChanged += (_, _) => SyncTray();
+
+        AppWindow.Closing += (_, args) =>
+        {
+            if (!allowClose && state.CloseToTray)
+            {
+                args.Cancel = true;
+                AppWindow.Hide();
+            }
+        };
 
         Closed += (_, _) =>
         {
             state.StateChanged -= SyncTray;
             state.ErrorOccurred -= ShowError;
+            state.NavigationRequested -= NavigateTo;
             tray.Dispose();
             menu.Dispose();
             state.Shutdown();
         };
+        SyncTray();
+    }
+
+    private void NavigateTo(int pageIndex)
+    {
+        if (pageIndex >= 0 && pageIndex < Nav.MenuItems.Count)
+            Nav.SelectedItem = Nav.MenuItems[pageIndex];
     }
 
     private void ShowMain() => DispatcherQueue.TryEnqueue(() => { AppWindow.Show(); Activate(); });
@@ -73,13 +94,12 @@ public sealed partial class MainWindow : Window
         trayAction.Text = state.Running ? "断开" : "连接";
         trayAction.Enabled = !state.Busy && (state.Running || state.Nodes.Length > 0);
         tray.Text = $"dit · {state.StatusText}";
-        var res = Application.Current.Resources;
-        TitleStatusDot.Fill = (Microsoft.UI.Xaml.Media.Brush)res[state.StatusText switch
+        TitleStatusDot.Fill = ThemeHelper.Brush(Content as FrameworkElement, state.StatusText switch
         {
             "已连接" => "DitStatusSuccessBrush",
             "连接中" or "运行中" => "DitStatusWarningBrush",
             _ => "DitStatusMutedBrush"
-        }];
+        });
     }
 
     private void ShowError(string message)

@@ -8,7 +8,13 @@ namespace Dit.Services;
 
 internal sealed record Node(long Id, string Name, string Subscription, string Protocol);
 
-internal sealed record ProxyGroup(string Name, string Type, string Now, string? Icon, string[] Proxies);
+internal sealed record ProxyGroup(
+    string Name,
+    string Type,
+    string Now,
+    string? Icon,
+    string[] Proxies,
+    [property: System.Text.Json.Serialization.JsonPropertyName("member_types")] Dictionary<string, string>? MemberTypes);
 
 internal static class DitCore
 {
@@ -68,6 +74,12 @@ internal static class DitCore
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr dit_test_all_delays();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr dit_test_group_delay([MarshalAs(UnmanagedType.LPUTF8Str)] string group);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern long dit_test_proxy_delay([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr dit_request([MarshalAs(UnmanagedType.LPUTF8Str)] string request);
@@ -155,16 +167,29 @@ internal static class DitCore
         return (up, down);
     });
 
-    internal static Task<Dictionary<long, long>> TestAllDelays() => Task.Run(() =>
+    internal static Task<Dictionary<string, long>> TestAllDelays() => Task.Run(() =>
     {
         var ptr = dit_test_all_delays();
         try
         {
             var json = Marshal.PtrToStringUTF8(ptr) ?? "{}";
-            return JsonSerializer.Deserialize<Dictionary<long, long>>(json, JsonOpts) ?? new();
+            return JsonSerializer.Deserialize<Dictionary<string, long>>(json, JsonOpts) ?? new();
         }
         finally { dit_free(ptr); }
     });
+
+    internal static Task<Dictionary<string, long>> TestGroupDelay(string group) => Task.Run(() =>
+    {
+        var ptr = dit_test_group_delay(group);
+        try
+        {
+            var json = Marshal.PtrToStringUTF8(ptr) ?? "{}";
+            return JsonSerializer.Deserialize<Dictionary<string, long>>(json, JsonOpts) ?? new();
+        }
+        finally { dit_free(ptr); }
+    });
+
+    internal static Task<long> TestProxyDelay(string name) => Task.Run(() => dit_test_proxy_delay(name));
 
     internal static Task<Node[]> Request(object request) => Task.Run(() =>
     {

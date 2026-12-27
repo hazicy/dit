@@ -7,6 +7,7 @@
             <SolidColorBrush x:Key="DitTextPrimaryBrush" Color="#E4000000"/>
             <SolidColorBrush x:Key="DitTextSecondaryBrush" Color="#9E000000"/>
             <SolidColorBrush x:Key="DitSurfaceCardBrush" Color="#B3FFFFFF"/>
+            <SolidColorBrush x:Key="DitSurfaceCardHoverBrush" Color="#D9FFFFFF"/>
             <SolidColorBrush x:Key="DitSurfaceSubtleBrush" Color="#08000000"/>
             <SolidColorBrush x:Key="DitBorderSubtleBrush" Color="#14000000"/>
             <SolidColorBrush x:Key="DitBorderStrongBrush" Color="#24000000"/>
@@ -14,14 +15,16 @@
             <SolidColorBrush x:Key="DitStatusWarningBrush" Color="#9D5D00"/>
             <SolidColorBrush x:Key="DitStatusDangerBrush" Color="#C42B1C"/>
             <SolidColorBrush x:Key="DitStatusMutedBrush" Color="#66000000"/>
-            <SolidColorBrush x:Key="DitBadgeBgBrush" Color="#0D000000"/>
-            <SolidColorBrush x:Key="DitGroupBadgeBgBrush" Color="#140067C0"/>
-            <SolidColorBrush x:Key="DitGroupBadgeFgBrush" Color="#005FB8"/>
+            <SolidColorBrush x:Key="DitBadgeBgBrush" Color="#0B000000"/>
+            <SolidColorBrush x:Key="DitGroupBadgeBgBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.11"/>
+            <SolidColorBrush x:Key="DitGroupBadgeFgBrush" Color="{ThemeResource SystemAccentColorDark1}"/>
+            <SolidColorBrush x:Key="DitAccentBorderBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.65"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="DitTextPrimaryBrush" Color="#FFFFFFFF"/>
             <SolidColorBrush x:Key="DitTextSecondaryBrush" Color="#C5FFFFFF"/>
             <SolidColorBrush x:Key="DitSurfaceCardBrush" Color="#0DFFFFFF"/>
+            <SolidColorBrush x:Key="DitSurfaceCardHoverBrush" Color="#16FFFFFF"/>
             <SolidColorBrush x:Key="DitSurfaceSubtleBrush" Color="#0AFFFFFF"/>
             <SolidColorBrush x:Key="DitBorderSubtleBrush" Color="#14FFFFFF"/>
             <SolidColorBrush x:Key="DitBorderStrongBrush" Color="#26FFFFFF"/>
@@ -30,8 +33,9 @@
             <SolidColorBrush x:Key="DitStatusDangerBrush" Color="#FF99A4"/>
             <SolidColorBrush x:Key="DitStatusMutedBrush" Color="#78FFFFFF"/>
             <SolidColorBrush x:Key="DitBadgeBgBrush" Color="#14FFFFFF"/>
-            <SolidColorBrush x:Key="DitGroupBadgeBgBrush" Color="#2460CDFF"/>
-            <SolidColorBrush x:Key="DitGroupBadgeFgBrush" Color="#60CDFF"/>
+            <SolidColorBrush x:Key="DitGroupBadgeBgBrush" Color="{ThemeResource SystemAccentColor}" Opacity="0.20"/>
+            <SolidColorBrush x:Key="DitGroupBadgeFgBrush" Color="{ThemeResource SystemAccentColorLight2}"/>
+            <SolidColorBrush x:Key="DitAccentBorderBrush" Color="{ThemeResource SystemAccentColorLight1}" Opacity="0.75"/>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -77,9 +81,68 @@
     <Style x:Key="DitSegmentedButtonStyle" TargetType="ToggleButton">
         <Setter Property="Height" Value="28"/>
         <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
         <Setter Property="CornerRadius" Value="4"/>
         <Setter Property="FontSize" Value="12"/>
+    </Style>
+
+    <Style x:Key="DitCompactSwitchStyle" TargetType="ToggleSwitch">
+        <Setter Property="OnContent" Value=""/>
+        <Setter Property="OffContent" Value=""/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="0,-4,-12,-4"/>
+        <Setter Property="HorizontalAlignment" Value="Right"/>
+    </Style>
+
+    <Style x:Key="DitCardButtonStyle" TargetType="Button">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="RootGrid">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="HoverOverlay.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="HoverOverlay.Opacity" Value="1"/>
+                                        <Setter Target="RootGrid.Opacity" Value="0.88"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        <Border
+                            x:Name="HoverOverlay"
+                            CornerRadius="{StaticResource RadiusMedium}"
+                            BorderBrush="{ThemeResource DitBorderStrongBrush}"
+                            BorderThickness="1"
+                            Opacity="0"
+                            IsHitTestVisible="False"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
 </ResourceDictionary>

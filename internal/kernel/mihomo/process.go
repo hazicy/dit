@@ -100,12 +100,19 @@ func (e *ProcessEngine) Groups() ([]model.ProxyGroup, error) {
 			return
 		}
 		seen[name] = struct{}{}
+		memberTypes := make(map[string]string, len(p.All))
+		for _, m := range p.All {
+			if mp, ok := payload.Proxies[m]; ok && mp.Type != "" {
+				memberTypes[m] = mp.Type
+			}
+		}
 		out = append(out, model.ProxyGroup{
-			Name:    name,
-			Type:    p.Type,
-			Now:     p.Now,
-			Icon:    p.Icon,
-			Proxies: p.All,
+			Name:        name,
+			Type:        p.Type,
+			Now:         p.Now,
+			Icon:        p.Icon,
+			Proxies:     p.All,
+			MemberTypes: memberTypes,
 		})
 	}
 	if global, ok := payload.Proxies["GLOBAL"]; ok {
@@ -288,6 +295,83 @@ func (e *ProcessEngine) Traffic() (model.TrafficStats, error) {
 		return model.TrafficStats{}, err
 	}
 	return model.TrafficStats{Upload: payload.UploadTotal, Download: payload.DownloadTotal}, nil
+}
+
+func (e *ProcessEngine) TestGroupDelay(group string) (map[string]int64, error) {
+	e.mu.Lock()
+	active := e.activeLocked()
+	port, secret := e.ctrlPort, e.ctrlSecret
+	e.mu.Unlock()
+	if !active || port == 0 {
+		return nil, nil
+	}
+	client := &http.Client{
+		Timeout:   8 * time.Second,
+		Transport: &http.Transport{Proxy: nil},
+	}
+	endpoint := fmt.Sprintf("http://127.0.0.1:%d/group/%s/delay?url=%s&timeout=5000",
+		port, url.PathEscape(group), url.QueryEscape("http://www.gstatic.com/generate_204"))
+	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	if secret != "" {
+		req.Header.Set("Authorization", "Bearer "+secret)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("delay HTTP %d", resp.StatusCode)
+	}
+	var delays map[string]int64
+	if err := json.NewDecoder(resp.Body).Decode(&delays); err != nil {
+		return nil, err
+	}
+	return delays, nil
+}
+
+func (e *ProcessEngine) TestProxyDelay(name string) (int64, error) {
+	e.mu.Lock()
+	active := e.activeLocked()
+	port, secret := e.ctrlPort, e.ctrlSecret
+	e.mu.Unlock()
+	if !active || port == 0 {
+		return -1, nil
+	}
+	client := &http.Client{
+		Timeout:   6 * time.Second,
+		Transport: &http.Transport{Proxy: nil},
+	}
+	endpoint := fmt.Sprintf("http://127.0.0.1:%d/proxies/%s/delay?url=%s&timeout=5000",
+		port, url.PathEscape(name), url.QueryEscape("http://www.gstatic.com/generate_204"))
+	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
+	if err != nil {
+		return -1, err
+	}
+	if secret != "" {
+		req.Header.Set("Authorization", "Bearer "+secret)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return -1, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return -1, fmt.Errorf("proxy delay HTTP %d", resp.StatusCode)
+	}
+	var payload struct {
+		Delay int64 `json:"delay"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return -1, err
+	}
+	if payload.Delay <= 0 {
+		return -1, nil
+	}
+	return payload.Delay, nil
 }
 
 func (e *ProcessEngine) SelectProxy(group, name string) error {

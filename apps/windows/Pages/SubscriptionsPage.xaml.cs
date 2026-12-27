@@ -41,11 +41,12 @@ public sealed partial class SubscriptionsPage : UserControl
 
     private void Sync()
     {
-        AddSubButton.IsEnabled = RefreshAllButton.IsEnabled = !state.Busy;
         var list = state.Nodes
             .GroupBy(n => n.Subscription)
             .Select(g => new SubRowItem(g.Key, g.Count(), state.SubUpdated.TryGetValue(g.Key, out var t) ? t : null))
             .ToArray();
+        AddSubButton.IsEnabled = !state.Busy;
+        RefreshAllButton.IsEnabled = !state.Busy && list.Length > 0;
         SubsRepeater.ItemsSource = list;
         EmptySubsText.Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
