@@ -1,0 +1,145 @@
+package mobile
+
+import (
+	"context"
+	"dit/internal/app"
+	"dit/internal/kernel"
+	"dit/internal/kernel/mihomo"
+	"dit/internal/model"
+	"dit/internal/routing"
+)
+
+// Shared TUN parameters used by Android VpnService and Apple NEPacketTunnelProvider.
+const (
+	TunIPv4Address = "172.19.0.1"
+	TunIPv4Prefix  = 30
+	TunIPv4Mask    = "255.255.255.252"
+	TunIPv6Address = "fdfe:dcba:9876::1"
+	TunIPv6Prefix  = 126
+	TunMTU         = 1500
+	TunDNS         = "1.1.1.1"
+)
+
+// NodeItem is a typed node summary exposed to gomobile clients.
+type NodeItem struct {
+	ID           int64
+	Subscription string
+	Name         string
+	Protocol     string
+}
+
+// NodeList is a gomobile-compatible typed collection of NodeItem.
+type NodeList struct {
+	items []NodeItem
+}
+
+func (l *NodeList) Len() int {
+	return len(l.items)
+}
+
+func (l *NodeList) Get(index int) *NodeItem {
+	item := l.items[index]
+	return &item
+}
+
+// EventListener receives unified connection and error events on mobile platforms.
+type EventListener interface {
+	OnEvent(eventType string, state string, nodeID int64, message string)
+}
+
+// Client is the thin gomobile facade over core/app.
+type Client struct {
+	app *app.App
+}
+
+func Open(root string) (*Client, error) {
+	a, err := app.New(root, mihomo.NewEmbeddedEngine(root))
+	if err != nil {
+		return nil, err
+	}
+	return &Client{app: a}, nil
+}
+
+func (c *Client) SetEventListener(listener EventListener) {
+	if listener == nil {
+		c.app.SetEventListener(nil)
+		return
+	}
+	c.app.SetEventListener(func(ev model.Event) {
+		listener.OnEvent(string(ev.Type), string(ev.State), ev.NodeID, ev.Message)
+	})
+}
+
+func (c *Client) ListNodes() (*NodeList, error) {
+	items, err := c.app.ListNodes()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]NodeItem, len(items))
+	for i, item := range items {
+		out[i] = NodeItem{
+			ID:           item.Id,
+			Subscription: item.Subscription,
+			Name:         item.Name,
+			Protocol:     item.Protocol,
+		}
+	}
+	return &NodeList{items: out}, nil
+}
+
+func (c *Client) Add(id, body string) error {
+	_, err := c.app.ImportSubscription(id, body)
+	return err
+}
+
+func (c *Client) Subscribe(id, url string) error {
+	_, err := c.app.Subscribe(id, url)
+	return err
+}
+
+func (c *Client) Refresh(id string) error {
+	_, err := c.app.RefreshSubscription(id)
+	return err
+}
+
+func (c *Client) Remove(id string) error {
+	return c.app.RemoveSubscription(id)
+}
+
+func (c *Client) Start(fd int32, node int64) error {
+	return c.app.Connect(node, kernel.StartOptions{VPN: true, TunFD: fd})
+}
+
+func (c *Client) Stop() {
+	_ = c.app.Disconnect()
+}
+
+func (c *Client) RoutingMode() string {
+	return string(c.app.RoutingMode())
+}
+
+func (c *Client) SetRoutingMode(mode string) error {
+	return c.app.SetRoutingMode(routing.Mode(mode))
+}
+
+// TrafficSnapshot is a gomobile-compatible traffic counter snapshot.
+type TrafficSnapshot struct {
+	Upload   int64
+	Download int64
+}
+
+func (c *Client) TestDelay(node int64) (int64, error) {
+	return c.app.TestDelay(context.Background(), node)
+}
+
+func (c *Client) Traffic() (*TrafficSnapshot, error) {
+	stats, err := c.app.Traffic()
+	if err != nil {
+		return nil, err
+	}
+	return &TrafficSnapshot{Upload: stats.Upload, Download: stats.Download}, nil
+}
+
+func (c *Client) Close() error {
+	return c.app.Close()
+}

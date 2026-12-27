@@ -1,0 +1,150 @@
+package storage
+
+import (
+	"database/sql"
+	"dit/internal/model"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+
+	_ "github.com/mattn/go-sqlite3"
+)
+
+// Store persists subscriptions and kernel-independent nodes in SQLite.
+type Store struct {
+	db *sql.DB
+}
+
+func Open(root string) (*Store, error) {
+	if err := os.MkdirAll(root, 0700); err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite3", filepath.Join(root, "dit.sqlite3")+"?_foreign_keys=on&_busy_timeout=5000")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	_, err = db.Exec(
+		"CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY, source TEXT);" +
+			"CREATE TABLE IF NOT EXISTS nodes(id INTEGER PRIMARY KEY AUTOINCREMENT, subscription TEXT NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE, name TEXT NOT NULL, protocol TEXT NOT NULL, spec TEXT NOT NULL);" +
+			"CREATE INDEX IF NOT EXISTS by_subscription ON nodes(subscription);" +
+			"CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+	)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Store{db: db}, nil
+}
+
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+func (s *Store) SubscriptionSource(id string) (string, error) {
+	var url string
+	err := s.db.QueryRow("SELECT source FROM subscriptions WHERE id=? AND source IS NOT NULL", id).Scan(&url)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errors.New("no remote subscription")
+	}
+	return url, err
+}
+
+func (s *Store) ReplaceSubscription(id, source string, nodes []model.Node) (int, error) {
+	if !model.ValidID(id) {
+		return 0, errors.New("invalid subscription id")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	_, err = tx.Exec(
+		"INSERT INTO subscriptions(id,source) VALUES (?,NULLIF(?,'')) ON CONFLICT(id) DO UPDATE SET source=excluded.source",
+		id, source,
+	)
+	if err != nil {
+		return 0, err
+	}
+	if _, err = tx.Exec("DELETE FROM nodes WHERE subscription=?", id); err != nil {
+		return 0, err
+	}
+	stmt, err := tx.Prepare("INSERT INTO nodes(subscription,name,protocol,spec) VALUES (?,?,?,?)")
+	if err != nil {
+		return 0, err
+	}
+	defer stmt.Close()
+	for _, n := range nodes {
+		raw, err := json.Marshal(n)
+		if err != nil {
+			return 0, err
+		}
+		if _, err = stmt.Exec(id, n.Name, string(n.Protocol), string(raw)); err != nil {
+			return 0, err
+		}
+	}
+	return len(nodes), tx.Commit()
+}
+
+func (s *Store) RemoveSubscription(id string) error {
+	r, err := s.db.Exec("DELETE FROM subscriptions WHERE id=?", id)
+	if err != nil {
+		return err
+	}
+	if count, _ := r.RowsAffected(); count != 1 {
+		return errors.New("unknown subscription")
+	}
+	return nil
+}
+
+func (s *Store) ListNodes() ([]model.NodeSummary, error) {
+	rows, err := s.db.Query("SELECT id,subscription,name,protocol FROM nodes ORDER BY subscription,id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []model.NodeSummary{}
+	for rows.Next() {
+		var item model.NodeSummary
+		if err := rows.Scan(&item.Id, &item.Subscription, &item.Name, &item.Protocol); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (s *Store) GetNode(id int64) (model.Node, error) {
+	var sub, raw string
+	if err := s.db.QueryRow("SELECT subscription, spec FROM nodes WHERE id=?", id).Scan(&sub, &raw); err != nil {
+		return model.Node{}, err
+	}
+	var node model.Node
+	if err := json.Unmarshal([]byte(raw), &node); err != nil {
+		return model.Node{}, err
+	}
+	node.ID = id
+	node.Subscription = sub
+	return node, nil
+}
+
+func (s *Store) GetSetting(key string) (string, bool, error) {
+	var val string
+	err := s.db.QueryRow("SELECT value FROM settings WHERE key=?", key).Scan(&val)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return val, true, nil
+}
+
+func (s *Store) SetSetting(key, value string) error {
+	_, err := s.db.Exec(
+		"INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+		key, value,
+	)
+	return err
+}

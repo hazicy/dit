@@ -1,0 +1,186 @@
+package mihomo
+
+import (
+	"dit/internal/kernel"
+	"dit/internal/model"
+	"dit/internal/routing"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"sync"
+	"time"
+)
+
+var controllerHTTP = &http.Client{
+	Timeout:   2 * time.Second,
+	Transport: &http.Transport{Proxy: nil},
+	CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	},
+}
+
+// ProcessEngine runs mihomo as an isolated child process (desktop platforms).
+type ProcessEngine struct {
+	Binary     string
+	Root       string
+	mu         sync.Mutex
+	child      *exec.Cmd
+	done       chan error
+	ctrlPort   int
+	ctrlSecret string
+}
+
+func NewProcessEngine(binary, root string) *ProcessEngine {
+	return &ProcessEngine{Binary: binary, Root: root}
+}
+
+func (e *ProcessEngine) Compile(node model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
+	return Compile(node, route, opts)
+}
+
+func (e *ProcessEngine) command(testOnly bool, path string) *exec.Cmd {
+	args := []string{"-d", e.Root, "-f", path}
+	if testOnly {
+		args = append([]string{"-t"}, args...)
+	}
+	cmd := exec.Command(e.Binary, args...)
+	cmd.Stderr = os.Stderr
+	configureCmd(cmd)
+	return cmd
+}
+
+func (e *ProcessEngine) ValidateFile(path string) error {
+	return e.command(true, path).Run()
+}
+
+func (e *ProcessEngine) StartFile(path string) error {
+	return e.start(path, false)
+}
+
+func (e *ProcessEngine) Start(config string, opts kernel.StartOptions) error {
+	f, err := os.CreateTemp(e.Root, "dit-*.yaml")
+	if err != nil {
+		return err
+	}
+	path := f.Name()
+	_, err = f.Write([]byte(config))
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(path)
+		return err
+	}
+	if err = e.start(path, true); err != nil {
+		os.Remove(path)
+		return err
+	}
+	e.mu.Lock()
+	e.ctrlPort = opts.ControllerPort
+	e.ctrlSecret = opts.ControllerSecret
+	e.mu.Unlock()
+	return nil
+}
+
+func (e *ProcessEngine) start(path string, temporary bool) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.activeLocked() {
+		return errors.New("engine running")
+	}
+	if err := e.command(true, path).Run(); err != nil {
+		return err
+	}
+	cmd := e.command(false, path)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	done := make(chan error, 1)
+	e.child, e.done = cmd, done
+	go func() {
+		err := cmd.Wait()
+		if temporary {
+			os.Remove(path)
+		}
+		done <- err
+		close(done)
+	}()
+	return nil
+}
+
+func (e *ProcessEngine) activeLocked() bool {
+	if e.child == nil {
+		return false
+	}
+	select {
+	case <-e.done:
+		e.child = nil
+		return false
+	default:
+		return true
+	}
+}
+
+func (e *ProcessEngine) Active() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.activeLocked()
+}
+
+func (e *ProcessEngine) Done() <-chan error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.done
+}
+
+func (e *ProcessEngine) Stop() error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.activeLocked() {
+		return nil
+	}
+	if err := e.child.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		return err
+	}
+	<-e.done
+	e.child = nil
+	e.ctrlPort = 0
+	e.ctrlSecret = ""
+	return nil
+}
+
+func (e *ProcessEngine) Traffic() (model.TrafficStats, error) {
+	e.mu.Lock()
+	active := e.activeLocked()
+	port, secret := e.ctrlPort, e.ctrlSecret
+	e.mu.Unlock()
+	if !active || port == 0 {
+		return model.TrafficStats{}, nil
+	}
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/connections", port), nil)
+	if err != nil {
+		return model.TrafficStats{}, err
+	}
+	if secret != "" {
+		req.Header.Set("Authorization", "Bearer "+secret)
+	}
+	resp, err := controllerHTTP.Do(req)
+	if err != nil {
+		return model.TrafficStats{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return model.TrafficStats{}, fmt.Errorf("controller HTTP %d", resp.StatusCode)
+	}
+	var payload struct {
+		UploadTotal   int64 `json:"uploadTotal"`
+		DownloadTotal int64 `json:"downloadTotal"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return model.TrafficStats{}, err
+	}
+	return model.TrafficStats{Upload: payload.UploadTotal, Download: payload.DownloadTotal}, nil
+}

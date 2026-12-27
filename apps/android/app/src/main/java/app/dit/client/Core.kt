@@ -1,0 +1,37 @@
+package app.dit.client
+
+import android.app.Application
+import mobile.Client
+import mobile.Mobile
+
+class Dit : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Core.open(filesDir.absolutePath)
+    }
+}
+
+data class Node(val id: Long, val name: String, val feed: String, val protocol: String)
+
+object Core {
+    private lateinit var client: Client
+
+    fun open(root: String) { client = Mobile.open(root) }
+    fun start(fd: Int, node: Long) = client.start(fd, node)
+    fun stop() = client.stop()
+
+    fun nodes(): List<Node> {
+        val list = client.listNodes()
+        return List(list.len().toInt()) { i ->
+            val item = list.get(i.toLong())
+            Node(item.id, item.name, item.subscription, item.protocol)
+        }
+    }
+
+    fun remove(id: String) = client.remove(id)
+    fun refresh(id: String) = client.refresh(id)
+    fun addFeed(id: String, input: String) {
+        if (input.startsWith("https://", true)) client.subscribe(id, input)
+        else client.add(id, input)
+    }
+}

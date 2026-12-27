@@ -1,0 +1,42 @@
+name: Dit
+options:
+  bundleIdPrefix: app.dit
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+
+targets:
+  Dit:
+    type: application
+    platform: [iOS, macOS]
+    sources:
+      - path: Shared
+    entitlements:
+      path: Shared/Dit.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.dit.client
+        SWIFT_VERSION: "5.10"
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - framework: Frameworks/Mobile.xcframework
+        embed: false
+      - target: TunnelExtension
+        embed: true
+
+  TunnelExtension:
+    type: app-extension
+    platform: [iOS, macOS]
+    sources:
+      - path: TunnelExtension
+    info:
+      path: TunnelExtension/Info.plist
+    entitlements:
+      path: TunnelExtension/TunnelExtension.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.dit.client.tunnel
+        SWIFT_VERSION: "5.10"
+    dependencies:
+      - framework: Frameworks/Mobile.xcframework
+        embed: false

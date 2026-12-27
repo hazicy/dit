@@ -1,0 +1,286 @@
+package app
+
+import (
+	"context"
+	"crypto/rand"
+	"dit/internal/diagnostics"
+	"dit/internal/kernel"
+	"dit/internal/model"
+	"dit/internal/profile"
+	"dit/internal/routing"
+	"dit/internal/storage"
+	"dit/internal/subscription"
+	"encoding/hex"
+	"errors"
+	"net"
+	"sync"
+)
+
+// App is the single cross-platform business facade shared by CLI, desktop FFI, and mobile bindings.
+type App struct {
+	store    *storage.Store
+	profiles *profile.Manager
+	kernel   kernel.Kernel
+	routing  routing.Config
+	logger   *diagnostics.Logger
+
+	mu       sync.Mutex
+	state    model.ConnectionState
+	nodeID   int64
+	listener func(model.Event)
+}
+
+func New(root string, k kernel.Kernel) (*App, error) {
+	store, err := storage.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	route := routing.Default()
+	if saved, ok, err := store.GetSetting("routing_mode"); err == nil && ok {
+		if m, err := routing.ParseMode(saved); err == nil {
+			route.Mode = m
+		}
+	}
+	return &App{
+		store:    store,
+		profiles: profile.NewManager(root),
+		kernel:   k,
+		routing:  route,
+		logger:   diagnostics.NewLogger(200),
+		state:    model.StateDisconnected,
+	}, nil
+}
+
+func (a *App) Close() error {
+	_ = a.Disconnect()
+	return a.store.Close()
+}
+
+func (a *App) SetEventListener(fn func(model.Event)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.listener = fn
+}
+
+func (a *App) emit(ev model.Event) {
+	a.mu.Lock()
+	if ev.State != "" {
+		a.state = ev.State
+	}
+	fn := a.listener
+	a.mu.Unlock()
+	if fn != nil {
+		fn(ev)
+	}
+}
+
+func (a *App) State() model.ConnectionState {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.state == model.StateConnected && !a.kernel.Active() {
+		a.state = model.StateDisconnected
+		a.nodeID = 0
+	}
+	return a.state
+}
+
+func (a *App) Active() bool {
+	return a.kernel.Active()
+}
+
+func (a *App) Done() <-chan error {
+	return a.kernel.Done()
+}
+
+func (a *App) Logs() []diagnostics.Entry {
+	return a.logger.Entries()
+}
+
+// Routing & Diagnostics
+
+func (a *App) RoutingMode() routing.Mode {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.routing.Mode
+}
+
+func (a *App) SetRoutingMode(mode routing.Mode) error {
+	parsed, err := routing.ParseMode(string(mode))
+	if err != nil {
+		return err
+	}
+	if err := a.store.SetSetting("routing_mode", string(parsed)); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	a.routing.Mode = parsed
+	a.mu.Unlock()
+	return nil
+}
+
+func (a *App) TestDelay(ctx context.Context, nodeID int64) (int64, error) {
+	node, err := a.store.GetNode(nodeID)
+	if err != nil {
+		return 0, err
+	}
+	return diagnostics.TCPDelay(ctx, node.Server, node.Port)
+}
+
+func (a *App) Traffic() (model.TrafficStats, error) {
+	return a.kernel.Traffic()
+}
+
+// Subscriptions & Nodes
+
+func (a *App) ListNodes() ([]model.NodeSummary, error) {
+	return a.store.ListNodes()
+}
+
+func (a *App) Subscribe(id, url string) (int, error) {
+	if !model.ValidID(id) {
+		return 0, errors.New("invalid subscription id")
+	}
+	body, err := subscription.Download(url)
+	if err != nil {
+		return 0, err
+	}
+	nodes, err := subscription.Parse(body)
+	if err != nil {
+		return 0, err
+	}
+	return a.store.ReplaceSubscription(id, url, nodes)
+}
+
+func (a *App) ImportSubscription(id, body string) (int, error) {
+	if !model.ValidID(id) {
+		return 0, errors.New("invalid subscription id")
+	}
+	nodes, err := subscription.Parse(body)
+	if err != nil {
+		return 0, err
+	}
+	return a.store.ReplaceSubscription(id, "", nodes)
+}
+
+func (a *App) RefreshSubscription(id string) (int, error) {
+	url, err := a.store.SubscriptionSource(id)
+	if err != nil {
+		return 0, err
+	}
+	return a.Subscribe(id, url)
+}
+
+func (a *App) RemoveSubscription(id string) error {
+	return a.store.RemoveSubscription(id)
+}
+
+// Connection Lifecycle
+
+func (a *App) CompileConfig(nodeID int64, opts kernel.StartOptions) (string, error) {
+	node, err := a.store.GetNode(nodeID)
+	if err != nil {
+		return "", err
+	}
+	a.mu.Lock()
+	route := a.routing
+	a.mu.Unlock()
+	return a.kernel.Compile(node, route, opts)
+}
+
+func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {
+	if !opts.VPN && opts.ControllerPort == 0 {
+		if port, secret, err := allocateController(); err == nil {
+			opts.ControllerPort = port
+			opts.ControllerSecret = secret
+		}
+	}
+	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnecting, NodeID: nodeID})
+	cfg, err := a.CompileConfig(nodeID, opts)
+	if err != nil {
+		a.logger.Error("compile config failed: " + err.Error())
+		a.emit(model.Event{Type: model.EventError, State: model.StateError, NodeID: nodeID, Message: err.Error()})
+		return err
+	}
+	if err = a.kernel.Start(cfg, opts); err != nil {
+		a.logger.Error("engine start failed: " + err.Error())
+		a.emit(model.Event{Type: model.EventError, State: model.StateError, NodeID: nodeID, Message: err.Error()})
+		return err
+	}
+	a.mu.Lock()
+	a.nodeID = nodeID
+	a.mu.Unlock()
+	a.logger.Info("connected")
+	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnected, NodeID: nodeID})
+	return nil
+}
+
+func (a *App) Disconnect() error {
+	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateDisconnecting})
+	err := a.kernel.Stop()
+	a.mu.Lock()
+	a.nodeID = 0
+	a.mu.Unlock()
+	if err != nil {
+		a.logger.Error("engine stop failed: " + err.Error())
+		a.emit(model.Event{Type: model.EventError, State: model.StateError, Message: err.Error()})
+		return err
+	}
+	a.logger.Info("disconnected")
+	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateDisconnected})
+	return nil
+}
+
+func (a *App) SwitchNode(nodeID int64, opts kernel.StartOptions) error {
+	if a.Active() {
+		if err := a.Disconnect(); err != nil {
+			return err
+		}
+	}
+	return a.Connect(nodeID, opts)
+}
+
+// Local Profiles (Desktop / CLI)
+
+func (a *App) ListProfiles() ([]string, error) {
+	return a.profiles.List()
+}
+
+func (a *App) ImportProfile(id string, data []byte) error {
+	runner, ok := a.kernel.(kernel.ProfileRunner)
+	if !ok {
+		return errors.New("profiles not supported by this engine")
+	}
+	return a.profiles.Import(id, data, runner.ValidateFile)
+}
+
+func (a *App) RunProfile(id string) error {
+	runner, ok := a.kernel.(kernel.ProfileRunner)
+	if !ok {
+		return errors.New("profiles not supported by this engine")
+	}
+	path, err := a.profiles.Path(id)
+	if err != nil {
+		return err
+	}
+	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnecting})
+	if err = runner.StartFile(path); err != nil {
+		a.emit(model.Event{Type: model.EventError, State: model.StateError, Message: err.Error()})
+		return err
+	}
+	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnected})
+	return nil
+}
+
+func allocateController() (int, string, error) {
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return 0, "", err
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return 0, "", err
+	}
+	return port, hex.EncodeToString(buf), nil
+}

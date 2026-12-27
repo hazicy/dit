@@ -1,0 +1,53 @@
+import Foundation
+import NetworkExtension
+import Mobile
+
+final class PacketTunnelProvider: NEPacketTunnelProvider {
+    private static let appGroup = "group.app.dit.client"
+    private var client: MobileClient?
+
+    override func startTunnel(options: [String: NSObject]? = nil) async throws {
+        guard let nodeID = (options?["nodeID"] as? NSNumber)?.int64Value, nodeID > 0 else {
+            throw NSError(domain: "app.dit.tunnel", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Missing nodeID option"
+            ])
+        }
+
+        let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
+        settings.mtu = NSNumber(value: MobileTunMTU)
+
+        let ipv4 = NEIPv4Settings(addresses: [MobileTunIPv4Address], subnetMasks: [MobileTunIPv4Mask])
+        ipv4.includedRoutes = [NEIPv4Route.default()]
+        settings.ipv4Settings = ipv4
+
+        let ipv6 = NEIPv6Settings(addresses: [MobileTunIPv6Address], networkPrefixLengths: [NSNumber(value: MobileTunIPv6Prefix)])
+        ipv6.includedRoutes = [NEIPv6Route.default()]
+        settings.ipv6Settings = ipv6
+
+        settings.dnsSettings = NEDNSSettings(servers: [MobileTunDNS])
+        try await setTunnelNetworkSettings(settings)
+
+        guard let fd = packetFlow.value(forKeyPath: "socket.fileDescriptor") as? Int32, fd >= 0 else {
+            throw NSError(domain: "app.dit.tunnel", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "Unable to obtain TUN file descriptor"
+            ])
+        }
+
+        let root = FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)?
+            .path ?? NSTemporaryDirectory()
+
+        var err: NSError?
+        guard let core = MobileOpen(root, &err) else {
+            throw err ?? NSError(domain: "app.dit.tunnel", code: 3)
+        }
+        try core.start(fd, node: nodeID)
+        client = core
+    }
+
+    override func stopTunnel(with reason: NEProviderStopReason) async {
+        client?.stop()
+        try? client?.close()
+        client = nil
+    }
+}

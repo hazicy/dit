@@ -1,0 +1,17 @@
+/target/
+**/bin/
+**/obj/
+.idea/
+.DS_Store
+*.local.json
+.gradle/
+.build/
+local.properties
+
+/apps/android/**/build/
+/apps/android/build/
+.kotlin/
+/apps/android/app/libs/*.aar
+/apps/android/app/libs/*-sources.jar
+/apps/apple/Frameworks/
+/apps/apple/*.xcodeproj/
