@@ -23,37 +23,33 @@
             <NavigationViewItem Content="设置" Icon="Setting"/>
         </NavigationView.MenuItems>
 
-        <NavigationView.PaneFooter>
-            <Border
-                Margin="8,4,8,10"
-                Padding="10,8"
-                Background="{ThemeResource DitSurfaceCardBrush}"
-                BorderBrush="{ThemeResource DitBorderSubtleBrush}"
-                BorderThickness="1"
-                CornerRadius="{StaticResource RadiusLarge}">
-                <StackPanel Spacing="6">
-                    <Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{ThemeResource DitStatusMutedBrush}"/>
-                            <TextBlock x:Name="Status" Text="未连接" Style="{StaticResource DitBodyStrongStyle}" FontSize="12"/>
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock x:Name="SpeedLine" Text="↓ —   ↑ —" Style="{StaticResource DitCaptionStyle}" TextTrimming="CharacterEllipsis"/>
-                    <Button x:Name="Toggle" Content="连接" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Height="{StaticResource ControlHeightCompact}"/>
-                </StackPanel>
-            </Border>
-        </NavigationView.PaneFooter>
-
-        <Grid Padding="20,14,20,16" RowSpacing="10">
+        <Grid Padding="20,12,20,16" RowSpacing="10">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <InfoBar x:Name="Notice" Severity="Error" IsOpen="False"/>
+            <!-- 全局顶部状态与连接栏 -->
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{ThemeResource DitStatusMutedBrush}"/>
+                    <TextBlock x:Name="Status" Text="未连接" Style="{StaticResource DitBodyStrongStyle}"/>
+                </StackPanel>
+                <TextBlock x:Name="SpeedLine" Grid.Column="2" Text="↓ —   ↑ —" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center"/>
+                <Button x:Name="Toggle" Grid.Column="3" Content="连接" Style="{StaticResource AccentButtonStyle}" Width="88" Height="{StaticResource ControlHeightCompact}"/>
+            </Grid>
+
+            <InfoBar x:Name="Notice" Grid.Row="1" Severity="Error" IsOpen="False"/>
 
             <!-- ==================== 代理工作台 ==================== -->
-            <Grid x:Name="ProxiesPage" Grid.Row="1" RowSpacing="12">
+            <Grid x:Name="ProxiesPage" Grid.Row="2" RowSpacing="12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -209,7 +205,7 @@
             </Grid>
 
             <!-- ==================== 订阅页 ==================== -->
-            <Grid x:Name="SubscriptionsPage" Grid.Row="1" Visibility="Collapsed" RowSpacing="12">
+            <Grid x:Name="SubscriptionsPage" Grid.Row="2" Visibility="Collapsed" RowSpacing="12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -266,7 +262,7 @@
             </Grid>
 
             <!-- ==================== 设置页 ==================== -->
-            <Grid x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" RowSpacing="12">
+            <Grid x:Name="SettingsPage" Grid.Row="2" Visibility="Collapsed" RowSpacing="12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -312,7 +308,7 @@
                         </StackPanel>
 
                         <StackPanel Spacing="6">
-                            <TextBlock Text="网络与窗口" Style="{StaticResource DitSectionTitleStyle}"/>
+                            <TextBlock Text="网络" Style="{StaticResource DitSectionTitleStyle}"/>
                             <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
                                 <Grid ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
@@ -326,19 +322,6 @@
                                         <TextBlock Text="http://127.0.0.1:2080" Style="{StaticResource DitCaptionStyle}"/>
                                     </StackPanel>
                                     <Button x:Name="CopyPortButton" Grid.Column="2" Content="复制" Height="{StaticResource ControlHeightCompact}"/>
-                                </Grid>
-                            </Border>
-
-                            <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Glyph="&#xE738;" FontSize="16" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" Text="收起到系统托盘" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
-                                    <Button x:Name="HideButton" Grid.Column="2" Content="收起" Height="{StaticResource ControlHeightCompact}"/>
                                 </Grid>
                             </Border>
                         </StackPanel>

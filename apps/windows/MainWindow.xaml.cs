@@ -148,7 +148,6 @@ public sealed partial class MainWindow : Window
 
         action.Click += (_, _) => DispatcherQueue.TryEnqueue(ToggleConnection);
         Toggle.Click += (_, _) => ToggleConnection();
-        HideButton.Click += (_, _) => AppWindow.Hide();
         CopyPortButton.Click += (_, _) =>
         {
             var pkg = new DataPackage();
