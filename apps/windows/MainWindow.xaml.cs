@@ -57,6 +57,7 @@ public sealed partial class MainWindow : Window
         state.StateChanged += SyncTray;
         state.ErrorOccurred += ShowError;
         state.NavigationRequested += NavigateTo;
+        Notice.Closed += (_, _) => Notice.Visibility = Visibility.Collapsed;
         if (Content is FrameworkElement rootEl)
             rootEl.ActualThemeChanged += (_, _) => SyncTray();
 
@@ -105,6 +106,7 @@ public sealed partial class MainWindow : Window
     private void ShowError(string message)
     {
         Notice.Message = message;
+        Notice.Visibility = Visibility.Visible;
         Notice.IsOpen = true;
     }
 }
