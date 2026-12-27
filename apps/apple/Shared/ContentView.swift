@@ -13,6 +13,10 @@ struct ContentView: View {
                 .tabItem { Label("节点", systemImage: "network") }
             subscriptionsView
                 .tabItem { Label("订阅", systemImage: "tray.full") }
+            #if os(macOS)
+            macSettingsView
+                .tabItem { Label("设置", systemImage: "gearshape") }
+            #endif
         }
         .alert("错误", isPresented: Binding(
             get: { store.errorMessage != nil },
@@ -150,6 +154,20 @@ struct ContentView: View {
             .navigationTitle("订阅")
         }
     }
+
+    #if os(macOS)
+    private var macSettingsView: some View {
+        NavigationStack {
+            Form {
+                Section("流量接管（可独立或同时开启）") {
+                    Toggle("TUN 模式（Network Extension）", isOn: $store.tunEnabled)
+                    Toggle("系统代理（127.0.0.1:2080）", isOn: $store.systemProxyEnabled)
+                }
+            }
+            .navigationTitle("设置")
+        }
+    }
+    #endif
 
     private var statusText: String {
         switch store.vpnStatus {

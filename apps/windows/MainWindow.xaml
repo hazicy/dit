@@ -91,9 +91,10 @@
           <TextBlock Text="设置" Style="{ThemeResource TitleTextBlockStyle}"/>
           <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
             <StackPanel Spacing="12">
-              <TextBlock Text="流量接管" Style="{ThemeResource SubtitleTextBlockStyle}"/>
-              <ToggleSwitch x:Name="TunToggle" Header="TUN 模式（虚拟网卡全局接管）" OnContent="开启" OffContent="关闭（使用系统代理）"/>
-              <TextBlock Text="开启 TUN 模式需要以管理员身份运行 dit；关闭时自动管理系统代理（127.0.0.1:2080），断开或退出时无损还原。" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+              <TextBlock Text="流量接管（可独立或同时开启）" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+              <ToggleSwitch x:Name="SysProxyToggle" Header="系统代理（127.0.0.1:2080）" IsOn="True" OnContent="开启" OffContent="关闭"/>
+              <ToggleSwitch x:Name="TunToggle" Header="TUN 模式（虚拟网卡全局接管，需管理员权限）" OnContent="开启" OffContent="关闭"/>
+              <TextBlock Text="断开或退出时自动无损还原原有系统代理设置。" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
         </StackPanel>

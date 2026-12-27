@@ -33,6 +33,8 @@ final class CoreStore {
         }
     }
     var routingMode: String = "global"
+    var tunEnabled: Bool = true
+    var systemProxyEnabled: Bool = false
     var delays: [Int64: Int64] = [:]
     var vpnStatus: NEVPNStatus = .disconnected
     var errorMessage: String?

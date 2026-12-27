@@ -174,6 +174,12 @@ public sealed partial class MainWindow : Window
         suppressingSelection = true;
         TunToggle.IsOn = DitCore.dit_get_tun() == 1;
         suppressingSelection = false;
+        SysProxyToggle.Toggled += (_, _) =>
+        {
+            if (suppressingSelection || !running) return;
+            if (SysProxyToggle.IsOn) SystemProxy.Enable();
+            else SystemProxy.Disable();
+        };
         TunToggle.Toggled += async (_, _) =>
         {
             if (suppressingSelection) return;
@@ -181,11 +187,6 @@ public sealed partial class MainWindow : Window
             try
             {
                 await DitCore.SetTUN(on);
-                if (running)
-                {
-                    if (on) SystemProxy.Disable();
-                    else SystemProxy.Enable();
-                }
             }
             catch (Exception e)
             {
@@ -317,7 +318,7 @@ public sealed partial class MainWindow : Window
         Status.Text = "正在启动…";
         await DitCore.ConnectAll();
         if (closed) { DitCore.dit_disconnect(); return; }
-        if (!TunToggle.IsOn) SystemProxy.Enable();
+        if (SysProxyToggle.IsOn) SystemProxy.Enable();
         running = true;
         await RefreshGroups();
         timer.Start();
