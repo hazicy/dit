@@ -91,6 +91,65 @@
     </Style>
 
     <!-- Control Styles -->
+    <Duration x:Key="DitFadeDuration">0:0:0.14</Duration>
+
+    <!-- Downward expansion keeps virtualized rows at their final coordinates. -->
+    <Style x:Key="DitExpanderStyle" TargetType="Expander">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Top"/>
+        <Setter Property="Padding" Value="16"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <Grid>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="ExpandStates">
+                                <VisualState x:Name="CollapseUp"/>
+                                <VisualState x:Name="ExpandDown">
+                                    <VisualState.Setters>
+                                        <Setter Target="ExpanderContent.Visibility" Value="Visible"/>
+                                        <Setter Target="ExpanderHeader.CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource TopCornerRadiusFilterConverter}}"/>
+                                    </VisualState.Setters>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="ExpanderContent"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         From="0" To="1" Duration="{StaticResource DitFadeDuration}"/>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <ToggleButton x:Name="ExpanderHeader" Style="{StaticResource ExpanderHeaderDownStyle}"
+                                      AutomationProperties.AutomationId="ExpanderToggleButton"
+                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="{TemplateBinding MinHeight}"
+                                      Background="{ThemeResource ExpanderHeaderBackground}"
+                                      BorderBrush="{ThemeResource ExpanderHeaderBorderBrush}"
+                                      BorderThickness="{ThemeResource ExpanderHeaderBorderThickness}"
+                                      CornerRadius="{TemplateBinding CornerRadius}" Padding="{StaticResource ExpanderHeaderPadding}"
+                                      Content="{TemplateBinding Header}"
+                                      ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                      IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <Border x:Name="ExpanderContentClip" Grid.Row="1">
+                            <Border x:Name="ExpanderContent" Visibility="Collapsed" Padding="{TemplateBinding Padding}"
+                                    Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource BottomCornerRadiusFilterConverter}}">
+                                <ContentPresenter Content="{TemplateBinding Content}"
+                                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            </Border>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="DitSegmentedButtonStyle" TargetType="ToggleButton">
         <Setter Property="MinHeight" Value="28"/>
         <Setter Property="Padding" Value="12,4"/>
@@ -131,7 +190,7 @@
                                     <Storyboard>
                                         <DoubleAnimation Storyboard.TargetName="HoverOverlay"
                                                          Storyboard.TargetProperty="Opacity"
-                                                         To="1" Duration="0:0:0.14"/>
+                                                         To="1" Duration="{StaticResource DitFadeDuration}"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
