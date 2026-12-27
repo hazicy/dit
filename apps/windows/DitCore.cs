@@ -8,7 +8,7 @@ namespace Dit;
 
 internal record Node(long Id, string Name, string Subscription, string Protocol);
 
-internal record ProxyGroup(string name, string type, string now, string[] proxies);
+internal record ProxyGroup(string name, string type, string now, string? icon, string[] proxies);
 
 internal static class DitCore
 {

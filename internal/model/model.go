@@ -92,5 +92,6 @@ type ProxyGroup struct {
 	Name    string   `json:"name"`
 	Type    string   `json:"type"`
 	Now     string   `json:"now"`
+	Icon    string   `json:"icon,omitempty"`
 	Proxies []string `json:"proxies"`
 }

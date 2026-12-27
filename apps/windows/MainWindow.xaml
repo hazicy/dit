@@ -109,121 +109,29 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- ==================== 代理工作台 ==================== -->
-            <Grid x:Name="ProxiesPage" Grid.Row="1" Visibility="Collapsed" RowSpacing="12">
+            <!-- ==================== 代理工作台 (Clash Verge 风格折叠策略组) ==================== -->
+            <Grid x:Name="ProxiesPage" Grid.Row="1" Visibility="Collapsed" RowSpacing="10">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- 主从策略组与节点区 -->
-                <Border
-                    Grid.Row="0"
-                    Background="{ThemeResource DitSurfaceCardBrush}"
-                    BorderBrush="{ThemeResource DitBorderSubtleBrush}"
-                    BorderThickness="1"
-                    CornerRadius="{StaticResource RadiusLarge}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="176"/>
-                            <ColumnDefinition Width="1"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="代理" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
+                    <TextBox x:Name="Search" Grid.Column="1" PlaceholderText="搜索节点" Width="180" Height="30" FontSize="12"/>
+                    <ToggleButton x:Name="SortDelayButton" Grid.Column="2" Content="按延迟" Height="30" Padding="12,0" FontSize="12"/>
+                    <Button x:Name="PingAllButton" Grid.Column="3" Content="测速" Height="30" Padding="14,0" FontSize="12"/>
+                </Grid>
 
-                        <!-- 左侧策略组列表 -->
-                        <ListView
-                            x:Name="GroupsList"
-                            SelectionMode="Single"
-                            Padding="6,6"
-                            ItemContainerStyle="{StaticResource DitGroupListItemStyle}">
-                            <ListView.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="{Binding Name}" Style="{StaticResource DitBodyStrongStyle}" TextTrimming="CharacterEllipsis" MaxLines="1"/>
-                                        <TextBlock Text="{Binding Now}" Style="{StaticResource DitCaptionStyle}" TextTrimming="CharacterEllipsis" MaxLines="1"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
-
-                        <Rectangle Grid.Column="1" Fill="{ThemeResource DitBorderSubtleBrush}"/>
-
-                        <!-- 右侧当前策略组及节点 -->
-                        <Grid Grid.Column="2" RowSpacing="0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="1"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-
-                            <!-- 当前组工具栏 -->
-                            <Grid Padding="12,8" ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-
-                                <Button x:Name="GroupBackButton" Visibility="Collapsed" Height="28" Width="28" Padding="0" ToolTipService.ToolTip="返回上级策略组">
-                                    <FontIcon Glyph="&#xE72B;" FontSize="12"/>
-                                </Button>
-
-                                <TextBlock x:Name="CurrentGroupTitle" Grid.Column="1" Text="PROXY" Style="{StaticResource DitSectionTitleStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-
-                                <TextBox x:Name="Search" Grid.Column="2" PlaceholderText="搜索" Width="120" Height="28" FontSize="12"/>
-                                <ToggleButton x:Name="SortDelayButton" Grid.Column="3" Content="按延迟" Height="28" Padding="10,0" FontSize="12"/>
-                                <Button x:Name="PingAllButton" Grid.Column="4" Content="测速" Height="28" Padding="12,0" FontSize="12"/>
-                            </Grid>
-
-                            <Rectangle Grid.Row="1" Fill="{ThemeResource DitBorderSubtleBrush}"/>
-
-                            <!-- 虚拟化节点与子策略列表 -->
-                            <ListView
-                                x:Name="NodesList"
-                                Grid.Row="2"
-                                SelectionMode="Single"
-                                IsItemClickEnabled="True"
-                                Padding="6,6"
-                                ItemContainerStyle="{StaticResource DitCompactListItemStyle}">
-                                <ListView.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="52"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource DitBodyStyle}" TextTrimming="CharacterEllipsis" MaxLines="1" VerticalAlignment="Center"/>
-
-                                            <Border Grid.Column="1" Background="{Binding BadgeBg}" CornerRadius="{StaticResource RadiusSmall}" Padding="6,2" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding BadgeText}" Foreground="{Binding BadgeFg}" FontSize="10" FontWeight="SemiBold"/>
-                                            </Border>
-
-                                            <TextBlock Grid.Column="2" Text="{Binding DelayText}" Foreground="{Binding DelayBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-
-                                            <Button
-                                                Grid.Column="3"
-                                                Visibility="{Binding DrillVisibility}"
-                                                Tag="{Binding Name}"
-                                                Click="DrillGroup_Click"
-                                                Height="24"
-                                                Width="24"
-                                                Padding="0"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                ToolTipService.ToolTip="进入子策略组">
-                                                <FontIcon Glyph="&#xE76C;" FontSize="10"/>
-                                            </Button>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListView.ItemTemplate>
-                            </ListView>
-                        </Grid>
-                    </Grid>
-                </Border>
+                <ScrollViewer Grid.Row="1">
+                    <StackPanel x:Name="GroupsStack" Spacing="8" Padding="0,0,4,12"/>
+                </ScrollViewer>
             </Grid>
 
             <!-- ==================== 订阅页 ==================== -->

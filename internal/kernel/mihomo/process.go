@@ -87,6 +87,7 @@ func (e *ProcessEngine) Groups() ([]model.ProxyGroup, error) {
 			Name string   `json:"name"`
 			Type string   `json:"type"`
 			Now  string   `json:"now"`
+			Icon string   `json:"icon"`
 			All  []string `json:"all"`
 		} `json:"proxies"`
 	}
@@ -102,6 +103,7 @@ func (e *ProcessEngine) Groups() ([]model.ProxyGroup, error) {
 			Name:    name,
 			Type:    p.Type,
 			Now:     p.Now,
+			Icon:    p.Icon,
 			Proxies: p.All,
 		})
 	}

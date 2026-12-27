@@ -61,6 +61,7 @@ func ParseYAMLGroups(rawYAML string, saved map[string]string) []model.ProxyGroup
 		Groups []struct {
 			Name    string   `yaml:"name"`
 			Type    string   `yaml:"type"`
+			Icon    string   `yaml:"icon"`
 			Proxies []string `yaml:"proxies"`
 		} `yaml:"proxy-groups"`
 	}
@@ -85,6 +86,7 @@ func ParseYAMLGroups(rawYAML string, saved map[string]string) []model.ProxyGroup
 			Name:    g.Name,
 			Type:    g.Type,
 			Now:     now,
+			Icon:    g.Icon,
 			Proxies: g.Proxies,
 		})
 	}

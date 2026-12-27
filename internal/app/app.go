@@ -160,8 +160,16 @@ func (a *App) Groups() ([]model.ProxyGroup, error) {
 		liveByName[g.Name] = g
 	}
 	for i, g := range base {
-		if lg, ok := liveByName[g.Name]; ok && lg.Now != "" {
-			base[i].Now = lg.Now
+		if lg, ok := liveByName[g.Name]; ok {
+			if lg.Now != "" {
+				base[i].Now = lg.Now
+			}
+			if len(lg.Proxies) > 0 {
+				base[i].Proxies = lg.Proxies
+			}
+			if lg.Icon != "" {
+				base[i].Icon = lg.Icon
+			}
 		}
 	}
 	return base, nil

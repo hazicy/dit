@@ -2,6 +2,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -109,8 +110,7 @@ public sealed partial class MainWindow : Window
 
     Node[] nodes = Array.Empty<Node>();
     ProxyGroup[] groups = Array.Empty<ProxyGroup>();
-    readonly Stack<string> groupHistory = new();
-    string activeGroup = "PROXY";
+    readonly HashSet<string> expandedGroups = new(StringComparer.Ordinal);
     string currentMode = "rule";
     Dictionary<long, long> delays = new();
     readonly Dictionary<string, string> subUpdated = new();
@@ -165,44 +165,8 @@ public sealed partial class MainWindow : Window
         ModeRule.Click += async (_, _) => await SwitchMode("rule");
         ModeGlobal.Click += async (_, _) => await SwitchMode("global");
         ModeDirect.Click += async (_, _) => await SwitchMode("direct");
-        Search.TextChanged += (_, _) => RenderNodes();
-        SortDelayButton.Click += (_, _) => { sortByDelay = SortDelayButton.IsChecked == true; RenderNodes(); };
-
-        GroupBackButton.Click += (_, _) =>
-        {
-            if (groupHistory.Count == 0) return;
-            activeGroup = groupHistory.Pop();
-            SyncGroupSelection();
-            RenderNodes();
-        };
-
-        GroupsList.SelectionChanged += (_, _) =>
-        {
-            if (suppressing || GroupsList.SelectedItem is not GroupRow row) return;
-            groupHistory.Clear();
-            activeGroup = row.Name;
-            RenderNodes();
-        };
-
-        NodesList.ItemClick += async (_, e) =>
-        {
-            if (suppressing || e.ClickedItem is not NodeRow row) return;
-            var targetGroup = activeGroup;
-            try
-            {
-                await DitCore.SelectGroupProxy(targetGroup, row.Name);
-                for (int i = 0; i < groups.Length; i++)
-                {
-                    if (groups[i].name == targetGroup)
-                        groups[i] = groups[i] with { now = row.Name };
-                }
-                SyncGroupSelection();
-                suppressing = true;
-                NodesList.SelectedItem = row;
-                suppressing = false;
-            }
-            catch (Exception ex) { ShowError(ex.Message); }
-        };
+        Search.TextChanged += (_, _) => RenderGroups();
+        SortDelayButton.Click += (_, _) => { sortByDelay = SortDelayButton.IsChecked == true; RenderGroups(); };
 
         PingAllButton.Click += async (_, _) =>
         {
@@ -210,7 +174,7 @@ public sealed partial class MainWindow : Window
             testingDelays = true;
             PingAllButton.IsEnabled = false;
             PingAllButton.Content = "测速中";
-            RenderNodes();
+            RenderGroups();
             try
             {
                 delays = await DitCore.TestAllDelays();
@@ -223,7 +187,7 @@ public sealed partial class MainWindow : Window
                 {
                     PingAllButton.Content = "测速";
                     PingAllButton.IsEnabled = true;
-                    RenderNodes();
+                    RenderGroups();
                 }
             }
         };
@@ -357,71 +321,166 @@ public sealed partial class MainWindow : Window
         finally { busy = false; if (!closed) UpdateControls(); }
     }
 
-    void SyncGroupSelection()
-    {
-        suppressing = true;
-        var rows = groups.Select(g => new GroupRow(g)).ToArray();
-        GroupsList.ItemsSource = rows;
-        GroupsList.SelectedItem = rows.FirstOrDefault(r => r.Name == activeGroup);
-        suppressing = false;
-    }
-
     async Task RefreshGroups()
     {
         groups = await DitCore.Groups();
         if (closed) return;
-        if (!groups.Any(g => g.name == activeGroup))
-        {
-            groupHistory.Clear();
-            activeGroup = groups.FirstOrDefault()?.name ?? "PROXY";
-        }
-        SyncGroupSelection();
-        RenderNodes();
+        if (expandedGroups.Count == 0 && groups.Length > 0)
+            expandedGroups.Add(groups[0].name);
+        RenderGroups();
     }
 
-    void DrillGroup_Click(object sender, RoutedEventArgs e)
+    void RenderGroups()
     {
-        if (sender is not Button { Tag: string target }) return;
-        if (!groups.Any(g => g.name == target)) return;
-        groupHistory.Push(activeGroup);
-        activeGroup = target;
-        SyncGroupSelection();
-        RenderNodes();
-    }
-
-    void RenderNodes()
-    {
-        GroupBackButton.Visibility = groupHistory.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        CurrentGroupTitle.Text = groupHistory.Count > 0
-            ? string.Join(" › ", groupHistory.Reverse().Append(activeGroup))
-            : activeGroup;
-
-        var grp = groups.FirstOrDefault(g => g.name == activeGroup);
-        if (grp == null) { NodesList.ItemsSource = Array.Empty<NodeRow>(); return; }
-
+        GroupsStack.Children.Clear();
         var nodeByName = new Dictionary<string, Node>(StringComparer.Ordinal);
         foreach (var n in nodes) nodeByName.TryAdd(n.Name, n);
-        var groupNames = new HashSet<string>(groups.Select(g => g.name), StringComparer.Ordinal);
-
+        var groupByName = groups.ToDictionary(g => g.name, StringComparer.Ordinal);
         var query = Search.Text.Trim();
         var res = Application.Current.Resources;
-        IEnumerable<NodeRow> rows = grp.proxies
-            .Where(name => string.IsNullOrEmpty(query) || name.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .Select(name =>
+
+        foreach (var grp in groups)
+        {
+            var members = (grp.proxies ?? Array.Empty<string>())
+                .Where(m => string.IsNullOrEmpty(query) || m.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (!string.IsNullOrEmpty(query) && members.Count == 0 && !grp.name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (sortByDelay)
             {
-                var isSub = groupNames.Contains(name);
-                nodeByName.TryGetValue(name, out var node);
-                long? ms = node != null && delays.TryGetValue(node.Id, out var d) ? d : null;
-                return new NodeRow(name, node, isSub, ms, testingDelays && !isSub, res);
-            });
+                members = members.OrderBy(m =>
+                {
+                    if (!nodeByName.TryGetValue(m, out var n) || !delays.TryGetValue(n.Id, out var d)) return long.MaxValue - 1;
+                    return d > 0 ? d : long.MaxValue;
+                }).ToList();
+            }
 
-        if (sortByDelay) rows = rows.OrderBy(r => r.SortDelay);
-        var list = rows.ToArray();
+            var headerGrid = new Grid { ColumnSpacing = 10 };
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        suppressing = true;
-        NodesList.ItemsSource = list;
-        NodesList.SelectedItem = list.FirstOrDefault(r => r.Name == grp.now);
-        suppressing = false;
+            if (!string.IsNullOrWhiteSpace(grp.icon) && Uri.TryCreate(grp.icon, UriKind.Absolute, out var iconUri))
+            {
+                var img = new Image
+                {
+                    Source = new BitmapImage(iconUri),
+                    Width = 22,
+                    Height = 22,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(img, 0);
+                headerGrid.Children.Add(img);
+            }
+
+            var titleStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            titleStack.Children.Add(new TextBlock { Text = grp.name, Style = (Style)res["DitBodyStrongStyle"] });
+            titleStack.Children.Add(new TextBlock { Text = grp.type, Style = (Style)res["DitCaptionStyle"], VerticalAlignment = VerticalAlignment.Center });
+            Grid.SetColumn(titleStack, 1);
+            headerGrid.Children.Add(titleStack);
+
+            var nowText = new TextBlock
+            {
+                Text = grp.now ?? "",
+                Style = (Style)res["DitCaptionStyle"],
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            Grid.SetColumn(nowText, 2);
+            headerGrid.Children.Add(nowText);
+
+            var gridView = new GridView
+            {
+                SelectionMode = ListViewSelectionMode.Single,
+                IsItemClickEnabled = true
+            };
+            var groupName = grp.name;
+            foreach (var member in members)
+            {
+                nodeByName.TryGetValue(member, out var node);
+                groupByName.TryGetValue(member, out var subGrp);
+                var typeLabel = subGrp != null ? subGrp.type : node != null ? node.Protocol.ToUpperInvariant() : member;
+
+                string delayText = "";
+                Brush delayBrush = (Brush)res["DitStatusMutedBrush"];
+                if (node != null)
+                {
+                    if (testingDelays) delayText = "…";
+                    else if (delays.TryGetValue(node.Id, out var ms))
+                    {
+                        delayText = ms > 0 ? $"{ms} ms" : "超时";
+                        delayBrush = (Brush)res[ms <= 0 ? "DitStatusMutedBrush" : ms < 150 ? "DitStatusSuccessBrush" : ms < 400 ? "DitStatusWarningBrush" : "DitStatusDangerBrush"];
+                    }
+                }
+
+                var card = new Border
+                {
+                    Width = 196,
+                    Padding = new Thickness(12, 8, 12, 8),
+                    CornerRadius = (CornerRadius)res["RadiusMedium"],
+                    Background = (Brush)res["DitSurfaceCardBrush"],
+                    BorderBrush = (Brush)res["DitBorderSubtleBrush"],
+                    BorderThickness = new Thickness(1),
+                    Tag = member
+                };
+                var cardGrid = new Grid { RowSpacing = 4 };
+                cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                cardGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                cardGrid.Children.Add(new TextBlock
+                {
+                    Text = member,
+                    Style = (Style)res["DitBodyStyle"],
+                    FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxLines = 1
+                });
+                var bottom = new Grid();
+                bottom.Children.Add(new TextBlock { Text = typeLabel, Style = (Style)res["DitCaptionStyle"] });
+                bottom.Children.Add(new TextBlock
+                {
+                    Text = delayText,
+                    Foreground = delayBrush,
+                    FontSize = 11,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    HorizontalAlignment = HorizontalAlignment.Right
+                });
+                Grid.SetRow(bottom, 1);
+                cardGrid.Children.Add(bottom);
+                card.Child = cardGrid;
+                gridView.Items.Add(card);
+                if (member == grp.now) gridView.SelectedItem = card;
+            }
+
+            gridView.ItemClick += async (_, e) =>
+            {
+                if (e.ClickedItem is not Border b || b.Tag is not string member) return;
+                try
+                {
+                    await DitCore.SelectGroupProxy(groupName, member);
+                    for (int i = 0; i < groups.Length; i++)
+                    {
+                        if (groups[i].name == groupName)
+                            groups[i] = groups[i] with { now = member };
+                    }
+                    nowText.Text = member;
+                    gridView.SelectedItem = b;
+                }
+                catch (Exception ex) { ShowError(ex.Message); }
+            };
+
+            var expander = new Expander
+            {
+                Header = headerGrid,
+                Content = gridView,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                IsExpanded = expandedGroups.Contains(groupName) || !string.IsNullOrEmpty(query)
+            };
+            expander.Expanding += (_, _) => expandedGroups.Add(groupName);
+            expander.Collapsed += (_, _) => expandedGroups.Remove(groupName);
+            GroupsStack.Children.Add(expander);
+        }
     }
 
     void RenderSubs()
