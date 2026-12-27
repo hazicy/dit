@@ -8,21 +8,29 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Windows.ApplicationModel.DataTransfer;
 using Forms = System.Windows.Forms;
 
 namespace Dit;
 
-internal sealed class NodeCard
+internal sealed class GroupRow
 {
     public string Name { get; }
-    public string Subtitle { get; }
+    public string Now { get; }
+    public GroupRow(ProxyGroup g) { Name = g.name; Now = g.now; }
+}
+
+internal sealed class NodeRow
+{
+    public string Name { get; }
+    public string Protocol { get; }
     public string DelayText { get; }
     public SolidColorBrush DelayBrush { get; }
 
-    public NodeCard(string name, Node? node, long? delayMs)
+    public NodeRow(string name, Node? node, long? delayMs)
     {
         Name = name;
-        Subtitle = node != null ? $"{node.Protocol.ToUpperInvariant()} · {node.Subscription}" : "策略组";
+        Protocol = node != null ? node.Protocol.ToUpperInvariant() : "GROUP";
         if (delayMs == null)
         {
             DelayText = "";
@@ -43,6 +51,13 @@ internal sealed class NodeCard
     }
 }
 
+internal sealed class SubRow
+{
+    public string Id { get; }
+    public string CountText { get; }
+    public SubRow(string id, int count) { Id = id; CountText = $"{count} 个节点"; }
+}
+
 public sealed partial class MainWindow : Window
 {
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -52,15 +67,16 @@ public sealed partial class MainWindow : Window
     Node[] nodes = Array.Empty<Node>();
     ProxyGroup[] groups = Array.Empty<ProxyGroup>();
     string activeGroup = "PROXY";
+    string currentMode = "rule";
     Dictionary<long, long> delays = new();
-    bool busy, polling, running, closed, suppressingSelection;
+    bool busy, polling, running, closed, suppressing;
     int generation;
     long lastDown, lastUp, lastTime;
 
     public MainWindow()
     {
         InitializeComponent();
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(980, 720));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(880, 620));
 
         Nav.SelectionChanged += (_, _) =>
         {
@@ -70,7 +86,6 @@ public sealed partial class MainWindow : Window
             SettingsPage.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
         };
         Nav.SelectedItem = Nav.MenuItems[0];
-        Nav.ItemInvoked += (_, e) => { if (e.InvokedItemContainer == HideButton) AppWindow.Hide(); };
 
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("显示 dit", null, (_, _) => ShowMain());
@@ -82,34 +97,44 @@ public sealed partial class MainWindow : Window
 
         action.Click += (_, _) => DispatcherQueue.TryEnqueue(ToggleConnection);
         Toggle.Click += (_, _) => ToggleConnection();
+        HideButton.Click += (_, _) => AppWindow.Hide();
+        CopyPortButton.Click += (_, _) =>
+        {
+            var pkg = new DataPackage();
+            pkg.SetText("http://127.0.0.1:2080");
+            Clipboard.SetContent(pkg);
+        };
+
+        ModeRule.Click += async (_, _) => await SwitchMode("rule");
+        ModeGlobal.Click += async (_, _) => await SwitchMode("global");
+        ModeDirect.Click += async (_, _) => await SwitchMode("direct");
         Search.TextChanged += (_, _) => RenderNodes();
 
-        ModePicker.SelectionChanged += async (_, _) =>
+        GroupsList.SelectionChanged += (_, _) =>
         {
-            if (ModePicker.SelectedItem is ComboBoxItem item && item.Tag is string m)
-            {
-                try { await DitCore.SetMode(m); }
-                catch (Exception e) { ShowError(e.Message); }
-            }
+            if (suppressing || GroupsList.SelectedItem is not GroupRow row) return;
+            activeGroup = row.Name;
+            RenderNodes();
         };
 
-        GroupPicker.SelectionChanged += (_, _) =>
+        NodesList.ItemClick += async (_, e) =>
         {
-            if (suppressingSelection) return;
-            if (GroupPicker.SelectedItem is string g)
-            {
-                activeGroup = g;
-                RenderNodes();
-            }
-        };
-
-        NodesGrid.ItemClick += async (_, e) =>
-        {
-            if (suppressingSelection || e.ClickedItem is not NodeCard card) return;
+            if (suppressing || e.ClickedItem is not NodeRow row) return;
             try
             {
-                await DitCore.SelectGroupProxy(activeGroup, card.Name);
-                await RefreshGroups();
+                await DitCore.SelectGroupProxy(activeGroup, row.Name);
+                // Update in-place to avoid resetting list scroll position.
+                for (int i = 0; i < groups.Length; i++)
+                {
+                    if (groups[i].name == activeGroup)
+                        groups[i] = groups[i] with { now = row.Name };
+                }
+                suppressing = true;
+                var rows = groups.Select(g => new GroupRow(g)).ToArray();
+                GroupsList.ItemsSource = rows;
+                GroupsList.SelectedItem = rows.FirstOrDefault(r => r.Name == activeGroup);
+                NodesList.SelectedItem = row;
+                suppressing = false;
             }
             catch (Exception ex) { ShowError(ex.Message); }
         };
@@ -118,7 +143,7 @@ public sealed partial class MainWindow : Window
         {
             if (busy || nodes.Length == 0) return;
             PingAllButton.IsEnabled = false;
-            PingAllButton.Content = "测速中…";
+            PingAllButton.Content = "测速中";
             try
             {
                 delays = await DitCore.TestAllDelays();
@@ -127,31 +152,18 @@ public sealed partial class MainWindow : Window
             catch (Exception e) { ShowError(e.Message); }
             finally
             {
-                if (!closed)
-                {
-                    PingAllButton.Content = "⚡ 一键测速";
-                    PingAllButton.IsEnabled = true;
-                }
+                if (!closed) { PingAllButton.Content = "测速"; PingAllButton.IsEnabled = true; }
             }
         };
 
-        Feeds.SelectionChanged += (_, _) => UpdateControls();
-        Refresh.Click += (_, _) => Modify("refresh");
-        Remove.Click += async (_, _) =>
+        AddSubButton.Click += async (_, _) => await ShowAddSubDialog();
+        RefreshAllButton.Click += (_, _) => Run(async () =>
         {
-            if (Feeds.SelectedItem is not string id) return;
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Nav.XamlRoot,
-                Title = $"删除 {id}？",
-                Content = "此订阅的所有节点也会删除。",
-                PrimaryButtonText = "删除",
-                CloseButtonText = "取消"
-            };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary && !running) Modify("remove");
-        };
-        Add.Click += (_, _) => Modify("subscribe");
-        Import.Click += (_, _) => Modify("import");
+            var ids = nodes.Select(n => n.Subscription).Distinct().ToArray();
+            foreach (var id in ids)
+                nodes = await DitCore.Request(new { op = "refresh", id, source = "" });
+            if (!closed) { RenderSubs(); await RefreshGroups(); }
+        });
 
         timer.Tick += async (_, _) => await Sample();
         Closed += (_, _) =>
@@ -169,34 +181,34 @@ public sealed partial class MainWindow : Window
         var binary = Environment.GetEnvironmentVariable("DIT_ENGINE") ?? Path.Combine(AppContext.BaseDirectory, "mihomo.exe");
         if (DitCore.dit_init(binary, root) != 0) throw new InvalidOperationException("无法初始化 dit");
 
-        var savedMode = DitCore.GetMode();
-        ModePicker.SelectedItem = ModePicker.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string?)i.Tag == savedMode) ?? ModePicker.Items[0];
-        suppressingSelection = true;
+        currentMode = DitCore.GetMode();
+        UpdateModeButtons();
+
+        suppressing = true;
         TunToggle.IsOn = DitCore.dit_get_tun() == 1;
-        suppressingSelection = false;
+        suppressing = false;
+
         SysProxyToggle.Toggled += (_, _) =>
         {
-            if (suppressingSelection || !running) return;
+            if (suppressing || !running) return;
             if (SysProxyToggle.IsOn) SystemProxy.Enable();
             else SystemProxy.Disable();
         };
         TunToggle.Toggled += async (_, _) =>
         {
-            if (suppressingSelection) return;
+            if (suppressing) return;
             var on = TunToggle.IsOn;
-            try
-            {
-                await DitCore.SetTUN(on);
-            }
+            try { await DitCore.SetTUN(on); }
             catch (Exception e)
             {
                 ShowError(e.Message);
-                suppressingSelection = true;
+                suppressing = true;
                 TunToggle.IsOn = !on;
-                suppressingSelection = false;
+                suppressing = false;
             }
         };
-        Modify("list");
+
+        Modify("list", "", "");
     }
 
     void ShowMain() => DispatcherQueue.TryEnqueue(() => { AppWindow.Show(); Activate(); });
@@ -208,12 +220,26 @@ public sealed partial class MainWindow : Window
         Notice.IsOpen = true;
     }
 
+    void UpdateModeButtons()
+    {
+        ModeRule.IsChecked = currentMode == "rule";
+        ModeGlobal.IsChecked = currentMode == "global";
+        ModeDirect.IsChecked = currentMode == "direct";
+    }
+
+    async Task SwitchMode(string mode)
+    {
+        currentMode = mode;
+        UpdateModeButtons();
+        try { await DitCore.SetMode(mode); }
+        catch (Exception e) { ShowError(e.Message); }
+    }
+
     void UpdateControls()
     {
         Toggle.IsEnabled = action.Enabled = !busy && (running || nodes.Length > 0);
         Toggle.Content = action.Text = running ? "断开" : "连接";
-        Add.IsEnabled = Import.IsEnabled = !busy && !running;
-        Refresh.IsEnabled = Remove.IsEnabled = !busy && !running && Feeds.SelectedItem != null;
+        AddSubButton.IsEnabled = RefreshAllButton.IsEnabled = !busy && !running;
     }
 
     async void Run(Func<Task> work)
@@ -238,58 +264,102 @@ public sealed partial class MainWindow : Window
     {
         groups = await DitCore.Groups();
         if (closed) return;
-        suppressingSelection = true;
-        var names = groups.Select(g => g.name).ToArray();
-        GroupPicker.ItemsSource = names;
-        if (!names.Contains(activeGroup)) activeGroup = names.FirstOrDefault() ?? "PROXY";
-        GroupPicker.SelectedItem = activeGroup;
-        suppressingSelection = false;
+        suppressing = true;
+        var rows = groups.Select(g => new GroupRow(g)).ToArray();
+        GroupsList.ItemsSource = rows;
+        if (!groups.Any(g => g.name == activeGroup)) activeGroup = groups.FirstOrDefault()?.name ?? "PROXY";
+        GroupsList.SelectedItem = rows.FirstOrDefault(r => r.Name == activeGroup);
+        suppressing = false;
         RenderNodes();
     }
 
     void RenderNodes()
     {
         var grp = groups.FirstOrDefault(g => g.name == activeGroup);
-        if (grp == null)
-        {
-            NodesGrid.ItemsSource = Array.Empty<NodeCard>();
-            return;
-        }
+        if (grp == null) { NodesList.ItemsSource = Array.Empty<NodeRow>(); return; }
         var nodeByName = new Dictionary<string, Node>(StringComparer.Ordinal);
         foreach (var n in nodes) nodeByName.TryAdd(n.Name, n);
 
         var query = Search.Text.Trim();
-        var cards = grp.proxies
+        var rows = grp.proxies
             .Where(name => string.IsNullOrEmpty(query) || name.Contains(query, StringComparison.OrdinalIgnoreCase))
             .Select(name =>
             {
                 nodeByName.TryGetValue(name, out var node);
                 long? ms = node != null && delays.TryGetValue(node.Id, out var d) ? d : null;
-                return new NodeCard(name, node, ms);
+                return new NodeRow(name, node, ms);
             })
             .ToArray();
 
-        suppressingSelection = true;
-        NodesGrid.ItemsSource = cards;
-        NodesGrid.SelectedItem = cards.FirstOrDefault(c => c.Name == grp.now);
-        suppressingSelection = false;
+        suppressing = true;
+        NodesList.ItemsSource = rows;
+        NodesList.SelectedItem = rows.FirstOrDefault(r => r.Name == grp.now);
+        suppressing = false;
     }
 
-    void Modify(string op) => Run(async () =>
+    void RenderSubs()
     {
-        var adding = op is "subscribe" or "import";
-        var id = adding ? FeedName.Text.Trim() : Feeds.SelectedItem as string;
-        if (adding && nodes.Any(n => n.Subscription == id))
-            throw new InvalidOperationException("名称已存在，请更换名称或更新现有订阅。");
-        var source = op == "subscribe" ? Source.Text.Trim() : op == "import" ? Links.Text : "";
+        SubsList.ItemsSource = nodes
+            .GroupBy(n => n.Subscription)
+            .Select(g => new SubRow(g.Key, g.Count()))
+            .ToArray();
+    }
+
+    void Modify(string op, string id, string source) => Run(async () =>
+    {
         nodes = await DitCore.Request(new { op, id, source });
         if (closed) return;
-        var feeds = nodes.Select(n => n.Subscription).Distinct().ToArray();
-        Feeds.ItemsSource = feeds;
-        Feeds.SelectedItem = feeds.FirstOrDefault(f => f == id) ?? feeds.FirstOrDefault();
+        RenderSubs();
         await RefreshGroups();
-        if (adding) { FeedName.Text = Links.Text = Source.Text = ""; }
     });
+
+    async Task ShowAddSubDialog()
+    {
+        var nameBox = new TextBox { Header = "名称", PlaceholderText = "小写字母、数字、连字符或下划线", MaxLength = 64 };
+        var sourceBox = new TextBox { Header = "订阅地址或配置文本", PlaceholderText = "http(s)://... 或粘贴 Clash YAML / 节点链接", AcceptsReturn = true, Height = 100, TextWrapping = TextWrapping.Wrap };
+        var panel = new StackPanel { Spacing = 12, Width = 400 };
+        panel.Children.Add(nameBox);
+        panel.Children.Add(sourceBox);
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Nav.XamlRoot,
+            Title = "添加订阅",
+            Content = panel,
+            PrimaryButtonText = "添加",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        var id = nameBox.Text.Trim();
+        var src = sourceBox.Text.Trim();
+        if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(src)) return;
+        var isUrl = src.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                    src.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        Modify(isUrl ? "subscribe" : "import", id, src);
+    }
+
+    void SubRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string id }) return;
+        if (running) { ShowError("请先断开连接再更新订阅"); return; }
+        Modify("refresh", id, "");
+    }
+
+    async void SubRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string id }) return;
+        if (running) { ShowError("请先断开连接再删除订阅"); return; }
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Nav.XamlRoot,
+            Title = $"删除 {id}？",
+            PrimaryButtonText = "删除",
+            CloseButtonText = "取消"
+        };
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary && !running)
+            Modify("remove", id, "");
+    }
 
     void Reset()
     {
@@ -301,7 +371,7 @@ public sealed partial class MainWindow : Window
         Status.Text = "未连接";
         tray.Text = "dit · 未连接";
         Dot.Fill = new SolidColorBrush(Colors.Gray);
-        SpeedLine.Text = "↓ —   ↑ —   ·   本次 — / —";
+        SpeedLine.Text = "↓ —  ↑ —";
         UpdateControls();
     }
 
@@ -315,7 +385,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         if (nodes.Length == 0) return;
-        Status.Text = "正在启动…";
+        Status.Text = "连接中";
         await DitCore.ConnectAll();
         if (closed) { DitCore.dit_disconnect(); return; }
         if (SysProxyToggle.IsOn) SystemProxy.Enable();
@@ -326,10 +396,10 @@ public sealed partial class MainWindow : Window
 
     static string Bytes(double bytes)
     {
-        var units = new[] { "B", "KiB", "MiB", "GiB", "TiB" };
+        var units = new[] { "B", "K", "M", "G", "T" };
         int i = 0;
         while (bytes >= 1024 && i < units.Length - 1) { bytes /= 1024; i++; }
-        return $"{bytes:0.#} {units[i]}";
+        return $"{bytes:0.#}{units[i]}";
     }
 
     async Task Sample()
@@ -342,23 +412,22 @@ public sealed partial class MainWindow : Window
             if (DitCore.dit_active() != 1)
             {
                 Reset();
-                ShowError("代理进程已退出，请检查节点配置和端口 2080。");
+                ShowError("代理进程已退出");
                 return;
             }
             var (up, down) = await DitCore.Traffic();
             if (closed || busy || current != generation) return;
             long now = Stopwatch.GetTimestamp();
-            string downRate = "—", upRate = "—";
             if (lastTime != 0)
             {
                 var seconds = Stopwatch.GetElapsedTime(lastTime, now).TotalSeconds;
-                downRate = Bytes(Math.Max(0, down - lastDown) / seconds) + "/s";
-                upRate = Bytes(Math.Max(0, up - lastUp) / seconds) + "/s";
+                var dRate = Bytes(Math.Max(0, down - lastDown) / seconds) + "/s";
+                var uRate = Bytes(Math.Max(0, up - lastUp) / seconds) + "/s";
+                SpeedLine.Text = $"↓ {dRate}  ↑ {uRate}";
             }
             lastTime = now;
             lastDown = down;
             lastUp = up;
-            SpeedLine.Text = $"↓ {downRate}   ↑ {upRate}   ·   本次 {Bytes(down)} / {Bytes(up)}";
             Status.Text = "已连接";
             tray.Text = "dit · 已连接";
             Dot.Fill = new SolidColorBrush(Colors.MediumSeaGreen);
