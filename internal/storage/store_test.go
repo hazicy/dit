@@ -9,6 +9,33 @@ const trojan = "trojan://pass%40word@example.org:443?sni=example.org#%E9%A6%99%E
 const vless = "vless://11111111-2222-3333-4444-555555555555@[::1]:443?security=tls&type=ws&path=%2Fproxy&host=example.org"
 const ss = "ss://YWVzLTEyOC1nY206dGVzdA==@127.0.0.1:24443#local"
 
+func TestSubscriptionDetails(t *testing.T) {
+	db, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	nodes, err := subscription.Parse(trojan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const source = "https://example.org/sub"
+	const info = "upload=100; download=200; total=1000; expire=2000000000"
+	if _, err = db.ReplaceWithInfo("demo", source, nodes, info, ""); err != nil {
+		t.Fatal(err)
+	}
+	details, err := db.SubscriptionDetails()
+	if err != nil || details["demo"].Source != source || details["demo"].Info != info {
+		t.Fatalf("unexpected remote details %v: %v", details, err)
+	}
+	if _, err = db.ReplaceSubscription("demo", "", nodes); err != nil {
+		t.Fatal(err)
+	}
+	if details, err = db.SubscriptionDetails(); err != nil || len(details) != 0 {
+		t.Fatalf("local import retained remote metadata: %v, %v", details, err)
+	}
+}
+
 func TestStoreLifecycle(t *testing.T) {
 	root := t.TempDir()
 	db, err := Open(root)

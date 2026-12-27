@@ -7,6 +7,7 @@ import (
 	"dit/internal/kernel/mihomo"
 	"dit/internal/model"
 	"dit/internal/routing"
+	"errors"
 	"fmt"
 	"net"
 	"strings"
@@ -68,7 +69,8 @@ func TestRoutingModePersistenceAndDelay(t *testing.T) {
 }
 
 type stubKernel struct {
-	stats model.TrafficStats
+	stats            model.TrafficStats
+	modeErr, stopErr error
 }
 
 func (s *stubKernel) Compile(model.Node, routing.Config, kernel.StartOptions) (string, error) {
@@ -80,17 +82,17 @@ func (s *stubKernel) CompileAll([]model.Node, routing.Config, kernel.StartOption
 func (s *stubKernel) InjectRuntime(string, routing.Config, kernel.StartOptions) (string, error) {
 	return "", nil
 }
-func (s *stubKernel) Start(string, kernel.StartOptions) error { return nil }
-func (s *stubKernel) Stop() error                             { return nil }
-func (s *stubKernel) Active() bool                            { return true }
-func (s *stubKernel) Done() <-chan error                      { return nil }
-func (s *stubKernel) Traffic() (model.TrafficStats, error)    { return s.stats, nil }
+func (s *stubKernel) Start(string, kernel.StartOptions) error         { return nil }
+func (s *stubKernel) Stop() error                                     { return s.stopErr }
+func (s *stubKernel) Active() bool                                    { return true }
+func (s *stubKernel) Done() <-chan error                              { return nil }
+func (s *stubKernel) Traffic() (model.TrafficStats, error)            { return s.stats, nil }
 func (s *stubKernel) Groups() ([]model.ProxyGroup, error)             { return nil, nil }
 func (s *stubKernel) TestGroupDelay(string) (map[string]int64, error) { return nil, nil }
 func (s *stubKernel) TestProxyDelay(string) (int64, error)            { return -1, nil }
 func (s *stubKernel) SelectProxy(string, string) error                { return nil }
-func (s *stubKernel) SetMode(routing.Mode) error       { return nil }
-func (s *stubKernel) SetTUN(bool) error                { return nil }
+func (s *stubKernel) SetMode(routing.Mode) error                      { return s.modeErr }
+func (s *stubKernel) SetTUN(bool) error                               { return nil }
 
 func TestAppTrafficDelegation(t *testing.T) {
 	a, err := app.New(t.TempDir(), &stubKernel{stats: model.TrafficStats{Upload: 1234, Download: 5678}})
@@ -105,5 +107,50 @@ func TestAppTrafficDelegation(t *testing.T) {
 	}
 	if stats.Upload != 1234 || stats.Download != 5678 {
 		t.Fatalf("unexpected traffic stats: %+v", stats)
+	}
+}
+
+func TestRejectedModeKeepsPreviousSelection(t *testing.T) {
+	root := t.TempDir()
+	k := &stubKernel{}
+	a, err := app.New(root, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = a.SetRoutingMode(routing.ModeRule); err != nil {
+		t.Fatal(err)
+	}
+	k.modeErr = errors.New("rejected")
+	if err = a.SetRoutingMode(routing.ModeGlobal); !errors.Is(err, k.modeErr) || a.RoutingMode() != routing.ModeRule {
+		t.Fatalf("mode=%s err=%v", a.RoutingMode(), err)
+	}
+	a.Close()
+	reopened, err := app.New(root, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	if reopened.RoutingMode() != routing.ModeRule {
+		t.Fatal("rejected mode persisted")
+	}
+}
+
+func TestSubscriptionSavedWhenReloadFails(t *testing.T) {
+	k := &stubKernel{stopErr: errors.New("cannot stop")}
+	a, err := app.New(t.TempDir(), k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	n, err := a.ImportSubscription("demo", "ss://YWVzLTEyOC1nY206dGVzdA==@127.0.0.1:24443#local")
+	if n != 1 || !errors.Is(err, app.ErrReload) || !errors.Is(err, k.stopErr) {
+		t.Fatalf("n=%d err=%v", n, err)
+	}
+	nodes, err := a.ListNodes()
+	if err != nil || len(nodes) != 1 {
+		t.Fatalf("saved nodes missing: %v", err)
+	}
+	if err = a.RemoveSubscription("demo"); !errors.Is(err, app.ErrReload) {
+		t.Fatalf("removal: %v", err)
 	}
 }

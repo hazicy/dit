@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Linq;
+using Windows.ApplicationModel.DataTransfer;
 using System.Threading.Tasks;
 
 namespace Dit.Pages;
@@ -12,9 +13,26 @@ internal sealed class SubRowItem
     public string Id { get; }
     public string MetaText { get; }
 
-    public SubRowItem(string id, int count, string? updated)
+    public bool Remote { get; }
+    public string Usage { get; } = "";
+    public double Percent { get; }
+    public Visibility UsageVisibility => Usage.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility BarVisibility { get; } = Visibility.Collapsed;
+
+    public SubRowItem(string id, int count, string? updated, SubscriptionDetail? detail)
     {
         Id = id;
+        Remote = detail != null;
+        if (detail is { Total: > 0, Upload: long up, Download: long down })
+        {
+            var total = detail.Total.Value;
+            var used = (double)up + down;
+            Percent = Math.Min(100, 100 * used / total);
+            Usage = $"剩余 {TrafficMonitor.FormatBytes(Math.Max(0, total - used))} / {TrafficMonitor.FormatBytes(total)}";
+            BarVisibility = Visibility.Visible;
+        }
+        if (detail?.Expire is long expiry)
+            Usage += (Usage.Length == 0 ? "" : "  ·  ") + $"{DateTimeOffset.FromUnixTimeSeconds(expiry).LocalDateTime:yyyy-MM-dd} 到期";
         MetaText = string.IsNullOrEmpty(updated) ? $"{count} 个节点" : $"{count} 个节点 · {updated}";
     }
 }
@@ -31,33 +49,46 @@ public sealed partial class SubscriptionsPage : UserControl
         RefreshAllButton.Click += async (_, _) => await state.RefreshAllSubscriptions();
 
         state.StateChanged += Sync;
-        state.GroupsChanged += Sync;
+        state.Subscriptions.Changed += RefreshRows;
         Unloaded += (_, _) =>
         {
             state.StateChanged -= Sync;
-            state.GroupsChanged -= Sync;
+            state.Subscriptions.Changed -= RefreshRows;
         };
+        RefreshRows();
         Sync();
+    }
+
+    private void RefreshRows()
+    {
+        var list = state.Nodes
+            .GroupBy(n => n.Subscription)
+            .Select(g => new SubRowItem(g.Key, g.Count(), state.Subscriptions.UpdatedAt(g.Key), state.Subscriptions.Details.TryGetValue(g.Key, out var detail) ? detail : null))
+            .ToArray();
+        SubsRepeater.ItemsSource = list;
+        EmptySubsText.Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Sync()
     {
-        var list = state.Nodes
-            .GroupBy(n => n.Subscription)
-            .Select(g => new SubRowItem(g.Key, g.Count(), state.SubUpdated.TryGetValue(g.Key, out var t) ? t : null))
-            .ToArray();
-        SubscriptionList.IsEnabled = AddSubButton.IsEnabled = !state.Busy;
-        RefreshAllButton.IsEnabled = !state.Busy && list.Length > 0;
-        if (SubsRepeater.ItemsSource is not SubRowItem[] previous ||
-            !previous.Select(i => (i.Id, i.MetaText)).SequenceEqual(list.Select(i => (i.Id, i.MetaText))))
-            SubsRepeater.ItemsSource = list;
-        EmptySubsText.Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var enabled = !state.Busy && !state.SwitchingMode;
+        SubscriptionList.IsEnabled = AddSubButton.IsEnabled = enabled;
+        RefreshAllButton.IsEnabled = enabled && state.Subscriptions.Details.Count > 0;
+        UpdateProgress.IsIndeterminate = state.UpdatingSubscriptions;
+        UpdateProgress.Visibility = state.UpdatingSubscriptions ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private async Task ShowAddDialog()
+    private async Task ShowAddDialog(string? editId = null)
     {
         var nameBox = new TextBox { Header = "名称", PlaceholderText = "小写字母、数字、连字符或下划线", MaxLength = 64 };
         var sourceBox = new TextBox { Header = "订阅地址或配置文本", PlaceholderText = "http(s)://... 或粘贴 Clash YAML / 节点链接", AcceptsReturn = true, Height = 100, TextWrapping = TextWrapping.Wrap };
+        if (editId != null)
+        {
+            nameBox.Text = editId;
+            nameBox.IsReadOnly = true;
+            if (state.Subscriptions.Details.TryGetValue(editId, out var current)) sourceBox.Text = current.Source;
+            else sourceBox.PlaceholderText = "粘贴新配置以替换本地节点";
+        }
         var panel = new StackPanel { Spacing = 12, Width = 400 };
         panel.Children.Add(nameBox);
         panel.Children.Add(sourceBox);
@@ -65,9 +96,9 @@ public sealed partial class SubscriptionsPage : UserControl
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "添加订阅",
+            Title = editId == null ? "添加订阅" : "编辑订阅",
             Content = panel,
-            PrimaryButtonText = "添加",
+            PrimaryButtonText = editId == null ? "添加" : "保存",
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Primary
         };
@@ -84,6 +115,24 @@ public sealed partial class SubscriptionsPage : UserControl
         var isUrl = src.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                     src.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
         await state.RunSubscriptionOp(isUrl ? "subscribe" : "import", id, src);
+    }
+
+    private async void Edit_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuFlyoutItem { Tag: string id }) await ShowAddDialog(id);
+    }
+
+    private void Copy_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: string id } || !state.Subscriptions.Details.TryGetValue(id, out var detail)) return;
+        try
+        {
+            var data = new DataPackage();
+            data.SetText(detail.Source);
+            Clipboard.SetContent(data);
+            state.Toast("已复制订阅地址");
+        }
+        catch { state.Toast("无法访问剪贴板"); }
     }
 
     private async void SubRefresh_Click(object sender, RoutedEventArgs e)

@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 
 namespace Dit.Services;
 
+internal sealed record SubscriptionDetail(string Source, long? Upload, long? Download, long? Total, long? Expire);
+internal sealed class SubscriptionReloadException(string message) : Exception(message);
 internal sealed record Node(long Id, string Name, string Subscription, string Protocol);
 
 internal sealed record ProxyGroup(
@@ -178,15 +180,20 @@ internal static class DitCore
 
     internal static Task<long> TestProxyDelay(string name) => Task.Run(() => dit_test_proxy_delay(name));
 
-    internal static Task<Node[]> Request(object request) => Task.Run(() =>
+    internal static Task<Node[]> Request(object request) => RequestData<Node[]>(request);
+    internal static Task<T> RequestData<T>(object request) => Task.Run(() =>
     {
         var ptr = dit_request(JsonSerializer.Serialize(request));
         try
         {
             using var reply = JsonDocument.Parse(Marshal.PtrToStringUTF8(ptr)!);
             if (reply.RootElement.TryGetProperty("error", out var error))
+            {
+                if (reply.RootElement.TryGetProperty("saved", out var saved) && saved.GetBoolean())
+                    throw new SubscriptionReloadException("订阅变更已保存，但内核重载失败");
                 throw new InvalidOperationException(error.GetString());
-            return reply.RootElement.GetProperty("data").Deserialize<Node[]>(JsonOpts) ?? Array.Empty<Node>();
+            }
+            return reply.RootElement.GetProperty("data").Deserialize<T>(JsonOpts) ?? throw new InvalidOperationException("未收到内核数据");
         }
         finally { dit_free(ptr); }
     });

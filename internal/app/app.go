@@ -12,6 +12,7 @@ import (
 	"dit/internal/subscription"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net"
 	"strconv"
 	"sync"
@@ -25,6 +26,7 @@ type App struct {
 	routing  routing.Config
 	logger   *diagnostics.Logger
 
+	modeMu   sync.Mutex
 	mu       sync.Mutex
 	state    model.ConnectionState
 	nodeID   int64
@@ -110,15 +112,29 @@ func (a *App) SetRoutingMode(mode routing.Mode) error {
 	if err != nil {
 		return err
 	}
+	a.modeMu.Lock()
+	defer a.modeMu.Unlock()
+	previous := a.RoutingMode()
+	active := a.Active()
+	if active {
+		if err := a.kernel.SetMode(parsed); err != nil {
+			return err
+		}
+	}
 	if err := a.store.SetSetting("routing_mode", string(parsed)); err != nil {
+		if active {
+			if rollback := a.kernel.SetMode(previous); rollback != nil {
+				a.mu.Lock()
+				a.routing.Mode = parsed
+				a.mu.Unlock()
+				return errors.Join(err, rollback)
+			}
+		}
 		return err
 	}
 	a.mu.Lock()
 	a.routing.Mode = parsed
 	a.mu.Unlock()
-	if a.Active() {
-		_ = a.kernel.SetMode(parsed)
-	}
 	return nil
 }
 
@@ -285,48 +301,57 @@ func (a *App) Subscribe(id, url string) (int, error) {
 	if !model.ValidID(id) {
 		return 0, errors.New("invalid subscription id")
 	}
-	body, err := subscription.Download(url)
+	body, info, err := subscription.DownloadWithInfo(url)
 	if err != nil {
 		return 0, err
 	}
-	nodes, err := subscription.Parse(body)
-	if err != nil {
-		return 0, err
-	}
-	count, err := a.store.ReplaceSubscription(id, url, nodes)
-	if err == nil {
-		if subscription.IsClashYAML(body) {
-			_ = a.store.SetSetting("clash_yaml:"+id, body)
-		} else {
-			_ = a.store.DeleteSetting("clash_yaml:" + id)
-		}
-		if a.Active() {
-			_ = a.ReloadCore()
-		}
-	}
-	return count, err
+	return a.saveSubscription(id, url, body, info)
 }
 
 func (a *App) ImportSubscription(id, body string) (int, error) {
 	if !model.ValidID(id) {
 		return 0, errors.New("invalid subscription id")
 	}
+	return a.saveSubscription(id, "", body, "")
+}
+
+func (a *App) saveSubscription(id, source, body, info string) (int, error) {
 	nodes, err := subscription.Parse(body)
 	if err != nil {
 		return 0, err
 	}
-	count, err := a.store.ReplaceSubscription(id, "", nodes)
-	if err == nil {
-		if subscription.IsClashYAML(body) {
-			_ = a.store.SetSetting("clash_yaml:"+id, body)
-		} else {
-			_ = a.store.DeleteSetting("clash_yaml:" + id)
-		}
-		if a.Active() {
-			_ = a.ReloadCore()
+	yaml := ""
+	if subscription.IsClashYAML(body) {
+		yaml = body
+	}
+	count, err := a.store.ReplaceWithInfo(id, source, nodes, info, yaml)
+	if err != nil {
+		return 0, err
+	}
+	return count, a.applySubscriptionChange()
+}
+
+var ErrReload = errors.New("subscription saved but kernel reload failed")
+
+func (a *App) applySubscriptionChange() error {
+	if a.Active() {
+		if err := a.ReloadCore(); err != nil {
+			return fmt.Errorf("%w: %w", ErrReload, err)
 		}
 	}
-	return count, err
+	return nil
+}
+
+func (a *App) SubscriptionDetails() (map[string]subscription.Detail, error) {
+	rows, err := a.store.SubscriptionDetails()
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[string]subscription.Detail, len(rows))
+	for id, row := range rows {
+		result[id] = subscription.ParseDetail(row.Source, row.Info)
+	}
+	return result, nil
 }
 
 func (a *App) RefreshSubscription(id string) (int, error) {
@@ -338,12 +363,10 @@ func (a *App) RefreshSubscription(id string) (int, error) {
 }
 
 func (a *App) RemoveSubscription(id string) error {
-	_ = a.store.DeleteSetting("clash_yaml:" + id)
-	err := a.store.RemoveSubscription(id)
-	if err == nil && a.Active() {
-		_ = a.ReloadCore()
+	if err := a.store.RemoveSubscription(id); err != nil {
+		return err
 	}
-	return err
+	return a.applySubscriptionChange()
 }
 
 // Connection Lifecycle
@@ -405,7 +428,9 @@ func (a *App) StartCore(opts kernel.StartOptions) error {
 
 // ReloadCore restarts the background kernel with the latest subscription config.
 func (a *App) ReloadCore() error {
-	_ = a.kernel.Stop()
+	if err := a.kernel.Stop(); err != nil {
+		return err
+	}
 	return a.StartCore(kernel.StartOptions{})
 }
 

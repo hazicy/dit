@@ -1,29 +1,22 @@
 using Dit.Services;
-using H.NotifyIcon;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows.Input;
 
 namespace Dit;
-
-internal sealed class RelayCommand : ICommand
-{
-    private readonly Action execute;
-    public RelayCommand(Action execute) => this.execute = execute;
-    public event EventHandler? CanExecuteChanged { add { } remove { } }
-    public bool CanExecute(object? parameter) => true;
-    public void Execute(object? parameter) => execute();
-}
 
 public sealed partial class MainWindow : Window
 {
     private readonly AppState state = AppState.Current;
-    private System.Drawing.Icon? trayDrawingIcon;
+    private readonly TrayService tray;
     private bool allowClose;
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     public MainWindow()
     {
@@ -34,19 +27,17 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
 
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "dit.ico");
-        if (File.Exists(iconPath))
+        if (File.Exists(iconPath)) AppWindow.SetIcon(iconPath);
+        tray = new TrayService(TrayIcon, state, iconPath, ShowMain, () =>
         {
-            AppWindow.SetIcon(iconPath);
-            trayDrawingIcon = new System.Drawing.Icon(iconPath);
-            TrayIcon.Icon = trayDrawingIcon;
-        }
-        TrayIcon.LeftClickCommand = new RelayCommand(ShowMain);
-        TrayIcon.DoubleClickCommand = new RelayCommand(ShowMain);
-        TrayIcon.ForceCreate();
+            allowClose = true;
+            Close();
+        });
 
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        var winW = Math.Clamp((int)(area.Width * 0.50), 960, Math.Min(1180, area.Width - 80));
-        var winH = Math.Clamp((int)(area.Height * 0.62), 640, Math.Min(780, area.Height - 80));
+        var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        var winW = Math.Min(area.Width, Math.Clamp(area.Width / 2, (int)(920 * scale), (int)(1180 * scale)));
+        var winH = Math.Min(area.Height, Math.Clamp((int)(area.Height * 0.62), (int)(640 * scale), (int)(780 * scale)));
         AppWindow.Resize(new Windows.Graphics.SizeInt32(winW, winH));
         AppWindow.Move(new Windows.Graphics.PointInt32(
             area.X + (area.Width - winW) / 2,
@@ -54,10 +45,18 @@ public sealed partial class MainWindow : Window
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            presenter.PreferredMinimumWidth = 760;
-            presenter.PreferredMinimumHeight = 520;
+            presenter.PreferredMinimumWidth = Math.Min(area.Width, (int)(640 * scale));
+            presenter.PreferredMinimumHeight = Math.Min(area.Height, (int)(440 * scale));
         }
 
+        Nav.SizeChanged += (_, args) =>
+        {
+            var compact = args.NewSize.Width < 760;
+            Nav.PaneDisplayMode = compact
+                ? NavigationViewPaneDisplayMode.LeftCompact
+                : NavigationViewPaneDisplayMode.Left;
+            Nav.IsPaneOpen = !compact;
+        };
         Nav.SelectionChanged += (_, _) =>
         {
             var page = Nav.MenuItems.IndexOf(Nav.SelectedItem);
@@ -68,12 +67,13 @@ public sealed partial class MainWindow : Window
         };
         Nav.SelectedItem = Nav.MenuItems[0];
 
-        state.StateChanged += SyncTray;
+        state.Notification += ShowToast;
+        state.StateChanged += SyncTitle;
         state.ErrorOccurred += ShowError;
         state.NavigationRequested += NavigateTo;
         Notice.Closed += (_, _) => Notice.Visibility = Visibility.Collapsed;
         if (Content is FrameworkElement rootEl)
-            rootEl.ActualThemeChanged += (_, _) => SyncTray();
+            rootEl.ActualThemeChanged += (_, _) => SyncTitle();
 
         AppWindow.Closing += (_, args) =>
         {
@@ -87,19 +87,26 @@ public sealed partial class MainWindow : Window
 
         Closed += (_, _) =>
         {
-            state.StateChanged -= SyncTray;
+            state.Notification -= ShowToast;
+            state.StateChanged -= SyncTitle;
             state.ErrorOccurred -= ShowError;
             state.NavigationRequested -= NavigateTo;
-            TrayIcon.Dispose();
-            trayDrawingIcon?.Dispose();
+            toastVersion++;
+            tray.Dispose();
             state.Shutdown();
         };
-        SyncTray();
+        SyncTitle();
     }
 
-    private void TrayShow_Click(object sender, RoutedEventArgs e) => ShowMain();
-    private async void TrayToggle_Click(object sender, RoutedEventArgs e) => await state.ToggleConnection();
-    private void TrayExit_Click(object sender, RoutedEventArgs e) { allowClose = true; Close(); }
+    private int toastVersion;
+    private async void ShowToast(string message)
+    {
+        var version = ++toastVersion;
+        ToastLabel.Text = message;
+        ToastPanel.Opacity = 1;
+        await System.Threading.Tasks.Task.Delay(2100);
+        if (version == toastVersion) ToastPanel.Opacity = 0;
+    }
 
     private void NavigateTo(int pageIndex)
     {
@@ -109,11 +116,8 @@ public sealed partial class MainWindow : Window
 
     private void ShowMain() => DispatcherQueue.TryEnqueue(() => { AppWindow.Show(); Activate(); });
 
-    private void SyncTray()
+    private void SyncTitle()
     {
-        TrayToggleItem.Text = state.Running ? "断开" : "连接";
-        TrayToggleItem.IsEnabled = !state.Busy && (state.Running || state.Nodes.Length > 0);
-        TrayIcon.ToolTipText = $"dit · {state.StatusText}";
         TitleStatusDot.Fill = ThemeHelper.Brush(Content as FrameworkElement, state.StatusText switch
         {
             "已连接" => "DitStatusSuccessBrush",

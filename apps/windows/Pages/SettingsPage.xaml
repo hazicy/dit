@@ -2,7 +2,7 @@
     x:Class="Dit.Pages.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid RowSpacing="12">
+    <Grid RowSpacing="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -12,9 +12,9 @@
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="22" Margin="0,0,12,12">
-                <StackPanel Spacing="8">
+                <StackPanel Spacing="10">
                     <TextBlock Text="流量接管" Style="{StaticResource DitSectionTitleStyle}"/>
-                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
+                    <Border Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -30,7 +30,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
+                    <Border Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -47,9 +47,9 @@
                     </Border>
                 </StackPanel>
 
-                <StackPanel Spacing="8">
+                <StackPanel Spacing="10">
                     <TextBlock Text="常规" Style="{StaticResource DitSectionTitleStyle}"/>
-                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
+                    <Border Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -66,9 +66,9 @@
                     </Border>
                 </StackPanel>
 
-                <StackPanel Spacing="8">
+                <StackPanel Spacing="10">
                     <TextBlock Text="网络" Style="{StaticResource DitSectionTitleStyle}"/>
-                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
+                    <Border Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>

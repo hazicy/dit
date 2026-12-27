@@ -22,14 +22,14 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="DitTextPrimaryBrush" Color="#FFFFFFFF"/>
-            <SolidColorBrush x:Key="DitTextSecondaryBrush" Color="#C5FFFFFF"/>
-            <SolidColorBrush x:Key="DitSurfaceCardBrush" Color="#11FFFFFF"/>
-            <SolidColorBrush x:Key="DitSurfaceCardHoverBrush" Color="#16FFFFFF"/>
+            <SolidColorBrush x:Key="DitTextSecondaryBrush" Color="#FFD0D4DB"/>
+            <SolidColorBrush x:Key="DitSurfaceCardBrush" Color="#FF2C2E32"/>
+            <SolidColorBrush x:Key="DitSurfaceCardHoverBrush" Color="#FF36393E"/>
             <SolidColorBrush x:Key="DitSurfaceSubtleBrush" Color="#0AFFFFFF"/>
             <SolidColorBrush x:Key="DitBorderSubtleBrush" Color="#14FFFFFF"/>
             <SolidColorBrush x:Key="DitBorderStrongBrush" Color="#26FFFFFF"/>
             <SolidColorBrush x:Key="DitStatusSuccessBrush" Color="#6CCB5F"/>
-            <SolidColorBrush x:Key="DitStatusWarningBrush" Color="#FCE100"/>
+            <SolidColorBrush x:Key="DitStatusWarningBrush" Color="#FFCC66"/>
             <SolidColorBrush x:Key="DitStatusDangerBrush" Color="#FF99A4"/>
             <SolidColorBrush x:Key="DitStatusMutedBrush" Color="#78FFFFFF"/>
             <SolidColorBrush x:Key="DitBadgeBgBrush" Color="#14FFFFFF"/>
@@ -77,6 +77,19 @@
         <Setter Property="Foreground" Value="{ThemeResource DitTextSecondaryBrush}"/>
     </Style>
 
+    <Style x:Key="DitCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource DitSurfaceCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{ThemeResource DitBorderSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}"/>
+        <Setter Property="Padding" Value="16,14"/>
+    </Style>
+
+    <Style x:Key="DitSettingCardStyle" TargetType="Border" BasedOn="{StaticResource DitCardStyle}">
+        <Setter Property="Padding" Value="20,16"/>
+        <Setter Property="MinHeight" Value="56"/>
+    </Style>
+
     <!-- Control Styles -->
     <Style x:Key="DitSegmentedButtonStyle" TargetType="ToggleButton">
         <Setter Property="MinHeight" Value="28"/>
@@ -115,9 +128,11 @@
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal"/>
                                 <VisualState x:Name="PointerOver">
-                                    <VisualState.Setters>
-                                        <Setter Target="HoverOverlay.Opacity" Value="1"/>
-                                    </VisualState.Setters>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverOverlay"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1" Duration="0:0:0.14"/>
+                                    </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>

@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using System.Threading.Tasks;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace Dit.Pages;
@@ -25,24 +24,22 @@ public sealed partial class DashboardPage : UserControl
         QuickTun.Toggled += async (_, _) => { if (!syncing) await state.SetTun(QuickTun.IsOn); };
         NodesCardButton.Click += (_, _) => state.RequestNavigate(2);
         GroupsCardButton.Click += (_, _) => state.RequestNavigate(1);
-        PortCardButton.Click += async (_, _) =>
+        PortCardButton.Click += (_, _) =>
         {
             var pkg = new DataPackage();
             pkg.SetText("http://127.0.0.1:2080");
             Clipboard.SetContent(pkg);
-            PortLabelText.Text = "监听端口 · 已复制";
-            await Task.Delay(1500);
-            PortLabelText.Text = "监听端口";
+            state.Toast("已复制混合代理地址");
         };
 
-        state.TrafficSampled += AddSample;
+        state.Traffic.Sampled += AddSample;
         ChartArea.SizeChanged += (_, _) => DrawTraffic();
         state.StateChanged += Sync;
         state.GroupsChanged += Sync;
         ActualThemeChanged += (_, _) => Sync();
         Unloaded += (_, _) =>
         {
-            state.TrafficSampled -= AddSample;
+            state.Traffic.Sampled -= AddSample;
             state.StateChanged -= Sync;
             state.GroupsChanged -= Sync;
         };
@@ -54,6 +51,7 @@ public sealed partial class DashboardPage : UserControl
 
     private void AddSample(double down, double up)
     {
+        SyncTraffic();
         Array.Copy(samples, 1, samples, 0, samples.Length - 1);
         samples[^1] = (down, up);
         sampleCount = Math.Min(sampleCount + 1, samples.Length);
@@ -77,22 +75,41 @@ public sealed partial class DashboardPage : UserControl
         }
         DownloadLine.Points = down;
         UploadLine.Points = up;
+        DownloadFill.Points = Area(down);
+        UploadFill.Points = Area(up);
+
+        static PointCollection Area(PointCollection line)
+        {
+            var points = new PointCollection();
+            if (line.Count < 2) return points;
+            points.Add(new Point(line[0].X, 35));
+            foreach (var point in line) points.Add(point);
+            points.Add(new Point(line[line.Count - 1].X, 35));
+            return points;
+        }
     }
 
-    private void Sync()
+    private void SyncTraffic()
     {
-        syncing = true;
-        StatusText.Text = state.StatusText;
-        DownloadText.Text = state.DownloadSpeed;
-        UploadText.Text = state.UploadSpeed;
+        DownloadText.Text = state.Traffic.DownloadSpeed;
+        UploadText.Text = state.Traffic.UploadSpeed;
         if (!state.Running && sampleCount > 0)
         {
             sampleCount = 0;
             Array.Clear(samples);
             DrawTraffic();
         }
-        ConnectionHint.Text = state.Running ? "混合代理 · 127.0.0.1:2080"
+        ConnectionHint.Text = state.Running ? $"连接时长  {state.Traffic.Duration}     ·     累计流量  {state.Traffic.TotalTraffic}"
             : state.Nodes.Length == 0 ? "请先在订阅页添加节点" : "连接后可查看实时流量";
+    }
+
+    private void Sync()
+    {
+        syncing = true;
+        SyncTraffic();
+        StatusText.Text = state.StatusText;
+        var policy = state.Mode switch { "global" => "全局", "direct" => "直连", _ => "规则" };
+        ModeTitle.Text = $"当前策略 · {policy}";
         ModeHint.Text = state.Mode switch
         {
             "global" => "所有请求通过代理转发",
@@ -105,12 +122,13 @@ public sealed partial class DashboardPage : UserControl
             "连接中" or "运行中" => "DitStatusWarningBrush",
             _ => "DitStatusMutedBrush"
         });
-        ToggleButton.Content = state.Running ? "断开" : "连接";
+        ToggleButton.Content = state.Running ? "断开连接" : state.StatusText == "连接中" ? "连接中…" : "连接";
         ToggleButton.Style = state.Running
             ? null
             : (Style)Application.Current.Resources["AccentButtonStyle"];
-        ToggleButton.IsEnabled = !state.Busy && (state.Running || state.Nodes.Length > 0);
+        ToggleButton.IsEnabled = !state.Busy && !state.SwitchingMode && (state.Running || state.Nodes.Length > 0);
 
+        ModeRule.IsEnabled = ModeGlobal.IsEnabled = ModeDirect.IsEnabled = !state.Busy && !state.SwitchingMode;
         ModeRule.IsChecked = state.Mode == "rule";
         ModeGlobal.IsChecked = state.Mode == "global";
         ModeDirect.IsChecked = state.Mode == "direct";

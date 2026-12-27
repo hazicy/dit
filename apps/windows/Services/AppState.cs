@@ -36,17 +36,20 @@ internal sealed class AppState
 {
     public static AppState Current { get; } = new();
 
+    public event Action<string>? Notification;
+    public void Toast(string text) => Dispatch(() => Notification?.Invoke(text));
+    public SubscriptionService Subscriptions { get; } = new();
+    public bool SwitchingMode { get; private set; }
+    public bool UpdatingSubscriptions { get; private set; }
+    public TrafficMonitor Traffic { get; } = new();
     public event Action? StateChanged;
     public event Action? GroupsChanged;
     public event Action<string>? ErrorOccurred;
     public event Action<int>? NavigationRequested;
 
-    public Node[] Nodes { get; private set; } = Array.Empty<Node>();
+    public Node[] Nodes => Subscriptions.Nodes;
     public ProxyGroup[] Groups { get; private set; } = Array.Empty<ProxyGroup>();
-    public Dictionary<string, long> Delays { get; private set; } = new(StringComparer.Ordinal);
-    public HashSet<string> TestingGroups { get; } = new(StringComparer.Ordinal);
-    public HashSet<string> TestingProxies { get; } = new(StringComparer.Ordinal);
-    public Dictionary<string, string> SubUpdated { get; } = new();
+    public DelayTestService DelayTests { get; } = new(DitCore.TestProxyDelay);
 
     public bool Busy { get; private set; }
     public bool Running { get; private set; }
@@ -55,15 +58,11 @@ internal sealed class AppState
     public bool CloseToTray { get; private set; } = true;
     public string Mode { get; private set; } = "rule";
     public string StatusText { get; private set; } = "未连接";
-    public string DownloadSpeed { get; private set; } = "—";
-    public string UploadSpeed { get; private set; } = "—";
-    public event Action<double, double>? TrafficSampled;
 
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DispatcherQueue? dispatcher;
     private bool initialized, polling, closed;
     private int generation;
-    private long lastDown, lastUp, lastTime;
 
     private AppState()
     {
@@ -88,12 +87,12 @@ internal sealed class AppState
         SystemProxyEnabled = DitCore.GetSetting("system_proxy", "1") == "1";
         CloseToTray = DitCore.GetSetting("close_to_tray", "1") == "1";
         initialized = true;
-        _ = RunSubscriptionOp("list", "", "");
     }
 
     public void Shutdown()
     {
         closed = true;
+        DelayTests.Reset();
         timer.Stop();
         SystemProxy.Disable();
         DitCore.dit_disconnect();
@@ -101,7 +100,7 @@ internal sealed class AppState
 
     public async Task ToggleConnection()
     {
-        if (Busy || closed) return;
+        if (Busy || SwitchingMode || closed) return;
         Busy = true;
         NotifyState();
         try
@@ -118,11 +117,19 @@ internal sealed class AppState
             await DitCore.ConnectAll();
             if (closed) { DitCore.dit_disconnect(); return; }
             if (SystemProxyEnabled) SystemProxy.Enable();
+            Traffic.Reset();
             Running = true;
             StatusText = "已连接";
-            lastTime = 0;
-            await RefreshGroups();
+            try
+            {
+                var (up, down) = await DitCore.Traffic();
+                if (closed) return;
+                Traffic.Record(up, down, Stopwatch.GetTimestamp());
+            }
+            catch { /* The first successful poll will set the baseline. */ }
+            if (closed) return;
             timer.Start();
+            await RefreshGroups();
         }
         catch (Exception e)
         {
@@ -139,10 +146,17 @@ internal sealed class AppState
 
     public async Task SetMode(string mode)
     {
-        Mode = mode;
+        if (closed || Busy || SwitchingMode || mode == Mode) { NotifyState(); return; }
+        SwitchingMode = true;
         NotifyState();
         try { await DitCore.SetMode(mode); }
         catch (Exception e) { EmitError(e.Message); }
+        finally
+        {
+            SwitchingMode = false;
+            if (!closed) Mode = DitCore.GetMode();
+            NotifyState();
+        }
     }
 
     public void SetSystemProxy(bool enabled)
@@ -188,151 +202,102 @@ internal sealed class AppState
                     Groups[i] = Groups[i] with { Now = member };
             }
             NotifyGroups();
+            Toast($"已切换至 {member}");
+        }
+        catch (Exception e) { EmitError(e.Message); }
+    }
+
+    public async Task TestAllDelays()
+    {
+        if (Busy || closed) return;
+        try
+        {
+            var message = await DelayTests.TestAll(Groups);
+            if (message != null) Toast(message);
         }
         catch (Exception e) { EmitError(e.Message); }
     }
 
     public async Task TestGroupDelays(string groupName)
     {
-        if (Busy || TestingGroups.Contains(groupName)) return;
-        var grp = Groups.FirstOrDefault(g => g.Name == groupName);
-        if (grp == null) return;
-        TestingGroups.Add(groupName);
-        NotifyGroups();
+        if (Busy || closed || DelayTests.TestingAll || DelayTests.TestingGroup(groupName)) return;
+        var group = Groups.FirstOrDefault(g => g.Name == groupName);
+        if (group == null) return;
+        var nodes = Nodes;
         try
         {
-            var res = await DitCore.TestGroupDelay(groupName);
-            if (closed) return;
-            var groupNames = new HashSet<string>(Groups.Select(g => g.Name), StringComparer.Ordinal);
-            ApplyGroupDelays(grp, res, groupNames);
-            Groups = await DitCore.Groups();
-            SyncDelaysFromGroups();
+            await DelayTests.TestGroup(group, Groups);
+            if (!closed && !Busy && nodes == Nodes) await RefreshGroups();
         }
         catch (Exception e) { EmitError(e.Message); }
-        finally
-        {
-            TestingGroups.Remove(groupName);
-            if (!closed) NotifyGroups();
-        }
     }
 
-    public async Task TestProxyDelay(string proxyName)
+    public async Task TestProxyDelay(string name)
     {
-        if (Busy || TestingProxies.Contains(proxyName)) return;
-        TestingProxies.Add(proxyName);
-        NotifyGroups();
-        try
-        {
-            var ms = await DitCore.TestProxyDelay(proxyName);
-            if (closed) return;
-            Delays[proxyName] = ms > 0 ? ms : -1;
-        }
-        catch { Delays[proxyName] = -1; }
-        finally
-        {
-            TestingProxies.Remove(proxyName);
-            if (!closed) NotifyGroups();
-        }
+        if (Busy || closed) return;
+        try { await DelayTests.TestProxy(name); }
+        catch (Exception e) { EmitError(e.Message); }
     }
 
-    private void ApplyGroupDelays(ProxyGroup grp, Dictionary<string, long> res, HashSet<string> groupNames)
-    {
-        foreach (var m in grp.Proxies ?? Array.Empty<string>())
-        {
-            if (groupNames.Contains(m) || m is "DIRECT" or "REJECT") continue;
-            Delays[m] = res.TryGetValue(m, out var ms) && ms > 0 ? ms : -1;
-        }
-        foreach (var kv in res)
-            if (kv.Value > 0) Delays[kv.Key] = kv.Value;
-    }
+    public Task RefreshAllSubscriptions() => RunSubscriptionOp("refreshAll", "", "");
 
     public async Task RunSubscriptionOp(string op, string id, string source)
     {
-        if (Busy || closed) return;
+        if (Busy || SwitchingMode || closed) return;
         Busy = true;
+        UpdatingSubscriptions = op != "list";
+        DelayTests.Reset();
         NotifyState();
         try
         {
-            Nodes = await DitCore.Request(new { op, id, source });
-            if (closed) return;
-            if (op is "refresh" or "subscribe" or "import")
+            var all = op == "refreshAll";
+            var ids = all ? Subscriptions.Details.Keys.ToArray() : new[] { id };
+            var failures = new List<string>();
+            bool reloadFailed = false;
+            foreach (var name in ids)
             {
-                var stamp = DateTime.Now.ToString("MM-dd HH:mm");
-                SubUpdated[id] = stamp;
-                DitCore.SetSetting($"sub_updated:{id}", stamp);
-            }
-            else if (op == "list")
-            {
-                foreach (var subId in Nodes.Select(n => n.Subscription).Distinct())
+                if (closed) return;
+                try { await Subscriptions.Apply(all ? "refresh" : op, name, source); }
+                catch (Exception e)
                 {
-                    var saved = DitCore.GetSetting($"sub_updated:{subId}", "");
-                    if (!string.IsNullOrEmpty(saved)) SubUpdated[subId] = saved;
+                    reloadFailed |= e is SubscriptionReloadException;
+                    failures.Add(string.IsNullOrEmpty(name) ? e.Message : $"{name} · {e.Message}");
                 }
             }
-            if (Nodes.Length > 0)
+            if (closed) return;
+            if (failures.Count > 0) EmitError(string.Join("，", failures));
+            if (failures.Count == ids.Length && !reloadFailed) return;
+
+            await Subscriptions.RefreshDetails();
+            if (closed) return;
+            if (Running && (Nodes.Length == 0 || DitCore.dit_active() != 1)) Reset();
+            if (Nodes.Length > 0 && !reloadFailed)
                 await DitCore.StartCore();
-            else if (Running)
-                Reset();
+
             Groups = await DitCore.Groups();
-            SyncDelaysFromGroups();
+            DelayTests.Seed(Groups);
+            if (reloadFailed || op == "list") return;
+            if (all) Toast($"已更新 {ids.Length - failures.Count} / {ids.Length} 个订阅");
+            else Toast(op == "remove" ? "已删除订阅" : $"已更新订阅 · {id}");
         }
         catch (Exception e) { EmitError(e.Message); }
         finally
         {
+            UpdatingSubscriptions = false;
             Busy = false;
             NotifyState();
             NotifyGroups();
         }
     }
 
-    public async Task RefreshAllSubscriptions()
+    private async Task RefreshGroups()
     {
-        if (Busy || closed) return;
-        Busy = true;
-        NotifyState();
-        try
-        {
-            var ids = Nodes.Select(n => n.Subscription).Distinct().ToArray();
-            var stamp = DateTime.Now.ToString("MM-dd HH:mm");
-            foreach (var id in ids)
-            {
-                Nodes = await DitCore.Request(new { op = "refresh", id, source = "" });
-                SubUpdated[id] = stamp;
-                DitCore.SetSetting($"sub_updated:{id}", stamp);
-            }
-            if (!closed)
-            {
-                Groups = await DitCore.Groups();
-                SyncDelaysFromGroups();
-            }
-        }
-        catch (Exception e) { EmitError(e.Message); }
-        finally
-        {
-            Busy = false;
-            NotifyState();
-            NotifyGroups();
-        }
-    }
-
-    public async Task RefreshGroups()
-    {
-        Groups = await DitCore.Groups();
-        SyncDelaysFromGroups();
-        if (!closed) NotifyGroups();
-    }
-
-    private void SyncDelaysFromGroups()
-    {
-        foreach (var grp in Groups)
-        {
-            if (grp.MemberDelays == null) continue;
-            foreach (var kv in grp.MemberDelays)
-            {
-                if (kv.Value > 0 && !Delays.ContainsKey(kv.Key))
-                    Delays[kv.Key] = kv.Value;
-            }
-        }
+        var snapshot = Nodes;
+        var groups = await DitCore.Groups();
+        if (closed || snapshot != Nodes) return;
+        Groups = groups;
+        DelayTests.Seed(groups);
+        NotifyGroups();
     }
 
     private void Reset()
@@ -341,9 +306,8 @@ internal sealed class AppState
         timer.Stop();
         Running = false;
         SystemProxy.Disable();
-        lastTime = 0;
+        Traffic.Reset();
         StatusText = "未连接";
-        DownloadSpeed = UploadSpeed = "—";
         NotifyState();
     }
 
@@ -362,39 +326,22 @@ internal sealed class AppState
             }
             var (up, down) = await DitCore.Traffic();
             if (closed || Busy || current != generation) return;
-            long now = Stopwatch.GetTimestamp();
-            if (lastTime != 0)
+            Traffic.Record(up, down, Stopwatch.GetTimestamp());
+            if (StatusText != "已连接")
             {
-                var seconds = Stopwatch.GetElapsedTime(lastTime, now).TotalSeconds;
-                var download = Math.Max(0, down - lastDown) / seconds;
-                var upload = Math.Max(0, up - lastUp) / seconds;
-                DownloadSpeed = FormatBytes(download) + "/s";
-                UploadSpeed = FormatBytes(upload) + "/s";
-                TrafficSampled?.Invoke(download, upload);
+                StatusText = "已连接";
+                NotifyState();
             }
-            lastTime = now;
-            lastDown = down;
-            lastUp = up;
-            StatusText = "已连接";
-            NotifyState();
         }
         catch
         {
-            if (!closed && current == generation)
+            if (!closed && current == generation && StatusText != "运行中")
             {
                 StatusText = "运行中";
                 NotifyState();
             }
         }
         finally { polling = false; }
-    }
-
-    private static string FormatBytes(double bytes)
-    {
-        var units = new[] { "B", "KB", "MB", "GB", "TB" };
-        int i = 0;
-        while (bytes >= 1024 && i < units.Length - 1) { bytes /= 1024; i++; }
-        return $"{bytes:0.#}{units[i]}";
     }
 
     private void Dispatch(Action action)

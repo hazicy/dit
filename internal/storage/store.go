@@ -51,7 +51,30 @@ func (s *Store) SubscriptionSource(id string) (string, error) {
 	return url, err
 }
 
+type RemoteSubscription struct{ Source, Info string }
+
+func (s *Store) SubscriptionDetails() (map[string]RemoteSubscription, error) {
+	rows, err := s.db.Query("SELECT id, source, COALESCE(value,'') FROM subscriptions LEFT JOIN settings ON key='usage:'||id WHERE source IS NOT NULL")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make(map[string]RemoteSubscription)
+	for rows.Next() {
+		var id, source, info string
+		if err := rows.Scan(&id, &source, &info); err != nil {
+			return nil, err
+		}
+		result[id] = RemoteSubscription{Source: source, Info: info}
+	}
+	return result, rows.Err()
+}
+
 func (s *Store) ReplaceSubscription(id, source string, nodes []model.Node) (int, error) {
+	return s.ReplaceWithInfo(id, source, nodes, "", "")
+}
+
+func (s *Store) ReplaceWithInfo(id, source string, nodes []model.Node, info, yaml string) (int, error) {
 	if !model.ValidID(id) {
 		return 0, errors.New("invalid subscription id")
 	}
@@ -84,18 +107,39 @@ func (s *Store) ReplaceSubscription(id, source string, nodes []model.Node) (int,
 			return 0, err
 		}
 	}
-	return len(nodes), tx.Commit()
+	for key, value := range map[string]string{"usage:" + id: info, "clash_yaml:" + id: yaml} {
+		if value == "" {
+			_, err = tx.Exec("DELETE FROM settings WHERE key=?", key)
+		} else {
+			_, err = tx.Exec("INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, value)
+		}
+		if err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return len(nodes), nil
 }
 
 func (s *Store) RemoveSubscription(id string) error {
-	r, err := s.db.Exec("DELETE FROM subscriptions WHERE id=?", id)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	r, err := tx.Exec("DELETE FROM subscriptions WHERE id=?", id)
 	if err != nil {
 		return err
 	}
 	if count, _ := r.RowsAffected(); count != 1 {
 		return errors.New("unknown subscription")
 	}
-	return nil
+	if _, err := tx.Exec("DELETE FROM settings WHERE key IN (?,?,?)", "usage:"+id, "clash_yaml:"+id, "pref:sub_updated:"+id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) ListNodes() ([]model.NodeSummary, error) {

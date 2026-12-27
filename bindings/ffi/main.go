@@ -345,6 +345,8 @@ func dispatch(raw string) (any, error) {
 			ControllerPort:   req.Port,
 			ControllerSecret: req.Secret,
 		})
+	case "subscription_details":
+		return a.SubscriptionDetails()
 	case "list":
 	case "subscribe":
 		_, err = a.Subscribe(req.Id, req.Source)
@@ -378,6 +380,9 @@ func dit_request(input *C.char) *C.char {
 	reply := map[string]any{"data": data}
 	if err != nil {
 		reply["error"] = err.Error()
+		if errors.Is(err, app.ErrReload) {
+			reply["saved"] = true
+		}
 	}
 	raw, _ := json.Marshal(reply)
 	return C.CString(string(raw))

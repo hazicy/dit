@@ -172,9 +172,14 @@ func parseLink(line string) (model.Node, error) {
 
 // Download fetches a remote subscription over HTTP/HTTPS with redirect and size limits.
 func Download(source string) (string, error) {
+	body, _, err := DownloadWithInfo(source)
+	return body, err
+}
+
+func DownloadWithInfo(source string) (string, string, error) {
 	u, e := url.Parse(source)
 	if e != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
-		return "", errors.New("HTTP or HTTPS URL required")
+		return "", "", errors.New("HTTP or HTTPS URL required")
 	}
 	client := http.Client{
 		Timeout: 30 * time.Second,
@@ -187,20 +192,20 @@ func Download(source string) (string, error) {
 	}
 	req, e := http.NewRequest(http.MethodGet, source, nil)
 	if e != nil {
-		return "", errors.New("invalid subscription URL")
+		return "", "", errors.New("invalid subscription URL")
 	}
 	req.Header.Set("User-Agent", "clash.meta/1.19 mihomo/1.19")
 	resp, e := client.Do(req)
 	if e != nil {
-		return "", errors.New("subscription download failed")
+		return "", "", errors.New("subscription download failed")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("subscription HTTP %d", resp.StatusCode)
+		return "", "", fmt.Errorf("subscription HTTP %d", resp.StatusCode)
 	}
 	body, e := io.ReadAll(io.LimitReader(resp.Body, MaxBody+1))
 	if e != nil || len(body) > MaxBody {
-		return "", errors.New("invalid or oversized subscription")
+		return "", "", errors.New("invalid or oversized subscription")
 	}
-	return string(body), nil
+	return string(body), resp.Header.Get("Subscription-Userinfo"), nil
 }

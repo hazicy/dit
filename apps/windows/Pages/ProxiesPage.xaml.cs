@@ -226,11 +226,13 @@ public sealed partial class ProxiesPage : UserControl
         SortModeButton.Flyout = sortMenu;
         ToggleAllButton.Click += (_, _) => ToggleAllGroups();
 
+        state.DelayTests.Changed += Render;
         state.GroupsChanged += Render;
         state.StateChanged += SyncToolbar;
         ActualThemeChanged += (_, _) => Render();
         Unloaded += (_, _) =>
         {
+            state.DelayTests.Changed -= Render;
             state.GroupsChanged -= Render;
             state.StateChanged -= SyncToolbar;
         };
@@ -239,6 +241,8 @@ public sealed partial class ProxiesPage : UserControl
 
     private void SyncToolbar()
     {
+        TestAllButton.IsEnabled = !state.Busy && state.DelayTests.CanTestAll && state.Groups.Length > 0;
+        TestAllButton.Content = state.DelayTests.TestingAll ? "测速中…" : "全部测速";
         (SortModeIcon.Glyph, SortModeText.Text) = sortMode switch
         {
             "delay" => ("\uE945", "按延迟"),
@@ -266,10 +270,15 @@ public sealed partial class ProxiesPage : UserControl
         SyncToolbar();
     }
 
+    private bool initialExpansion = true;
+
     private void Render()
     {
-        if (expandedGroups.Count == 0 && state.Groups.Length > 0)
+        if (initialExpansion && state.Groups.Length > 0)
+        {
+            initialExpansion = false;
             expandedGroups.Add(state.Groups[0].Name);
+        }
 
         SyncToolbar();
 
@@ -313,7 +322,7 @@ public sealed partial class ProxiesPage : UserControl
 
             var canSelect = grp.Type.Equals("Selector", StringComparison.OrdinalIgnoreCase) ||
                             grp.Type.Equals("select", StringComparison.OrdinalIgnoreCase);
-            var groupTesting = state.TestingGroups.Contains(grp.Name);
+            var groupTesting = state.DelayTests.TestingGroup(grp.Name);
 
             var cards = members.Select(member =>
             {
@@ -328,16 +337,16 @@ public sealed partial class ProxiesPage : UserControl
 
                 var isBuiltIn = member is "DIRECT" or "REJECT";
                 var canTestDelay = !isBuiltIn;
-                string delayText = "";
+                string delayText = "测速";
                 Brush delayBrush = mutedBrush;
                 if (canTestDelay)
                 {
-                    if (groupTesting || state.TestingProxies.Contains(member))
+                    if (groupTesting || state.DelayTests.TestingProxy(member))
                         delayText = "…";
                     else if (TryResolveDelay(member, groupByName, out var ms))
                     {
                         delayText = ms > 0 ? $"{ms} ms" : "超时";
-                        delayBrush = ms <= 0 ? mutedBrush : ms < 150 ? successBrush : ms < 400 ? warningBrush : dangerBrush;
+                        delayBrush = ms <= 0 ? dangerBrush : ms < 150 ? successBrush : ms < 400 ? warningBrush : dangerBrush;
                     }
                 }
                 var isSelected = member == grp.Now;
@@ -394,7 +403,7 @@ public sealed partial class ProxiesPage : UserControl
         var cur = name;
         for (int depth = 0; depth < 8; depth++)
         {
-            if (state.Delays.TryGetValue(cur, out ms)) return true;
+            if (state.DelayTests.Results.TryGetValue(cur, out ms)) return true;
             if (!groupByName.TryGetValue(cur, out var sub) || string.IsNullOrEmpty(sub.Now) || sub.Now == cur)
                 break;
             cur = sub.Now;
@@ -408,12 +417,12 @@ public sealed partial class ProxiesPage : UserControl
         if (currentItems.Count != next.Count) return false;
         for (int i = 0; i < next.Count; i++)
         {
-            if (currentItems[i].Name != next[i].Name) return false;
+            if (currentItems[i].Name != next[i].Name || currentItems[i].MetaLabel != next[i].MetaLabel) return false;
             var a = currentItems[i].Cards;
             var b = next[i].Cards;
             if (a.Length != b.Length) return false;
             for (int j = 0; j < a.Length; j++)
-                if (a[j].Name != b[j].Name) return false;
+                if (a[j].Name != b[j].Name || a[j].TypeLabel != b[j].TypeLabel || a[j].CanSelect != b[j].CanSelect) return false;
         }
         return true;
     }
@@ -427,6 +436,8 @@ public sealed partial class ProxiesPage : UserControl
     {
         if (sender.Tag is string name) { expandedGroups.Remove(name); SyncToolbar(); }
     }
+
+    private async void TestAll_Click(object sender, RoutedEventArgs e) => await state.TestAllDelays();
 
     private async void GroupPing_Click(object sender, RoutedEventArgs e)
     {
@@ -444,5 +455,28 @@ public sealed partial class ProxiesPage : UserControl
     {
         if (sender is Button { DataContext: ProxyCardItem card } && card.CanSelect)
             await state.SelectGroupProxy(card.GroupName, card.Name);
+    }
+
+    private void QuickPick_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ProxyGroupItem item } button) return;
+        var group = state.Groups.FirstOrDefault(g => g.Name == item.Name);
+        if (group?.Proxies == null) return;
+        if (!item.Cards.Any(c => c.CanSelect))
+        {
+            item.IsExpanded = !item.IsExpanded;
+            return;
+        }
+        var menu = new MenuFlyout();
+        foreach (var node in group.Proxies)
+        {
+            var option = new RadioMenuFlyoutItem { Text = node, IsChecked = group.Now == node };
+            option.Click += async (_, _) =>
+            {
+                if (node != group.Now) await state.SelectGroupProxy(group.Name, node);
+            };
+            menu.Items.Add(option);
+        }
+        menu.ShowAt(button);
     }
 }
