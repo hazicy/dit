@@ -49,7 +49,6 @@ internal sealed class AppState
 
     public bool Busy { get; private set; }
     public bool Running { get; private set; }
-    public bool TestingDelays { get; private set; }
     public bool SystemProxyEnabled { get; private set; } = true;
     public bool TunEnabled { get; private set; }
     public bool CloseToTray { get; private set; } = true;
@@ -191,48 +190,6 @@ internal sealed class AppState
         catch (Exception e) { EmitError(e.Message); }
     }
 
-    public async Task TestAllDelays()
-    {
-        if (Busy || TestingDelays || Groups.Length == 0) return;
-        TestingDelays = true;
-        var groupNames = new HashSet<string>(Groups.Select(g => g.Name), StringComparer.Ordinal);
-        // Only test groups that contain actual outbound nodes (not pure selector-of-groups),
-        // falling back to all groups if every group is nested.
-        var targets = Groups
-            .Where(g => (g.Proxies ?? Array.Empty<string>()).Any(m => !groupNames.Contains(m) && m is not ("DIRECT" or "REJECT")))
-            .ToArray();
-        if (targets.Length == 0) targets = Groups;
-
-        foreach (var g in targets) TestingGroups.Add(g.Name);
-        NotifyGroups();
-
-        try
-        {
-            var tasks = targets.Select(async grp =>
-            {
-                try
-                {
-                    var res = await DitCore.TestGroupDelay(grp.Name);
-                    if (closed) return;
-                    ApplyGroupDelays(grp, res, groupNames);
-                }
-                catch { }
-                finally
-                {
-                    TestingGroups.Remove(grp.Name);
-                    if (!closed) NotifyGroups();
-                }
-            });
-            await Task.WhenAll(tasks);
-        }
-        finally
-        {
-            TestingDelays = false;
-            TestingGroups.Clear();
-            if (!closed) NotifyGroups();
-        }
-    }
-
     public async Task TestGroupDelays(string groupName)
     {
         if (Busy || TestingGroups.Contains(groupName)) return;
@@ -247,6 +204,7 @@ internal sealed class AppState
             var groupNames = new HashSet<string>(Groups.Select(g => g.Name), StringComparer.Ordinal);
             ApplyGroupDelays(grp, res, groupNames);
             Groups = await DitCore.Groups();
+            SyncDelaysFromGroups();
         }
         catch (Exception e) { EmitError(e.Message); }
         finally
@@ -314,6 +272,7 @@ internal sealed class AppState
             else if (Running)
                 Reset();
             Groups = await DitCore.Groups();
+            SyncDelaysFromGroups();
         }
         catch (Exception e) { EmitError(e.Message); }
         finally
@@ -339,7 +298,11 @@ internal sealed class AppState
                 SubUpdated[id] = stamp;
                 DitCore.SetSetting($"sub_updated:{id}", stamp);
             }
-            if (!closed) Groups = await DitCore.Groups();
+            if (!closed)
+            {
+                Groups = await DitCore.Groups();
+                SyncDelaysFromGroups();
+            }
         }
         catch (Exception e) { EmitError(e.Message); }
         finally
@@ -353,7 +316,21 @@ internal sealed class AppState
     public async Task RefreshGroups()
     {
         Groups = await DitCore.Groups();
+        SyncDelaysFromGroups();
         if (!closed) NotifyGroups();
+    }
+
+    private void SyncDelaysFromGroups()
+    {
+        foreach (var grp in Groups)
+        {
+            if (grp.MemberDelays == null) continue;
+            foreach (var kv in grp.MemberDelays)
+            {
+                if (kv.Value > 0 && !Delays.ContainsKey(kv.Key))
+                    Delays[kv.Key] = kv.Value;
+            }
+        }
     }
 
     private void Reset()

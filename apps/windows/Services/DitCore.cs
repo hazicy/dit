@@ -14,7 +14,8 @@ internal sealed record ProxyGroup(
     string Now,
     string? Icon,
     string[] Proxies,
-    [property: System.Text.Json.Serialization.JsonPropertyName("member_types")] Dictionary<string, string>? MemberTypes);
+    [property: System.Text.Json.Serialization.JsonPropertyName("member_types")] Dictionary<string, string>? MemberTypes,
+    [property: System.Text.Json.Serialization.JsonPropertyName("member_delays")] Dictionary<string, long>? MemberDelays);
 
 internal static class DitCore
 {
@@ -71,9 +72,6 @@ internal static class DitCore
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_traffic(out long upload, out long download);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr dit_test_all_delays();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr dit_test_group_delay([MarshalAs(UnmanagedType.LPUTF8Str)] string group);
@@ -165,17 +163,6 @@ internal static class DitCore
         if (dit_traffic(out var up, out var down) != 0)
             throw new InvalidOperationException("统计接口暂不可用");
         return (up, down);
-    });
-
-    internal static Task<Dictionary<string, long>> TestAllDelays() => Task.Run(() =>
-    {
-        var ptr = dit_test_all_delays();
-        try
-        {
-            var json = Marshal.PtrToStringUTF8(ptr) ?? "{}";
-            return JsonSerializer.Deserialize<Dictionary<string, long>>(json, JsonOpts) ?? new();
-        }
-        finally { dit_free(ptr); }
     });
 
     internal static Task<Dictionary<string, long>> TestGroupDelay(string group) => Task.Run(() =>

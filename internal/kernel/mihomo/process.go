@@ -76,11 +76,14 @@ func (e *ProcessEngine) Groups() ([]model.ProxyGroup, error) {
 	}
 	var payload struct {
 		Proxies map[string]struct {
-			Name string   `json:"name"`
-			Type string   `json:"type"`
-			Now  string   `json:"now"`
-			Icon string   `json:"icon"`
-			All  []string `json:"all"`
+			Name    string   `json:"name"`
+			Type    string   `json:"type"`
+			Now     string   `json:"now"`
+			Icon    string   `json:"icon"`
+			All     []string `json:"all"`
+			History []struct {
+				Delay int64 `json:"delay"`
+			} `json:"history"`
 		} `json:"proxies"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
@@ -101,18 +104,25 @@ func (e *ProcessEngine) Groups() ([]model.ProxyGroup, error) {
 		}
 		seen[name] = struct{}{}
 		memberTypes := make(map[string]string, len(p.All))
+		memberDelays := make(map[string]int64)
 		for _, m := range p.All {
-			if mp, ok := payload.Proxies[m]; ok && mp.Type != "" {
-				memberTypes[m] = mp.Type
+			if mp, ok := payload.Proxies[m]; ok {
+				if mp.Type != "" {
+					memberTypes[m] = mp.Type
+				}
+				if n := len(mp.History); n > 0 && mp.History[n-1].Delay > 0 {
+					memberDelays[m] = mp.History[n-1].Delay
+				}
 			}
 		}
 		out = append(out, model.ProxyGroup{
-			Name:        name,
-			Type:        p.Type,
-			Now:         p.Now,
-			Icon:        p.Icon,
-			Proxies:     p.All,
-			MemberTypes: memberTypes,
+			Name:         name,
+			Type:         p.Type,
+			Now:          p.Now,
+			Icon:         p.Icon,
+			Proxies:      p.All,
+			MemberTypes:  memberTypes,
+			MemberDelays: memberDelays,
 		})
 	}
 	if global, ok := payload.Proxies["GLOBAL"]; ok {

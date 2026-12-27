@@ -89,10 +89,11 @@ type TrafficStats struct {
 
 // ProxyGroup represents a selectable or auto-testing outbound group.
 type ProxyGroup struct {
-	Name        string            `json:"name"`
-	Type        string            `json:"type"`
-	Now         string            `json:"now"`
-	Icon        string            `json:"icon,omitempty"`
-	Proxies     []string          `json:"proxies"`
-	MemberTypes map[string]string `json:"member_types,omitempty"`
+	Name         string            `json:"name"`
+	Type         string            `json:"type"`
+	Now          string            `json:"now"`
+	Icon         string            `json:"icon,omitempty"`
+	Proxies      []string          `json:"proxies"`
+	MemberTypes  map[string]string `json:"member_types,omitempty"`
+	MemberDelays map[string]int64  `json:"member_delays,omitempty"`
 }
