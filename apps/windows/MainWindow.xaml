@@ -2,6 +2,7 @@
     x:Class="Dit.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:pages="using:Dit.Pages"
     Title="dit">
     <Window.SystemBackdrop>
         <MicaBackdrop Kind="BaseAlt"/>
@@ -27,248 +28,26 @@
             ExpandedModeThresholdWidth="640"
             PaneDisplayMode="Auto">
 
-        <NavigationView.MenuItems>
-            <NavigationViewItem Content="仪表" Icon="Home"/>
-            <NavigationViewItem Content="代理" Icon="Globe"/>
-            <NavigationViewItem Content="订阅" Icon="Library"/>
-            <NavigationViewItem Content="设置" Icon="Setting"/>
-        </NavigationView.MenuItems>
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="仪表" Icon="Home"/>
+                <NavigationViewItem Content="代理" Icon="Globe"/>
+                <NavigationViewItem Content="订阅" Icon="Library"/>
+                <NavigationViewItem Content="设置" Icon="Setting"/>
+            </NavigationView.MenuItems>
 
-        <Grid Padding="20,16,20,16" RowSpacing="10">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-
-            <InfoBar x:Name="Notice" Severity="Error" IsOpen="False"/>
-
-            <!-- ==================== 仪表页 ==================== -->
-            <ScrollViewer x:Name="DashboardPage" Grid.Row="1">
-                <StackPanel Spacing="12" MaxWidth="720" HorizontalAlignment="Left">
-                    <TextBlock Text="仪表" Style="{StaticResource DitPageTitleStyle}"/>
-
-                    <!-- 连接与速率 -->
-                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusLarge}" Padding="16,14">
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="6" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{ThemeResource DitStatusMutedBrush}"/>
-                                    <TextBlock x:Name="Status" Text="未连接" Style="{StaticResource DitBodyStrongStyle}"/>
-                                </StackPanel>
-                                <TextBlock x:Name="SpeedLine" Text="↓ —   ↑ —" Style="{StaticResource DitCaptionStyle}"/>
-                            </StackPanel>
-                            <Button x:Name="Toggle" Grid.Column="1" Content="连接" Style="{StaticResource AccentButtonStyle}" Width="96" Height="{StaticResource ControlHeightStandard}" VerticalAlignment="Center"/>
-                        </Grid>
-                    </Border>
-
-                    <!-- 分流模式 -->
-                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE8AB;" FontSize="16" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="分流模式" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
-                            <Border Grid.Column="2" Background="{ThemeResource DitSurfaceSubtleBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="2">
-                                <StackPanel Orientation="Horizontal" Spacing="2">
-                                    <ToggleButton x:Name="ModeRule" Content="规则" Style="{StaticResource DitSegmentedButtonStyle}"/>
-                                    <ToggleButton x:Name="ModeGlobal" Content="全局" Style="{StaticResource DitSegmentedButtonStyle}"/>
-                                    <ToggleButton x:Name="ModeDirect" Content="直连" Style="{StaticResource DitSegmentedButtonStyle}"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </Border>
-
-                    <!-- 流量接管快捷开关 -->
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
-                            <Grid ColumnSpacing="10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <FontIcon Glyph="&#xE774;" FontSize="16" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="系统代理" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
-                                <ToggleButton x:Name="QuickSysProxy" Grid.Column="2" Content="开" Height="28" Padding="12,0" FontSize="12"/>
-                            </Grid>
-                        </Border>
-                        <Border Grid.Column="1" Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
-                            <Grid ColumnSpacing="10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <FontIcon Glyph="&#xE968;" FontSize="16" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="TUN 模式" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
-                                <ToggleButton x:Name="QuickTun" Grid.Column="2" Content="关" Height="28" Padding="12,0" FontSize="12"/>
-                            </Grid>
-                        </Border>
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ==================== 代理工作台 (Clash Verge 风格折叠策略组) ==================== -->
-            <Grid x:Name="ProxiesPage" Grid.Row="1" Visibility="Collapsed" RowSpacing="10">
+            <Grid Padding="20,16,20,16" RowSpacing="10">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="代理" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
-                    <TextBox x:Name="Search" Grid.Column="1" PlaceholderText="搜索节点" Width="180" Height="30" FontSize="12"/>
-                    <ToggleButton x:Name="SortDelayButton" Grid.Column="2" Content="按延迟" Height="30" Padding="12,0" FontSize="12"/>
-                    <Button x:Name="PingAllButton" Grid.Column="3" Content="测速" Height="30" Padding="14,0" FontSize="12"/>
-                </Grid>
+                <InfoBar x:Name="Notice" Severity="Error" IsOpen="False"/>
 
-                <ScrollViewer Grid.Row="1">
-                    <StackPanel x:Name="GroupsStack" Spacing="8" Padding="0,0,4,12"/>
-                </ScrollViewer>
+                <pages:DashboardPage x:Name="DashboardView" Grid.Row="1"/>
+                <pages:ProxiesPage x:Name="ProxiesView" Grid.Row="1" Visibility="Collapsed"/>
+                <pages:SubscriptionsPage x:Name="SubscriptionsView" Grid.Row="1" Visibility="Collapsed"/>
+                <pages:SettingsPage x:Name="SettingsView" Grid.Row="1" Visibility="Collapsed"/>
             </Grid>
-
-            <!-- ==================== 订阅页 ==================== -->
-            <Grid x:Name="SubscriptionsPage" Grid.Row="1" Visibility="Collapsed" RowSpacing="12">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <Grid>
-                    <TextBlock Text="订阅" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                        <Button x:Name="RefreshAllButton" Content="全部更新" Height="{StaticResource ControlHeightStandard}"/>
-                        <Button x:Name="AddSubButton" Content="添加订阅" Style="{StaticResource AccentButtonStyle}" Height="{StaticResource ControlHeightStandard}"/>
-                    </StackPanel>
-                </Grid>
-
-                <ScrollViewer Grid.Row="1">
-                    <StackPanel Spacing="8">
-                        <TextBlock x:Name="EmptySubsText" Text="暂无订阅" Style="{StaticResource DitCaptionStyle}" Visibility="Collapsed" Margin="4,8"/>
-                        <ItemsRepeater x:Name="SubsRepeater">
-                            <ItemsRepeater.Layout>
-                                <StackLayout Spacing="8"/>
-                            </ItemsRepeater.Layout>
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
-                                        <Grid ColumnSpacing="12">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <FontIcon Glyph="&#xE71B;" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
-                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Id}" Style="{StaticResource DitBodyStrongStyle}"/>
-                                                <TextBlock Text="{Binding MetaText}" Style="{StaticResource DitCaptionStyle}"/>
-                                            </StackPanel>
-                                            <Button Grid.Column="2" Content="更新" Tag="{Binding Id}" Click="SubRefresh_Click" Height="{StaticResource ControlHeightCompact}"/>
-                                            <Button Grid.Column="3" Height="{StaticResource ControlHeightCompact}" Width="32" Padding="0">
-                                                <FontIcon Glyph="&#xE712;" FontSize="12"/>
-                                                <Button.Flyout>
-                                                    <MenuFlyout>
-                                                        <MenuFlyoutItem Text="删除订阅" Tag="{Binding Id}" Click="SubRemove_Click">
-                                                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;"/></MenuFlyoutItem.Icon>
-                                                        </MenuFlyoutItem>
-                                                    </MenuFlyout>
-                                                </Button.Flyout>
-                                            </Button>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
-                    </StackPanel>
-                </ScrollViewer>
-            </Grid>
-
-            <!-- ==================== 设置页 ==================== -->
-            <Grid x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" RowSpacing="12">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <TextBlock Text="设置" Style="{StaticResource DitPageTitleStyle}"/>
-
-                <ScrollViewer Grid.Row="1">
-                    <StackPanel Spacing="16" MaxWidth="680" HorizontalAlignment="Left">
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="流量接管" Style="{StaticResource DitSectionTitleStyle}"/>
-                            <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Glyph="&#xE774;" FontSize="16" VerticalAlignment="Center"/>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Text="系统代理" Style="{StaticResource DitBodyStrongStyle}"/>
-                                        <TextBlock Text="127.0.0.1:2080" Style="{StaticResource DitCaptionStyle}"/>
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="SysProxyToggle" Grid.Column="2" IsOn="True" OnContent="" OffContent="" MinWidth="0"/>
-                                </Grid>
-                            </Border>
-
-                            <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Glyph="&#xE968;" FontSize="16" VerticalAlignment="Center"/>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Text="TUN 模式" Style="{StaticResource DitBodyStrongStyle}"/>
-                                        <TextBlock Text="需要管理员权限" Style="{StaticResource DitCaptionStyle}"/>
-                                    </StackPanel>
-                                    <ToggleSwitch x:Name="TunToggle" Grid.Column="2" OnContent="" OffContent="" MinWidth="0"/>
-                                </Grid>
-                            </Border>
-                        </StackPanel>
-
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="网络" Style="{StaticResource DitSectionTitleStyle}"/>
-                            <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <FontIcon Glyph="&#xE969;" FontSize="16" VerticalAlignment="Center"/>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Text="混合监听地址" Style="{StaticResource DitBodyStrongStyle}"/>
-                                        <TextBlock Text="http://127.0.0.1:2080" Style="{StaticResource DitCaptionStyle}"/>
-                                    </StackPanel>
-                                    <Button x:Name="CopyPortButton" Grid.Column="2" Content="复制" Height="{StaticResource ControlHeightCompact}"/>
-                                </Grid>
-                            </Border>
-                        </StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
-            </Grid>
-        </Grid>
         </NavigationView>
     </Grid>
 </Window>

@@ -1,0 +1,36 @@
+using Dit.Services;
+using Microsoft.UI.Xaml.Controls;
+using Windows.ApplicationModel.DataTransfer;
+
+namespace Dit.Pages;
+
+public sealed partial class SettingsPage : UserControl
+{
+    private readonly AppState state = AppState.Current;
+    private bool syncing;
+
+    public SettingsPage()
+    {
+        InitializeComponent();
+        SysProxyToggle.Toggled += (_, _) => { if (!syncing) state.SetSystemProxy(SysProxyToggle.IsOn); };
+        TunToggle.Toggled += async (_, _) => { if (!syncing) await state.SetTun(TunToggle.IsOn); };
+        CopyPortButton.Click += (_, _) =>
+        {
+            var pkg = new DataPackage();
+            pkg.SetText("http://127.0.0.1:2080");
+            Clipboard.SetContent(pkg);
+        };
+
+        state.StateChanged += Sync;
+        Unloaded += (_, _) => state.StateChanged -= Sync;
+        Sync();
+    }
+
+    private void Sync()
+    {
+        syncing = true;
+        SysProxyToggle.IsOn = state.SystemProxyEnabled;
+        TunToggle.IsOn = state.TunEnabled;
+        syncing = false;
+    }
+}

@@ -2,7 +2,7 @@ using Microsoft.Win32;
 using System;
 using System.Runtime.InteropServices;
 
-namespace Dit;
+namespace Dit.Services;
 
 internal static class SystemProxy
 {
