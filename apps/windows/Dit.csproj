@@ -17,6 +17,8 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.250606001" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.3916" />
     <Content Include="../../target/go/dit_ffi.dll" Link="dit_ffi.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Page Remove="Theme\DesignSystem.xaml" />
+    <Content Include="Theme\DesignSystem.xaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
 

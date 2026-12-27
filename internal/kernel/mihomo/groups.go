@@ -69,12 +69,15 @@ func ParseYAMLGroups(rawYAML string, saved map[string]string) []model.ProxyGroup
 	}
 	out := make([]model.ProxyGroup, 0, len(doc.Groups))
 	for _, g := range doc.Groups {
-		if g.Name == "" || len(g.Proxies) == 0 {
+		if g.Name == "" {
 			continue
 		}
-		now := g.Proxies[0]
+		now := ""
+		if len(g.Proxies) > 0 {
+			now = g.Proxies[0]
+		}
 		if saved != nil {
-			if v, ok := saved[g.Name]; ok && slices.Contains(g.Proxies, v) {
+			if v, ok := saved[g.Name]; ok && (len(g.Proxies) == 0 || slices.Contains(g.Proxies, v)) {
 				now = v
 			}
 		}

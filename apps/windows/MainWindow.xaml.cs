@@ -1,4 +1,4 @@
-using Microsoft.UI;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -23,30 +23,69 @@ internal sealed class GroupRow
 internal sealed class NodeRow
 {
     public string Name { get; }
-    public string Protocol { get; }
+    public bool IsGroup { get; }
+    public string BadgeText { get; }
+    public Brush BadgeBg { get; }
+    public Brush BadgeFg { get; }
     public string DelayText { get; }
-    public SolidColorBrush DelayBrush { get; }
+    public Brush DelayBrush { get; }
+    public Visibility DrillVisibility => IsGroup ? Visibility.Visible : Visibility.Collapsed;
+    public long SortDelay { get; }
 
-    public NodeRow(string name, Node? node, long? delayMs)
+    public NodeRow(string name, Node? node, bool isSubGroup, long? delayMs, bool testing, ResourceDictionary res)
     {
         Name = name;
-        Protocol = node != null ? node.Protocol.ToUpperInvariant() : "GROUP";
-        if (delayMs == null)
+        IsGroup = isSubGroup;
+        if (isSubGroup)
+        {
+            BadgeText = "策略组";
+            BadgeBg = (Brush)res["DitGroupBadgeBgBrush"];
+            BadgeFg = (Brush)res["DitGroupBadgeFgBrush"];
+        }
+        else if (node != null)
+        {
+            BadgeText = node.Protocol.ToUpperInvariant();
+            BadgeBg = (Brush)res["DitBadgeBgBrush"];
+            BadgeFg = (Brush)res["DitTextSecondaryBrush"];
+        }
+        else
+        {
+            BadgeText = "内置";
+            BadgeBg = (Brush)res["DitBadgeBgBrush"];
+            BadgeFg = (Brush)res["DitTextSecondaryBrush"];
+        }
+
+        if (isSubGroup)
         {
             DelayText = "";
-            DelayBrush = new SolidColorBrush(Colors.Gray);
+            DelayBrush = (Brush)res["DitStatusMutedBrush"];
+            SortDelay = -1;
+        }
+        else if (testing)
+        {
+            DelayText = "…";
+            DelayBrush = (Brush)res["DitStatusMutedBrush"];
+            SortDelay = long.MaxValue - 1;
+        }
+        else if (delayMs == null)
+        {
+            DelayText = "--";
+            DelayBrush = (Brush)res["DitStatusMutedBrush"];
+            SortDelay = long.MaxValue - 1;
         }
         else if (delayMs <= 0)
         {
             DelayText = "超时";
-            DelayBrush = new SolidColorBrush(Colors.Gray);
+            DelayBrush = (Brush)res["DitStatusMutedBrush"];
+            SortDelay = long.MaxValue;
         }
         else
         {
             DelayText = $"{delayMs} ms";
-            DelayBrush = new SolidColorBrush(
-                delayMs < 150 ? Colors.MediumSeaGreen :
-                delayMs < 400 ? Colors.Orange : Colors.IndianRed);
+            DelayBrush = (Brush)res[
+                delayMs < 150 ? "DitStatusSuccessBrush" :
+                delayMs < 400 ? "DitStatusWarningBrush" : "DitStatusDangerBrush"];
+            SortDelay = delayMs.Value;
         }
     }
 }
@@ -54,8 +93,12 @@ internal sealed class NodeRow
 internal sealed class SubRow
 {
     public string Id { get; }
-    public string CountText { get; }
-    public SubRow(string id, int count) { Id = id; CountText = $"{count} 个节点"; }
+    public string MetaText { get; }
+    public SubRow(string id, int count, string? updated)
+    {
+        Id = id;
+        MetaText = string.IsNullOrEmpty(updated) ? $"{count} 个节点" : $"{count} 个节点 · {updated}";
+    }
 }
 
 public sealed partial class MainWindow : Window
@@ -66,17 +109,24 @@ public sealed partial class MainWindow : Window
 
     Node[] nodes = Array.Empty<Node>();
     ProxyGroup[] groups = Array.Empty<ProxyGroup>();
+    readonly Stack<string> groupHistory = new();
     string activeGroup = "PROXY";
     string currentMode = "rule";
     Dictionary<long, long> delays = new();
-    bool busy, polling, running, closed, suppressing;
+    readonly Dictionary<string, string> subUpdated = new();
+    bool busy, polling, running, closed, suppressing, testingDelays, sortByDelay;
     int generation;
     long lastDown, lastUp, lastTime;
 
     public MainWindow()
     {
         InitializeComponent();
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(880, 620));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(960, 640));
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = 760;
+            presenter.PreferredMinimumHeight = 520;
+        }
 
         Nav.SelectionChanged += (_, _) =>
         {
@@ -109,10 +159,20 @@ public sealed partial class MainWindow : Window
         ModeGlobal.Click += async (_, _) => await SwitchMode("global");
         ModeDirect.Click += async (_, _) => await SwitchMode("direct");
         Search.TextChanged += (_, _) => RenderNodes();
+        SortDelayButton.Click += (_, _) => { sortByDelay = SortDelayButton.IsChecked == true; RenderNodes(); };
+
+        GroupBackButton.Click += (_, _) =>
+        {
+            if (groupHistory.Count == 0) return;
+            activeGroup = groupHistory.Pop();
+            SyncGroupSelection();
+            RenderNodes();
+        };
 
         GroupsList.SelectionChanged += (_, _) =>
         {
             if (suppressing || GroupsList.SelectedItem is not GroupRow row) return;
+            groupHistory.Clear();
             activeGroup = row.Name;
             RenderNodes();
         };
@@ -120,19 +180,17 @@ public sealed partial class MainWindow : Window
         NodesList.ItemClick += async (_, e) =>
         {
             if (suppressing || e.ClickedItem is not NodeRow row) return;
+            var targetGroup = activeGroup;
             try
             {
-                await DitCore.SelectGroupProxy(activeGroup, row.Name);
-                // Update in-place to avoid resetting list scroll position.
+                await DitCore.SelectGroupProxy(targetGroup, row.Name);
                 for (int i = 0; i < groups.Length; i++)
                 {
-                    if (groups[i].name == activeGroup)
+                    if (groups[i].name == targetGroup)
                         groups[i] = groups[i] with { now = row.Name };
                 }
+                SyncGroupSelection();
                 suppressing = true;
-                var rows = groups.Select(g => new GroupRow(g)).ToArray();
-                GroupsList.ItemsSource = rows;
-                GroupsList.SelectedItem = rows.FirstOrDefault(r => r.Name == activeGroup);
                 NodesList.SelectedItem = row;
                 suppressing = false;
             }
@@ -141,18 +199,25 @@ public sealed partial class MainWindow : Window
 
         PingAllButton.Click += async (_, _) =>
         {
-            if (busy || nodes.Length == 0) return;
+            if (busy || testingDelays || nodes.Length == 0) return;
+            testingDelays = true;
             PingAllButton.IsEnabled = false;
             PingAllButton.Content = "测速中";
+            RenderNodes();
             try
             {
                 delays = await DitCore.TestAllDelays();
-                if (!closed) RenderNodes();
             }
             catch (Exception e) { ShowError(e.Message); }
             finally
             {
-                if (!closed) { PingAllButton.Content = "测速"; PingAllButton.IsEnabled = true; }
+                testingDelays = false;
+                if (!closed)
+                {
+                    PingAllButton.Content = "测速";
+                    PingAllButton.IsEnabled = true;
+                    RenderNodes();
+                }
             }
         };
 
@@ -161,7 +226,10 @@ public sealed partial class MainWindow : Window
         {
             var ids = nodes.Select(n => n.Subscription).Distinct().ToArray();
             foreach (var id in ids)
+            {
                 nodes = await DitCore.Request(new { op = "refresh", id, source = "" });
+                subUpdated[id] = "刚刚更新";
+            }
             if (!closed) { RenderSubs(); await RefreshGroups(); }
         });
 
@@ -184,31 +252,48 @@ public sealed partial class MainWindow : Window
         currentMode = DitCore.GetMode();
         UpdateModeButtons();
 
+        var tunOn = DitCore.dit_get_tun() == 1;
         suppressing = true;
-        TunToggle.IsOn = DitCore.dit_get_tun() == 1;
+        SysProxyToggle.IsOn = true;
+        QuickSysProxy.IsChecked = true;
+        TunToggle.IsOn = tunOn;
+        QuickTun.IsChecked = tunOn;
         suppressing = false;
 
-        SysProxyToggle.Toggled += (_, _) =>
-        {
-            if (suppressing || !running) return;
-            if (SysProxyToggle.IsOn) SystemProxy.Enable();
-            else SystemProxy.Disable();
-        };
-        TunToggle.Toggled += async (_, _) =>
-        {
-            if (suppressing) return;
-            var on = TunToggle.IsOn;
-            try { await DitCore.SetTUN(on); }
-            catch (Exception e)
-            {
-                ShowError(e.Message);
-                suppressing = true;
-                TunToggle.IsOn = !on;
-                suppressing = false;
-            }
-        };
+        SysProxyToggle.Toggled += (_, _) => { if (!suppressing) SetSysProxy(SysProxyToggle.IsOn); };
+        QuickSysProxy.Click += (_, _) => { if (!suppressing) SetSysProxy(QuickSysProxy.IsChecked == true); };
+        TunToggle.Toggled += async (_, _) => { if (!suppressing) await SetTun(TunToggle.IsOn); };
+        QuickTun.Click += async (_, _) => { if (!suppressing) await SetTun(QuickTun.IsChecked == true); };
 
         Modify("list", "", "");
+    }
+
+    void SetSysProxy(bool on)
+    {
+        suppressing = true;
+        SysProxyToggle.IsOn = on;
+        QuickSysProxy.IsChecked = on;
+        suppressing = false;
+        if (!running) return;
+        if (on) SystemProxy.Enable();
+        else SystemProxy.Disable();
+    }
+
+    async Task SetTun(bool on)
+    {
+        suppressing = true;
+        TunToggle.IsOn = on;
+        QuickTun.IsChecked = on;
+        suppressing = false;
+        try { await DitCore.SetTUN(on); }
+        catch (Exception e)
+        {
+            ShowError(e.Message);
+            suppressing = true;
+            TunToggle.IsOn = !on;
+            QuickTun.IsChecked = !on;
+            suppressing = false;
+        }
     }
 
     void ShowMain() => DispatcherQueue.TryEnqueue(() => { AppWindow.Show(); Activate(); });
@@ -260,55 +345,88 @@ public sealed partial class MainWindow : Window
         finally { busy = false; if (!closed) UpdateControls(); }
     }
 
+    void SyncGroupSelection()
+    {
+        suppressing = true;
+        var rows = groups.Select(g => new GroupRow(g)).ToArray();
+        GroupsList.ItemsSource = rows;
+        GroupsList.SelectedItem = rows.FirstOrDefault(r => r.Name == activeGroup);
+        suppressing = false;
+    }
+
     async Task RefreshGroups()
     {
         groups = await DitCore.Groups();
         if (closed) return;
-        suppressing = true;
-        var rows = groups.Select(g => new GroupRow(g)).ToArray();
-        GroupsList.ItemsSource = rows;
-        if (!groups.Any(g => g.name == activeGroup)) activeGroup = groups.FirstOrDefault()?.name ?? "PROXY";
-        GroupsList.SelectedItem = rows.FirstOrDefault(r => r.Name == activeGroup);
-        suppressing = false;
+        if (!groups.Any(g => g.name == activeGroup))
+        {
+            groupHistory.Clear();
+            activeGroup = groups.FirstOrDefault()?.name ?? "PROXY";
+        }
+        SyncGroupSelection();
+        RenderNodes();
+    }
+
+    void DrillGroup_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string target }) return;
+        if (!groups.Any(g => g.name == target)) return;
+        groupHistory.Push(activeGroup);
+        activeGroup = target;
+        SyncGroupSelection();
         RenderNodes();
     }
 
     void RenderNodes()
     {
+        GroupBackButton.Visibility = groupHistory.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CurrentGroupTitle.Text = groupHistory.Count > 0
+            ? string.Join(" › ", groupHistory.Reverse().Append(activeGroup))
+            : activeGroup;
+
         var grp = groups.FirstOrDefault(g => g.name == activeGroup);
         if (grp == null) { NodesList.ItemsSource = Array.Empty<NodeRow>(); return; }
+
         var nodeByName = new Dictionary<string, Node>(StringComparer.Ordinal);
         foreach (var n in nodes) nodeByName.TryAdd(n.Name, n);
+        var groupNames = new HashSet<string>(groups.Select(g => g.name), StringComparer.Ordinal);
 
         var query = Search.Text.Trim();
-        var rows = grp.proxies
+        var res = Application.Current.Resources;
+        IEnumerable<NodeRow> rows = grp.proxies
             .Where(name => string.IsNullOrEmpty(query) || name.Contains(query, StringComparison.OrdinalIgnoreCase))
             .Select(name =>
             {
+                var isSub = groupNames.Contains(name);
                 nodeByName.TryGetValue(name, out var node);
                 long? ms = node != null && delays.TryGetValue(node.Id, out var d) ? d : null;
-                return new NodeRow(name, node, ms);
-            })
-            .ToArray();
+                return new NodeRow(name, node, isSub, ms, testingDelays && !isSub, res);
+            });
+
+        if (sortByDelay) rows = rows.OrderBy(r => r.SortDelay);
+        var list = rows.ToArray();
 
         suppressing = true;
-        NodesList.ItemsSource = rows;
-        NodesList.SelectedItem = rows.FirstOrDefault(r => r.Name == grp.now);
+        NodesList.ItemsSource = list;
+        NodesList.SelectedItem = list.FirstOrDefault(r => r.Name == grp.now);
         suppressing = false;
     }
 
     void RenderSubs()
     {
-        SubsList.ItemsSource = nodes
+        var list = nodes
             .GroupBy(n => n.Subscription)
-            .Select(g => new SubRow(g.Key, g.Count()))
+            .Select(g => new SubRow(g.Key, g.Count(), subUpdated.TryGetValue(g.Key, out var t) ? t : null))
             .ToArray();
+        SubsRepeater.ItemsSource = list;
+        EmptySubsText.Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     void Modify(string op, string id, string source) => Run(async () =>
     {
         nodes = await DitCore.Request(new { op, id, source });
         if (closed) return;
+        if (op is "refresh" or "subscribe" or "import") subUpdated[id] = "刚刚更新";
         RenderSubs();
         await RefreshGroups();
     });
@@ -348,7 +466,7 @@ public sealed partial class MainWindow : Window
 
     async void SubRemove_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string id }) return;
+        if (sender is not MenuFlyoutItem { Tag: string id }) return;
         if (running) { ShowError("请先断开连接再删除订阅"); return; }
         var dialog = new ContentDialog
         {
@@ -370,8 +488,8 @@ public sealed partial class MainWindow : Window
         lastTime = 0;
         Status.Text = "未连接";
         tray.Text = "dit · 未连接";
-        Dot.Fill = new SolidColorBrush(Colors.Gray);
-        SpeedLine.Text = "↓ —  ↑ —";
+        Dot.Fill = (Brush)Application.Current.Resources["DitStatusMutedBrush"];
+        SpeedLine.Text = "↓ —   ↑ —";
         UpdateControls();
     }
 
@@ -386,6 +504,7 @@ public sealed partial class MainWindow : Window
         }
         if (nodes.Length == 0) return;
         Status.Text = "连接中";
+        Dot.Fill = (Brush)Application.Current.Resources["DitStatusWarningBrush"];
         await DitCore.ConnectAll();
         if (closed) { DitCore.dit_disconnect(); return; }
         if (SysProxyToggle.IsOn) SystemProxy.Enable();
@@ -423,21 +542,21 @@ public sealed partial class MainWindow : Window
                 var seconds = Stopwatch.GetElapsedTime(lastTime, now).TotalSeconds;
                 var dRate = Bytes(Math.Max(0, down - lastDown) / seconds) + "/s";
                 var uRate = Bytes(Math.Max(0, up - lastUp) / seconds) + "/s";
-                SpeedLine.Text = $"↓ {dRate}  ↑ {uRate}";
+                SpeedLine.Text = $"↓ {dRate}   ↑ {uRate}";
             }
             lastTime = now;
             lastDown = down;
             lastUp = up;
             Status.Text = "已连接";
             tray.Text = "dit · 已连接";
-            Dot.Fill = new SolidColorBrush(Colors.MediumSeaGreen);
+            Dot.Fill = (Brush)Application.Current.Resources["DitStatusSuccessBrush"];
         }
         catch (Exception)
         {
             if (!closed && current == generation)
             {
                 Status.Text = "运行中";
-                Dot.Fill = new SolidColorBrush(Colors.Orange);
+                Dot.Fill = (Brush)Application.Current.Resources["DitStatusWarningBrush"];
             }
         }
         finally { polling = false; }
