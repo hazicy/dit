@@ -121,6 +121,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ExtendsContentIntoTitleBar = true;
         AppWindow.Resize(new Windows.Graphics.SizeInt32(960, 640));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
