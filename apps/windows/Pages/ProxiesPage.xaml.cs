@@ -146,6 +146,8 @@ internal sealed class ProxyGroupItem : INotifyPropertyChanged
     public Visibility IconVisibility => IconSource != null ? Visibility.Visible : Visibility.Collapsed;
     public ProxyCardItem[] Cards { get; }
 
+    private static readonly Dictionary<string, BitmapImage> IconCache = new(StringComparer.Ordinal);
+
     public ProxyGroupItem(ProxyGroup group, bool expanded, bool canPing, bool isTesting, ProxyCardItem[] cards)
     {
         Name = group.Name;
@@ -155,8 +157,19 @@ internal sealed class ProxyGroupItem : INotifyPropertyChanged
         isExpanded = expanded;
         this.isTesting = isTesting;
         Cards = cards;
-        if (!string.IsNullOrWhiteSpace(group.Icon) && Uri.TryCreate(group.Icon, UriKind.Absolute, out var uri))
-            IconSource = new BitmapImage(uri);
+        if (!string.IsNullOrWhiteSpace(group.Icon))
+        {
+            if (IconCache.TryGetValue(group.Icon, out var cached))
+            {
+                IconSource = cached;
+            }
+            else if (Uri.TryCreate(group.Icon, UriKind.Absolute, out var uri))
+            {
+                var bmp = new BitmapImage(uri) { DecodePixelWidth = 44 };
+                IconCache[group.Icon] = bmp;
+                IconSource = bmp;
+            }
+        }
     }
 
     private void OnChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

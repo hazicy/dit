@@ -3,7 +3,9 @@ using H.NotifyIcon;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Input;
 
 namespace Dit;
@@ -79,6 +81,7 @@ public sealed partial class MainWindow : Window
             {
                 args.Cancel = true;
                 AppWindow.Hide();
+                TrimMemory();
             }
         };
 
@@ -117,6 +120,16 @@ public sealed partial class MainWindow : Window
             "连接中" or "运行中" => "DitStatusWarningBrush",
             _ => "DitStatusMutedBrush"
         });
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern bool SetProcessWorkingSetSize(IntPtr proc, nint min, nint max);
+
+    private static void TrimMemory()
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, blocking: false);
+        using var proc = Process.GetCurrentProcess();
+        SetProcessWorkingSetSize(proc.Handle, -1, -1);
     }
 
     private void ShowError(string message)
