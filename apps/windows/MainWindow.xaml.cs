@@ -123,6 +123,10 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         AppWindow.Resize(new Windows.Graphics.SizeInt32(960, 640));
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        AppWindow.Move(new Windows.Graphics.PointInt32(
+            area.X + (area.Width - AppWindow.Size.Width) / 2,
+            area.Y + (area.Height - AppWindow.Size.Height) / 2));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.PreferredMinimumWidth = 760;
