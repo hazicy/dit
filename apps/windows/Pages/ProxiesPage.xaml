@@ -10,13 +10,13 @@
 
         <Grid ColumnSpacing="8" Margin="0,0,12,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock Text="代理" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
-            <AutoSuggestBox x:Name="SearchBox" Grid.Column="1" PlaceholderText="搜索节点" QueryIcon="Find" Width="196" VerticalAlignment="Center"/>
+            <AutoSuggestBox x:Name="SearchBox" Grid.Column="1" PlaceholderText="搜索分组或节点" QueryIcon="Find" Margin="12,0,0,0" MaxWidth="220" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
             <Button x:Name="SortModeButton" Grid.Column="2" MinHeight="{StaticResource ControlHeightStandard}" Padding="10,0" FontSize="12" VerticalAlignment="Center" ToolTipService.ToolTip="切换排序方式（默认 / 按延迟 / 按名称）">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon x:Name="SortModeIcon" Glyph="&#xE8CB;" FontSize="12"/>
@@ -60,9 +60,9 @@
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <Image Source="{Binding IconSource}" Visibility="{Binding IconVisibility}" Width="22" Height="22" VerticalAlignment="Center"/>
+                                        <Image Source="{Binding IconSource}" Visibility="{Binding IconVisibility}" Width="19" Height="19" VerticalAlignment="Center"/>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Name}" MaxWidth="160" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Name}" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
                                             <Border Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" MinHeight="22" Padding="7,3" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding MetaLabel}" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center" TextLineBounds="Tight"/>
                                             </Border>
@@ -81,12 +81,12 @@
                                             ToolTipService.ToolTip="测试该组延迟"
                                             Click="GroupPing_Click">
                                             <Grid>
-                                                <FontIcon Glyph="&#xE72C;" FontSize="12" Foreground="{ThemeResource DitTextSecondaryBrush}" Visibility="{Binding PingIconVisibility}"/>
+                                                <FontIcon Glyph="&#xE945;" FontSize="12" Foreground="{ThemeResource DitTextSecondaryBrush}" Visibility="{Binding PingIconVisibility}"/>
                                                 <ProgressRing Width="13" Height="13" IsActive="{Binding IsTesting}" Visibility="{Binding PingSpinnerVisibility}"/>
                                             </Grid>
                                         </Button>
                                         <Border Grid.Column="3" Background="{ThemeResource DitGroupBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" MinHeight="24" Padding="8,4" Margin="0,0,4,0" VerticalAlignment="Center" Visibility="{Binding NowVisibility}">
-                                            <TextBlock Text="{Binding Now}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" TextLineBounds="Tight" MaxWidth="180" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Now}" ToolTipService.ToolTip="{Binding Now}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" TextLineBounds="Tight" MaxWidth="180" TextTrimming="CharacterEllipsis"/>
                                         </Border>
                                     </Grid>
                                 </Expander.Header>

@@ -55,7 +55,9 @@ internal sealed class AppState
     public bool CloseToTray { get; private set; } = true;
     public string Mode { get; private set; } = "rule";
     public string StatusText { get; private set; } = "未连接";
-    public string SpeedText { get; private set; } = "↓ —   ↑ —";
+    public string DownloadSpeed { get; private set; } = "—";
+    public string UploadSpeed { get; private set; } = "—";
+    public event Action<double, double>? TrafficSampled;
 
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DispatcherQueue? dispatcher;
@@ -341,7 +343,7 @@ internal sealed class AppState
         SystemProxy.Disable();
         lastTime = 0;
         StatusText = "未连接";
-        SpeedText = "↓ —   ↑ —";
+        DownloadSpeed = UploadSpeed = "—";
         NotifyState();
     }
 
@@ -364,7 +366,11 @@ internal sealed class AppState
             if (lastTime != 0)
             {
                 var seconds = Stopwatch.GetElapsedTime(lastTime, now).TotalSeconds;
-                SpeedText = $"↓ {FormatBytes(Math.Max(0, down - lastDown) / seconds)}/s   ↑ {FormatBytes(Math.Max(0, up - lastUp) / seconds)}/s";
+                var download = Math.Max(0, down - lastDown) / seconds;
+                var upload = Math.Max(0, up - lastUp) / seconds;
+                DownloadSpeed = FormatBytes(download) + "/s";
+                UploadSpeed = FormatBytes(upload) + "/s";
+                TrafficSampled?.Invoke(download, upload);
             }
             lastTime = now;
             lastDown = down;
@@ -385,7 +391,7 @@ internal sealed class AppState
 
     private static string FormatBytes(double bytes)
     {
-        var units = new[] { "B", "K", "M", "G", "T" };
+        var units = new[] { "B", "KB", "MB", "GB", "TB" };
         int i = 0;
         while (bytes >= 1024 && i < units.Length - 1) { bytes /= 1024; i++; }
         return $"{bytes:0.#}{units[i]}";

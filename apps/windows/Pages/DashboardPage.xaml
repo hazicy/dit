@@ -4,23 +4,51 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer>
         <StackPanel Spacing="12" Margin="0,0,12,12">
-            <TextBlock Text="仪表" Style="{StaticResource DitPageTitleStyle}"/>
+            <TextBlock Text="概览" MinHeight="32" Style="{StaticResource DitPageTitleStyle}"/>
 
-            <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusLarge}" Padding="18,16">
-                <Grid ColumnSpacing="16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="6" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{ThemeResource DitStatusMutedBrush}" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StatusText" Text="未连接" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center" TextLineBounds="Tight"/>
+            <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusLarge}" Padding="20,18">
+                <StackPanel Spacing="16">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="6" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{ThemeResource DitStatusMutedBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatusText" Text="未连接" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock x:Name="ConnectionHint" Style="{StaticResource DitCaptionStyle}" TextWrapping="Wrap"/>
                         </StackPanel>
-                        <TextBlock x:Name="SpeedText" Text="↓ —   ↑ —" Style="{StaticResource DitCaptionStyle}" Typography.NumeralAlignment="Tabular"/>
-                    </StackPanel>
-                    <Button x:Name="ToggleButton" Grid.Column="1" Content="连接" Style="{StaticResource AccentButtonStyle}" MinWidth="96" MinHeight="{StaticResource ControlHeightStandard}" VerticalAlignment="Center"/>
-                </Grid>
+                        <Button x:Name="ToggleButton" Grid.Column="1" Content="连接" Style="{StaticResource AccentButtonStyle}" CornerRadius="8" MinWidth="104" MinHeight="{StaticResource ControlHeightStandard}" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid ColumnSpacing="28" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource DitBorderSubtleBrush}" Padding="0,14,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid Grid.Column="0">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="↓  下载" Style="{StaticResource DitCaptionStyle}"/>
+                                <TextBlock x:Name="DownloadText" FontSize="18" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+                            </StackPanel>
+                        <Grid x:Name="ChartArea" Height="36" Margin="118,0,0,0" VerticalAlignment="Bottom">
+                                <Border Height="1" VerticalAlignment="Bottom" Background="{ThemeResource DitBorderSubtleBrush}"/>
+                                <Polyline x:Name="DownloadLine" Stroke="{ThemeResource DitGroupBadgeFgBrush}" StrokeThickness="1.6" StrokeLineJoin="Round"/>
+                            </Grid>
+                        </Grid>
+                        <Grid Grid.Column="1">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="↑  上传" Style="{StaticResource DitCaptionStyle}"/>
+                                <TextBlock x:Name="UploadText" FontSize="18" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+                            </StackPanel>
+                            <Grid Height="36" Margin="118,0,0,0" VerticalAlignment="Bottom">
+                                <Border Height="1" VerticalAlignment="Bottom" Background="{ThemeResource DitBorderSubtleBrush}"/>
+                                <Polyline x:Name="UploadLine" Stroke="{ThemeResource DitStatusSuccessBrush}" StrokeThickness="1.6" StrokeLineJoin="Round"/>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </StackPanel>
             </Border>
 
             <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
@@ -31,7 +59,10 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <FontIcon Glyph="&#xE8AB;" FontSize="16" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="分流模式" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="分流模式" Style="{StaticResource DitBodyStrongStyle}"/>
+                        <TextBlock x:Name="ModeHint" Style="{StaticResource DitCaptionStyle}" TextWrapping="Wrap"/>
+                    </StackPanel>
                     <Border Grid.Column="2" Background="{ThemeResource DitSurfaceSubtleBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="2">
                         <StackPanel Orientation="Horizontal" Spacing="2">
                             <ToggleButton x:Name="ModeRule" Content="规则" Style="{StaticResource DitSegmentedButtonStyle}"/>
@@ -56,7 +87,7 @@
                         </Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE774;" FontSize="16" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Text="系统代理" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
-                        <ToggleSwitch x:Name="QuickSysProxy" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
+                        <ToggleSwitch x:Name="QuickSysProxy" AutomationProperties.Name="系统代理" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
                     </Grid>
                 </Border>
                 <Border Grid.Column="1" Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
@@ -68,11 +99,12 @@
                         </Grid.ColumnDefinitions>
                         <FontIcon Glyph="&#xE968;" FontSize="16" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Text="TUN 模式" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
-                        <ToggleSwitch x:Name="QuickTun" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
+                        <ToggleSwitch x:Name="QuickTun" AutomationProperties.Name="TUN 模式" ToolTipService.ToolTip="需要管理员权限" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
                     </Grid>
                 </Border>
             </Grid>
 
+            <TextBlock Text="配置概况" Margin="0,6,0,0" Style="{StaticResource DitSectionTitleStyle}"/>
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>

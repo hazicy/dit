@@ -16,12 +16,13 @@
             </StackPanel>
         </Grid>
 
-        <ScrollViewer Grid.Row="1">
+        <ScrollViewer x:Name="SubscriptionList" Grid.Row="1">
             <Grid>
                 <StackPanel x:Name="EmptySubsText" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
                     <FontIcon Glyph="&#xE71B;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
                     <TextBlock Text="暂无订阅" Style="{StaticResource DitBodyStrongStyle}" HorizontalAlignment="Center"/>
-                    <TextBlock Text="点击右上角「添加订阅」导入订阅链接或配置" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="支持订阅链接、Clash YAML 和节点链接" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center"/>
+                    <Button x:Name="ImportButton" Content="添加订阅" HorizontalAlignment="Center" Margin="0,8,0,0"/>
                 </StackPanel>
                 <ItemsRepeater x:Name="SubsRepeater" Margin="0,0,12,12">
                     <ItemsRepeater.Layout>
@@ -29,7 +30,7 @@
                     </ItemsRepeater.Layout>
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,12" MinHeight="56">
+                            <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="18,16" MinHeight="56">
                                 <Grid ColumnSpacing="12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -39,11 +40,11 @@
                                     </Grid.ColumnDefinitions>
                                     <FontIcon Glyph="&#xE71B;" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Id}" Style="{StaticResource DitBodyStrongStyle}"/>
-                                        <TextBlock Text="{Binding MetaText}" Style="{StaticResource DitCaptionStyle}"/>
+                                        <TextBlock Text="{Binding Id}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Id}" Style="{StaticResource DitBodyStrongStyle}"/>
+                                        <TextBlock Text="{Binding MetaText}" TextTrimming="CharacterEllipsis" Style="{StaticResource DitCaptionStyle}"/>
                                     </StackPanel>
                                     <Button Grid.Column="2" Content="更新" Tag="{Binding Id}" Click="SubRefresh_Click" MinHeight="{StaticResource ControlHeightCompact}"/>
-                                    <Button Grid.Column="3" MinHeight="{StaticResource ControlHeightCompact}" Width="32" Padding="0">
+                                    <Button Grid.Column="3" AutomationProperties.Name="更多订阅操作" ToolTipService.ToolTip="更多操作" MinHeight="{StaticResource ControlHeightCompact}" Width="32" Padding="0">
                                         <FontIcon Glyph="&#xE712;" FontSize="12"/>
                                         <Button.Flyout>
                                             <MenuFlyout>

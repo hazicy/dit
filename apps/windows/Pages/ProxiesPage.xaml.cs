@@ -210,17 +210,20 @@ public sealed partial class ProxiesPage : UserControl
         if (sortMode is not ("default" or "delay" or "name")) sortMode = "default";
 
         SearchBox.TextChanged += (_, _) => Render();
-        SortModeButton.Click += (_, _) =>
+        var sortMenu = new MenuFlyout();
+        foreach (var (key, label) in new[] { ("default", "默认顺序"), ("delay", "按延迟"), ("name", "按名称") })
         {
-            sortMode = sortMode switch
+            var item = new RadioMenuFlyoutItem { Text = label, IsChecked = sortMode == key };
+            item.Click += (_, _) =>
             {
-                "default" => "delay",
-                "delay" => "name",
-                _ => "default"
+                if (sortMode == key) return;
+                sortMode = key;
+                DitCore.SetSetting("proxy_sort", key);
+                Render();
             };
-            DitCore.SetSetting("proxy_sort", sortMode);
-            Render();
-        };
+            sortMenu.Items.Add(item);
+        }
+        SortModeButton.Flyout = sortMenu;
         ToggleAllButton.Click += (_, _) => ToggleAllGroups();
 
         state.GroupsChanged += Render;

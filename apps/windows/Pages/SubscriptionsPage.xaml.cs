@@ -26,6 +26,7 @@ public sealed partial class SubscriptionsPage : UserControl
     public SubscriptionsPage()
     {
         InitializeComponent();
+        ImportButton.Click += async (_, _) => await ShowAddDialog();
         AddSubButton.Click += async (_, _) => await ShowAddDialog();
         RefreshAllButton.Click += async (_, _) => await state.RefreshAllSubscriptions();
 
@@ -45,9 +46,11 @@ public sealed partial class SubscriptionsPage : UserControl
             .GroupBy(n => n.Subscription)
             .Select(g => new SubRowItem(g.Key, g.Count(), state.SubUpdated.TryGetValue(g.Key, out var t) ? t : null))
             .ToArray();
-        AddSubButton.IsEnabled = !state.Busy;
+        SubscriptionList.IsEnabled = AddSubButton.IsEnabled = !state.Busy;
         RefreshAllButton.IsEnabled = !state.Busy && list.Length > 0;
-        SubsRepeater.ItemsSource = list;
+        if (SubsRepeater.ItemsSource is not SubRowItem[] previous ||
+            !previous.Select(i => (i.Id, i.MetaText)).SequenceEqual(list.Select(i => (i.Id, i.MetaText))))
+            SubsRepeater.ItemsSource = list;
         EmptySubsText.Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -68,6 +71,12 @@ public sealed partial class SubscriptionsPage : UserControl
             CloseButtonText = "取消",
             DefaultButton = ContentDialogButton.Primary
         };
+        dialog.IsPrimaryButtonEnabled = false;
+        void Validate(object sender, TextChangedEventArgs args) =>
+            dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text)
+                && !string.IsNullOrWhiteSpace(sourceBox.Text);
+        nameBox.TextChanged += Validate;
+        sourceBox.TextChanged += Validate;
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
         var id = nameBox.Text.Trim();
         var src = sourceBox.Text.Trim();

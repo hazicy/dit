@@ -1,4 +1,7 @@
 using Dit.Services;
+using System;
+using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System.Threading.Tasks;
@@ -32,22 +35,70 @@ public sealed partial class DashboardPage : UserControl
             PortLabelText.Text = "监听端口";
         };
 
+        state.TrafficSampled += AddSample;
+        ChartArea.SizeChanged += (_, _) => DrawTraffic();
         state.StateChanged += Sync;
         state.GroupsChanged += Sync;
         ActualThemeChanged += (_, _) => Sync();
         Unloaded += (_, _) =>
         {
+            state.TrafficSampled -= AddSample;
             state.StateChanged -= Sync;
             state.GroupsChanged -= Sync;
         };
         Sync();
     }
 
+    private readonly (double Down, double Up)[] samples = new (double, double)[40];
+    private int sampleCount;
+
+    private void AddSample(double down, double up)
+    {
+        Array.Copy(samples, 1, samples, 0, samples.Length - 1);
+        samples[^1] = (down, up);
+        sampleCount = Math.Min(sampleCount + 1, samples.Length);
+        DrawTraffic();
+    }
+
+    private void DrawTraffic()
+    {
+        var width = ChartArea.ActualWidth;
+        double peak = 1;
+        foreach (var sample in samples)
+            peak = Math.Max(peak, Math.Max(sample.Down, sample.Up));
+
+        var down = new PointCollection();
+        var up = new PointCollection();
+        for (int i = samples.Length - sampleCount; i < samples.Length; i++)
+        {
+            double x = width * i / (samples.Length - 1);
+            down.Add(new Point(x, 34 - 32 * samples[i].Down / peak));
+            up.Add(new Point(x, 34 - 32 * samples[i].Up / peak));
+        }
+        DownloadLine.Points = down;
+        UploadLine.Points = up;
+    }
+
     private void Sync()
     {
         syncing = true;
         StatusText.Text = state.StatusText;
-        SpeedText.Text = state.SpeedText;
+        DownloadText.Text = state.DownloadSpeed;
+        UploadText.Text = state.UploadSpeed;
+        if (!state.Running && sampleCount > 0)
+        {
+            sampleCount = 0;
+            Array.Clear(samples);
+            DrawTraffic();
+        }
+        ConnectionHint.Text = state.Running ? "混合代理 · 127.0.0.1:2080"
+            : state.Nodes.Length == 0 ? "请先在订阅页添加节点" : "连接后可查看实时流量";
+        ModeHint.Text = state.Mode switch
+        {
+            "global" => "所有请求通过代理转发",
+            "direct" => "所有请求直接连接",
+            _ => "根据规则选择代理或直连"
+        };
         Dot.Fill = ThemeHelper.Brush(this, state.StatusText switch
         {
             "已连接" => "DitStatusSuccessBrush",
