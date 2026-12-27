@@ -271,11 +271,16 @@ public sealed partial class ProxiesPage : UserControl
         var items = new List<ProxyGroupItem>(state.Groups.Length);
         foreach (var grp in state.Groups)
         {
-            var members = (grp.Proxies ?? Array.Empty<string>())
-                .Where(m => string.IsNullOrEmpty(query) || m.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            if (!string.IsNullOrEmpty(query) && members.Count == 0 && !grp.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
-                continue;
+            var allMembers = grp.Proxies ?? Array.Empty<string>();
+            var groupMatched = !string.IsNullOrEmpty(query) && grp.Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+            var members = string.IsNullOrEmpty(query)
+                ? allMembers.ToList()
+                : allMembers.Where(m => m.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrEmpty(query) && members.Count == 0)
+            {
+                if (groupMatched) members = allMembers.ToList();
+                else continue;
+            }
 
             if (sortMode == "delay")
             {
