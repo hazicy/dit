@@ -15,7 +15,10 @@
         </Grid.RowDefinitions>
 
         <Grid x:Name="AppTitleBar" Padding="16,0" VerticalAlignment="Stretch">
-            <TextBlock Text="dit" Style="{StaticResource DitCaptionStyle}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Ellipse x:Name="TitleStatusDot" Width="6" Height="6" Fill="{ThemeResource DitStatusMutedBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text="dit" Style="{StaticResource DitCaptionStyle}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </StackPanel>
         </Grid>
 
         <NavigationView

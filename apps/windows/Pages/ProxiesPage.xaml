@@ -62,37 +62,48 @@
                                     </Grid>
                                 </Expander.Header>
                                 <Expander.Content>
-                                    <GridView
-                                        ItemsSource="{Binding Cards}"
-                                        SelectedItem="{Binding SelectedCard}"
-                                        SelectionMode="Single"
-                                        IsItemClickEnabled="True"
-                                        Tag="{Binding Name}"
-                                        ItemClick="NodeCard_Click">
-                                        <GridView.ItemTemplate>
+                                    <ItemsRepeater ItemsSource="{Binding Cards}">
+                                        <ItemsRepeater.Layout>
+                                            <UniformGridLayout
+                                                MinItemWidth="190"
+                                                MinRowSpacing="8"
+                                                MinColumnSpacing="8"
+                                                ItemsStretch="Fill"/>
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
                                             <DataTemplate>
-                                                <Border
-                                                    Width="204"
-                                                    Padding="12,9"
-                                                    CornerRadius="{StaticResource RadiusMedium}"
-                                                    Background="{Binding CardBackground}"
-                                                    BorderBrush="{Binding CardBorderBrush}"
-                                                    BorderThickness="1">
-                                                    <Grid RowSpacing="5">
-                                                        <Grid.RowDefinitions>
-                                                            <RowDefinition Height="Auto"/>
-                                                            <RowDefinition Height="Auto"/>
-                                                        </Grid.RowDefinitions>
-                                                        <TextBlock Text="{Binding Name}" Style="{StaticResource DitBodyStyle}" FontWeight="Medium" TextTrimming="CharacterEllipsis" MaxLines="1"/>
-                                                        <Grid Grid.Row="1">
-                                                            <TextBlock Text="{Binding TypeLabel}" Style="{StaticResource DitCaptionStyle}"/>
-                                                            <TextBlock Text="{Binding DelayText}" Foreground="{Binding DelayBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+                                                <Button
+                                                    HorizontalAlignment="Stretch"
+                                                    VerticalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Stretch"
+                                                    VerticalContentAlignment="Stretch"
+                                                    MinHeight="0"
+                                                    Padding="0"
+                                                    BorderThickness="0"
+                                                    Background="Transparent"
+                                                    Click="NodeCard_Click">
+                                                    <Border
+                                                        Padding="12,9"
+                                                        CornerRadius="{StaticResource RadiusMedium}"
+                                                        Background="{Binding CardBackground}"
+                                                        BorderBrush="{Binding CardBorderBrush}"
+                                                        BorderThickness="1">
+                                                        <Grid RowSpacing="5">
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto"/>
+                                                                <RowDefinition Height="Auto"/>
+                                                            </Grid.RowDefinitions>
+                                                            <TextBlock Text="{Binding Name}" Style="{StaticResource DitBodyStyle}" FontWeight="Medium" TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                                                            <Grid Grid.Row="1">
+                                                                <TextBlock Text="{Binding TypeLabel}" Style="{StaticResource DitCaptionStyle}"/>
+                                                                <TextBlock Text="{Binding DelayText}" Foreground="{Binding DelayBrush}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+                                                            </Grid>
                                                         </Grid>
-                                                    </Grid>
-                                                </Border>
+                                                    </Border>
+                                                </Button>
                                             </DataTemplate>
-                                        </GridView.ItemTemplate>
-                                    </GridView>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
                                 </Expander.Content>
                             </Expander>
                         </DataTemplate>

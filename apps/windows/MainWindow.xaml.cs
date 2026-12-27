@@ -73,6 +73,13 @@ public sealed partial class MainWindow : Window
         trayAction.Text = state.Running ? "断开" : "连接";
         trayAction.Enabled = !state.Busy && (state.Running || state.Nodes.Length > 0);
         tray.Text = $"dit · {state.StatusText}";
+        var res = Application.Current.Resources;
+        TitleStatusDot.Fill = (Microsoft.UI.Xaml.Media.Brush)res[state.StatusText switch
+        {
+            "已连接" => "DitStatusSuccessBrush",
+            "连接中" or "运行中" => "DitStatusWarningBrush",
+            _ => "DitStatusMutedBrush"
+        }];
     }
 
     private void ShowError(string message)

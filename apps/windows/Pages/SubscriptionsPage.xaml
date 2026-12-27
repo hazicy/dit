@@ -17,8 +17,12 @@
         </Grid>
 
         <ScrollViewer Grid.Row="1">
-            <StackPanel Spacing="8">
-                <TextBlock x:Name="EmptySubsText" Text="暂无订阅" Style="{StaticResource DitCaptionStyle}" Visibility="Collapsed" Margin="4,8"/>
+            <Grid>
+                <StackPanel x:Name="EmptySubsText" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
+                    <FontIcon Glyph="&#xE71B;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="暂无订阅" Style="{StaticResource DitBodyStrongStyle}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="点击右上角「添加订阅」导入订阅链接或配置" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center"/>
+                </StackPanel>
                 <ItemsRepeater x:Name="SubsRepeater">
                     <ItemsRepeater.Layout>
                         <StackLayout Spacing="8"/>
@@ -54,7 +58,7 @@
                         </DataTemplate>
                     </ItemsRepeater.ItemTemplate>
                 </ItemsRepeater>
-            </StackPanel>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </UserControl>

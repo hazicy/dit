@@ -72,6 +72,32 @@
                     </Grid>
                 </Border>
             </Grid>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="节点" Style="{StaticResource DitCaptionStyle}"/>
+                        <TextBlock x:Name="NodeCountText" Text="0" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="策略分组" Style="{StaticResource DitCaptionStyle}"/>
+                        <TextBlock x:Name="GroupCountText" Text="0" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}" Padding="16,14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="监听端口" Style="{StaticResource DitCaptionStyle}"/>
+                        <TextBlock Text="2080" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

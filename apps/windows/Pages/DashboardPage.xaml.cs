@@ -21,7 +21,12 @@ public sealed partial class DashboardPage : UserControl
         QuickTun.Toggled += async (_, _) => { if (!syncing) await state.SetTun(QuickTun.IsOn); };
 
         state.StateChanged += Sync;
-        Unloaded += (_, _) => state.StateChanged -= Sync;
+        state.GroupsChanged += Sync;
+        Unloaded += (_, _) =>
+        {
+            state.StateChanged -= Sync;
+            state.GroupsChanged -= Sync;
+        };
         Sync();
     }
 
@@ -46,6 +51,8 @@ public sealed partial class DashboardPage : UserControl
 
         QuickSysProxy.IsOn = state.SystemProxyEnabled;
         QuickTun.IsOn = state.TunEnabled;
+        NodeCountText.Text = state.Nodes.Length.ToString();
+        GroupCountText.Text = state.Groups.Length.ToString();
         syncing = false;
     }
 }

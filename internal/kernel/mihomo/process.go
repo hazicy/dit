@@ -51,10 +51,6 @@ func (e *ProcessEngine) InjectRuntime(rawConfig string, route routing.Config, op
 	return InjectRuntime(rawConfig, route, opts)
 }
 
-func (e *ProcessEngine) BuildGroups(nodes []model.Node, saved map[string]string) []model.ProxyGroup {
-	return BuildGroups(nodes, saved)
-}
-
 func (e *ProcessEngine) Groups() ([]model.ProxyGroup, error) {
 	e.mu.Lock()
 	active := e.activeLocked()

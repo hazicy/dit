@@ -27,7 +27,6 @@ type Kernel interface {
 	Done() <-chan error
 	Traffic() (model.TrafficStats, error)
 	Groups() ([]model.ProxyGroup, error)
-	BuildGroups(nodes []model.Node, saved map[string]string) []model.ProxyGroup
 	SelectProxy(group, name string) error
 	SetMode(mode routing.Mode) error
 	SetTUN(enabled bool) error
