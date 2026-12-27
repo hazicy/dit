@@ -172,3 +172,25 @@ func (s *Store) SetSetting(key, value string) error {
 	)
 	return err
 }
+
+func (s *Store) DeleteSetting(key string) error {
+	_, err := s.db.Exec("DELETE FROM settings WHERE key=?", key)
+	return err
+}
+
+func (s *Store) ListSettingsByPrefix(prefix string) (map[string]string, error) {
+	rows, err := s.db.Query("SELECT key, value FROM settings WHERE key LIKE ?", prefix+"%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]string)
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k[len(prefix):]] = v
+	}
+	return out, rows.Err()
+}

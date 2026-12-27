@@ -14,15 +14,15 @@ namespace Dit;
 
 internal sealed class NodeCard
 {
-    public Node Node { get; }
-    public string Name => Node.Name;
-    public string Subtitle => $"{Node.Protocol.ToUpperInvariant()} · {Node.Subscription}";
+    public string Name { get; }
+    public string Subtitle { get; }
     public string DelayText { get; }
     public SolidColorBrush DelayBrush { get; }
 
-    public NodeCard(Node node, long? delayMs)
+    public NodeCard(string name, Node? node, long? delayMs)
     {
-        Node = node;
+        Name = name;
+        Subtitle = node != null ? $"{node.Protocol.ToUpperInvariant()} · {node.Subscription}" : "策略组";
         if (delayMs == null)
         {
             DelayText = "";
@@ -50,8 +50,9 @@ public sealed partial class MainWindow : Window
     readonly Forms.ToolStripMenuItem action = new("连接");
 
     Node[] nodes = Array.Empty<Node>();
+    ProxyGroup[] groups = Array.Empty<ProxyGroup>();
+    string activeGroup = "PROXY";
     Dictionary<long, long> delays = new();
-    long selectedNodeId; // 0 = AUTO
     bool busy, polling, running, closed, suppressingSelection;
     int generation;
     long lastDown, lastUp, lastTime;
@@ -92,23 +93,24 @@ public sealed partial class MainWindow : Window
             }
         };
 
-        AutoButton.Click += async (_, _) =>
+        GroupPicker.SelectionChanged += (_, _) =>
         {
-            selectedNodeId = 0;
-            AutoButton.IsChecked = true;
-            suppressingSelection = true;
-            NodesGrid.SelectedItem = null;
-            suppressingSelection = false;
-            try { await DitCore.SelectProxy("AUTO"); }
-            catch (Exception e) { ShowError(e.Message); }
+            if (suppressingSelection) return;
+            if (GroupPicker.SelectedItem is string g)
+            {
+                activeGroup = g;
+                RenderNodes();
+            }
         };
 
         NodesGrid.ItemClick += async (_, e) =>
         {
             if (suppressingSelection || e.ClickedItem is not NodeCard card) return;
-            selectedNodeId = card.Node.Id;
-            AutoButton.IsChecked = false;
-            try { await DitCore.SelectProxy(card.Node.ProxyName); }
+            try
+            {
+                await DitCore.SelectGroupProxy(activeGroup, card.Name);
+                await RefreshGroups();
+            }
             catch (Exception ex) { ShowError(ex.Message); }
         };
 
@@ -167,7 +169,6 @@ public sealed partial class MainWindow : Window
         var binary = Environment.GetEnvironmentVariable("DIT_ENGINE") ?? Path.Combine(AppContext.BaseDirectory, "mihomo.exe");
         if (DitCore.dit_init(binary, root) != 0) throw new InvalidOperationException("无法初始化 dit");
 
-        selectedNodeId = DitCore.dit_selected_node();
         var savedMode = DitCore.GetMode();
         ModePicker.SelectedItem = ModePicker.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string?)i.Tag == savedMode) ?? ModePicker.Items[0];
         Modify("list");
@@ -208,21 +209,44 @@ public sealed partial class MainWindow : Window
         finally { busy = false; if (!closed) UpdateControls(); }
     }
 
+    async Task RefreshGroups()
+    {
+        groups = await DitCore.Groups();
+        if (closed) return;
+        suppressingSelection = true;
+        var names = groups.Select(g => g.name).ToArray();
+        GroupPicker.ItemsSource = names;
+        if (!names.Contains(activeGroup)) activeGroup = names.FirstOrDefault() ?? "PROXY";
+        GroupPicker.SelectedItem = activeGroup;
+        suppressingSelection = false;
+        RenderNodes();
+    }
+
     void RenderNodes()
     {
+        var grp = groups.FirstOrDefault(g => g.name == activeGroup);
+        if (grp == null)
+        {
+            NodesGrid.ItemsSource = Array.Empty<NodeCard>();
+            return;
+        }
+        var nodeByName = new Dictionary<string, Node>(StringComparer.Ordinal);
+        foreach (var n in nodes) nodeByName.TryAdd(n.Name, n);
+
         var query = Search.Text.Trim();
-        var cards = nodes
-            .Where(n => string.IsNullOrEmpty(query) ||
-                        n.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                        n.Protocol.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                        n.Subscription.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .Select(n => new NodeCard(n, delays.TryGetValue(n.Id, out var ms) ? ms : null))
+        var cards = grp.proxies
+            .Where(name => string.IsNullOrEmpty(query) || name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Select(name =>
+            {
+                nodeByName.TryGetValue(name, out var node);
+                long? ms = node != null && delays.TryGetValue(node.Id, out var d) ? d : null;
+                return new NodeCard(name, node, ms);
+            })
             .ToArray();
 
         suppressingSelection = true;
         NodesGrid.ItemsSource = cards;
-        AutoButton.IsChecked = selectedNodeId == 0;
-        NodesGrid.SelectedItem = selectedNodeId > 0 ? cards.FirstOrDefault(c => c.Node.Id == selectedNodeId) : null;
+        NodesGrid.SelectedItem = cards.FirstOrDefault(c => c.Name == grp.now);
         suppressingSelection = false;
     }
 
@@ -235,11 +259,10 @@ public sealed partial class MainWindow : Window
         var source = op == "subscribe" ? Source.Text.Trim() : op == "import" ? Links.Text : "";
         nodes = await DitCore.Request(new { op, id, source });
         if (closed) return;
-        if (selectedNodeId > 0 && !nodes.Any(n => n.Id == selectedNodeId)) selectedNodeId = 0;
         var feeds = nodes.Select(n => n.Subscription).Distinct().ToArray();
         Feeds.ItemsSource = feeds;
         Feeds.SelectedItem = feeds.FirstOrDefault(f => f == id) ?? feeds.FirstOrDefault();
-        RenderNodes();
+        await RefreshGroups();
         if (adding) { FeedName.Text = Links.Text = Source.Text = ""; }
     });
 
@@ -272,6 +295,7 @@ public sealed partial class MainWindow : Window
         if (closed) { DitCore.dit_disconnect(); return; }
         SystemProxy.Enable();
         running = true;
+        await RefreshGroups();
         timer.Start();
     });
 

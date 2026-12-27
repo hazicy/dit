@@ -47,6 +47,67 @@ func (e *ProcessEngine) CompileAll(nodes []model.Node, route routing.Config, opt
 	return CompileAll(nodes, route, opts)
 }
 
+func (e *ProcessEngine) InjectRuntime(rawConfig string, route routing.Config, opts kernel.StartOptions) (string, error) {
+	return InjectRuntime(rawConfig, route, opts)
+}
+
+func (e *ProcessEngine) ParseGroups(rawConfig string, saved map[string]string) []model.ProxyGroup {
+	return ParseYAMLGroups(rawConfig, saved)
+}
+
+func (e *ProcessEngine) BuildGroups(nodes []model.Node, saved map[string]string) []model.ProxyGroup {
+	return BuildGroups(nodes, saved)
+}
+
+func (e *ProcessEngine) Groups() ([]model.ProxyGroup, error) {
+	e.mu.Lock()
+	active := e.activeLocked()
+	port, secret := e.ctrlPort, e.ctrlSecret
+	e.mu.Unlock()
+	if !active || port == 0 {
+		return nil, nil
+	}
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/proxies", port), nil)
+	if err != nil {
+		return nil, err
+	}
+	if secret != "" {
+		req.Header.Set("Authorization", "Bearer "+secret)
+	}
+	resp, err := controllerHTTP.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("proxies HTTP %d", resp.StatusCode)
+	}
+	var payload struct {
+		Proxies map[string]struct {
+			Name string   `json:"name"`
+			Type string   `json:"type"`
+			Now  string   `json:"now"`
+			All  []string `json:"all"`
+		} `json:"proxies"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return nil, err
+	}
+	var out []model.ProxyGroup
+	for name, p := range payload.Proxies {
+		if name == "GLOBAL" || len(p.All) == 0 {
+			continue
+		}
+		out = append(out, model.ProxyGroup{
+			Name:    name,
+			Type:    p.Type,
+			Now:     p.Now,
+			Proxies: p.All,
+		})
+	}
+	return out, nil
+}
+
 func (e *ProcessEngine) command(testOnly bool, path string) *exec.Cmd {
 	args := []string{"-d", e.Root, "-f", path}
 	if testOnly {

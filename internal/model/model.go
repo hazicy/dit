@@ -86,3 +86,11 @@ type TrafficStats struct {
 	Upload   int64 `json:"upload"`
 	Download int64 `json:"download"`
 }
+
+// ProxyGroup represents a selectable or auto-testing outbound group.
+type ProxyGroup struct {
+	Name    string   `json:"name"`
+	Type    string   `json:"type"`
+	Now     string   `json:"now"`
+	Proxies []string `json:"proxies"`
+}

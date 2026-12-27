@@ -4,6 +4,7 @@ import (
 	"dit/internal/kernel"
 	"dit/internal/model"
 	"dit/internal/routing"
+	"encoding/json"
 	"errors"
 	"sync"
 
@@ -33,6 +34,58 @@ func (e *EmbeddedEngine) Compile(node model.Node, route routing.Config, opts ker
 
 func (e *EmbeddedEngine) CompileAll(nodes []model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
 	return CompileAll(nodes, route, opts)
+}
+
+func (e *EmbeddedEngine) InjectRuntime(rawConfig string, route routing.Config, opts kernel.StartOptions) (string, error) {
+	return InjectRuntime(rawConfig, route, opts)
+}
+
+func (e *EmbeddedEngine) ParseGroups(rawConfig string, saved map[string]string) []model.ProxyGroup {
+	return ParseYAMLGroups(rawConfig, saved)
+}
+
+func (e *EmbeddedEngine) BuildGroups(nodes []model.Node, saved map[string]string) []model.ProxyGroup {
+	return BuildGroups(nodes, saved)
+}
+
+func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return nil, nil
+	}
+	type groupInfo interface {
+		Now() string
+		Providers() []any
+	}
+	var out []model.ProxyGroup
+	for name, p := range tunnel.Proxies() {
+		if name == "GLOBAL" {
+			continue
+		}
+		if p.Type() != constant.Selector && p.Type() != constant.URLTest && p.Type() != constant.Fallback {
+			continue
+		}
+		raw, err := p.MarshalJSON()
+		if err != nil {
+			continue
+		}
+		var info struct {
+			Now string   `json:"now"`
+			All []string `json:"all"`
+		}
+		if err := json.Unmarshal(raw, &info); err != nil || len(info.All) == 0 {
+			continue
+		}
+		out = append(out, model.ProxyGroup{
+			Name:    name,
+			Type:    p.Type().String(),
+			Now:     info.Now,
+			Proxies: info.All,
+		})
+	}
+	return out, nil
 }
 
 func (e *EmbeddedEngine) Start(config string, opts kernel.StartOptions) error {

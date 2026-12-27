@@ -10,6 +10,14 @@ struct Node: Identifiable, Hashable {
     let protocolName: String
 }
 
+struct ProxyGroup: Identifiable, Hashable, Decodable {
+    var id: String { name }
+    let name: String
+    let type: String
+    let now: String
+    let proxies: [String]
+}
+
 @MainActor
 @Observable
 final class CoreStore {
@@ -17,6 +25,8 @@ final class CoreStore {
     static let tunnelBundleID = "app.dit.client.tunnel"
 
     var nodes: [Node] = []
+    var groups: [ProxyGroup] = []
+    var activeGroup: String = "PROXY"
     var selectedNodeID: Int64? {
         didSet {
             if let id = selectedNodeID { try? client?.setSelectedNode(id) }
@@ -65,6 +75,28 @@ final class CoreStore {
         }
         if selectedNodeID == nil || !nodes.contains(where: { $0.id == selectedNodeID }) {
             selectedNodeID = nodes.first?.id
+        }
+        reloadGroups()
+    }
+
+    func reloadGroups() {
+        guard let client else { return }
+        if let json = try? client.groupsJSON(),
+           let data = json.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([ProxyGroup].self, from: data) {
+            groups = decoded
+            if !groups.contains(where: { $0.name == activeGroup }) {
+                activeGroup = groups.first?.name ?? "PROXY"
+            }
+        }
+    }
+
+    func selectGroupProxy(_ group: String, name: String) {
+        do {
+            try client?.selectGroupProxy(group, name: name)
+            reloadGroups()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 

@@ -34,6 +34,11 @@ type clashWSOpts struct {
 	Headers map[string]string `yaml:"headers"`
 }
 
+// IsClashYAML reports whether body looks like a Clash/Mihomo YAML subscription.
+func IsClashYAML(body string) bool {
+	return strings.Contains(body, "proxies:") && strings.Contains(body, "proxy-groups:")
+}
+
 // parseClashYAML attempts to parse a Clash/Mihomo YAML subscription.
 // Returns (nil, false, nil) if body is not a Clash YAML document with a proxies list.
 func parseClashYAML(body string) ([]model.Node, bool, error) {

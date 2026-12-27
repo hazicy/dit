@@ -12,10 +12,8 @@ import (
 	"dit/internal/subscription"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net"
 	"strconv"
-	"strings"
 	"sync"
 )
 
@@ -124,25 +122,66 @@ func (a *App) SetRoutingMode(mode routing.Mode) error {
 	return nil
 }
 
-func (a *App) SelectProxy(name string) error {
-	if name == "AUTO" || name == "" {
-		if err := a.SetSelectedNode(0); err != nil {
-			return err
-		}
-		if a.Active() {
-			return a.kernel.SelectProxy("PROXY", "AUTO")
-		}
-		return nil
+func (a *App) activeClashYAML() string {
+	yamls, err := a.store.ListSettingsByPrefix("clash_yaml:")
+	if err != nil || len(yamls) == 0 {
+		return ""
 	}
-	if idStr, ok := strings.CutPrefix(name, "node-"); ok {
-		if id, err := strconv.ParseInt(idStr, 10, 64); err == nil && id > 0 {
-			_ = a.SetSelectedNode(id)
+	for _, v := range yamls {
+		if v != "" {
+			return v
 		}
+	}
+	return ""
+}
+
+func (a *App) Groups() ([]model.ProxyGroup, error) {
+	saved, _ := a.store.ListSettingsByPrefix("group:")
+	var base []model.ProxyGroup
+	if raw := a.activeClashYAML(); raw != "" {
+		base = a.kernel.ParseGroups(raw, saved)
+	}
+	if len(base) == 0 {
+		nodes, err := a.store.ListAllNodes()
+		if err != nil {
+			return nil, err
+		}
+		base = a.kernel.BuildGroups(nodes, saved)
+	}
+	if !a.Active() {
+		return base, nil
+	}
+	live, err := a.kernel.Groups()
+	if err != nil || len(live) == 0 {
+		return base, nil
+	}
+	liveByName := make(map[string]model.ProxyGroup, len(live))
+	for _, g := range live {
+		liveByName[g.Name] = g
+	}
+	for i, g := range base {
+		if lg, ok := liveByName[g.Name]; ok && lg.Now != "" {
+			base[i].Now = lg.Now
+		}
+	}
+	return base, nil
+}
+
+func (a *App) SelectGroupProxy(group, name string) error {
+	if group == "" || name == "" {
+		return errors.New("invalid proxy selection")
+	}
+	if err := a.store.SetSetting("group:"+group, name); err != nil {
+		return err
 	}
 	if a.Active() {
-		return a.kernel.SelectProxy("PROXY", name)
+		return a.kernel.SelectProxy(group, name)
 	}
 	return nil
+}
+
+func (a *App) SelectProxy(name string) error {
+	return a.SelectGroupProxy("PROXY", name)
 }
 
 func (a *App) TestAllDelays(ctx context.Context) (map[int64]int64, error) {
@@ -216,7 +255,15 @@ func (a *App) Subscribe(id, url string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return a.store.ReplaceSubscription(id, url, nodes)
+	count, err := a.store.ReplaceSubscription(id, url, nodes)
+	if err == nil {
+		if subscription.IsClashYAML(body) {
+			_ = a.store.SetSetting("clash_yaml:"+id, body)
+		} else {
+			_ = a.store.DeleteSetting("clash_yaml:" + id)
+		}
+	}
+	return count, err
 }
 
 func (a *App) ImportSubscription(id, body string) (int, error) {
@@ -227,7 +274,15 @@ func (a *App) ImportSubscription(id, body string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return a.store.ReplaceSubscription(id, "", nodes)
+	count, err := a.store.ReplaceSubscription(id, "", nodes)
+	if err == nil {
+		if subscription.IsClashYAML(body) {
+			_ = a.store.SetSetting("clash_yaml:"+id, body)
+		} else {
+			_ = a.store.DeleteSetting("clash_yaml:" + id)
+		}
+	}
+	return count, err
 }
 
 func (a *App) RefreshSubscription(id string) (int, error) {
@@ -239,6 +294,7 @@ func (a *App) RefreshSubscription(id string) (int, error) {
 }
 
 func (a *App) RemoveSubscription(id string) error {
+	_ = a.store.DeleteSetting("clash_yaml:" + id)
 	return a.store.RemoveSubscription(id)
 }
 
@@ -273,7 +329,12 @@ func (a *App) ConnectAll(opts kernel.StartOptions) error {
 	route := a.routing
 	a.mu.Unlock()
 	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnecting})
-	cfg, err := a.kernel.CompileAll(nodes, route, opts)
+	var cfg string
+	if raw := a.activeClashYAML(); raw != "" {
+		cfg, err = a.kernel.InjectRuntime(raw, route, opts)
+	} else {
+		cfg, err = a.kernel.CompileAll(nodes, route, opts)
+	}
 	if err != nil {
 		a.logger.Error("compile config failed: " + err.Error())
 		a.emit(model.Event{Type: model.EventError, State: model.StateError, Message: err.Error()})
@@ -284,8 +345,10 @@ func (a *App) ConnectAll(opts kernel.StartOptions) error {
 		a.emit(model.Event{Type: model.EventError, State: model.StateError, Message: err.Error()})
 		return err
 	}
-	if saved := a.SelectedNode(); saved > 0 {
-		_ = a.kernel.SelectProxy("PROXY", fmt.Sprintf("node-%d", saved))
+	if saved, err := a.store.ListSettingsByPrefix("group:"); err == nil {
+		for group, target := range saved {
+			_ = a.kernel.SelectProxy(group, target)
+		}
 	}
 	a.logger.Info("connected")
 	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnected})

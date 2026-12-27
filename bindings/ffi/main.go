@@ -91,6 +91,33 @@ func dit_connect_all() C.int {
 	return 0
 }
 
+//export dit_groups
+func dit_groups() *C.char {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return C.CString("[]")
+	}
+	groups, err := a.Groups()
+	if err != nil {
+		return C.CString("[]")
+	}
+	raw, _ := json.Marshal(groups)
+	return C.CString(string(raw))
+}
+
+//export dit_select_group_proxy
+func dit_select_group_proxy(group, name *C.char) C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.SelectGroupProxy(C.GoString(group), C.GoString(name)) != nil {
+		return -1
+	}
+	return 0
+}
+
 //export dit_select_proxy
 func dit_select_proxy(name *C.char) C.int {
 	mu.Lock()

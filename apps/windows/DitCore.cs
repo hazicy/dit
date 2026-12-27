@@ -6,10 +6,9 @@ using System.Threading.Tasks;
 
 namespace Dit;
 
-internal record Node(long Id, string Name, string Subscription, string Protocol)
-{
-    public string ProxyName => $"node-{Id}";
-}
+internal record Node(long Id, string Name, string Subscription, string Protocol);
+
+internal record ProxyGroup(string name, string type, string now, string[] proxies);
 
 internal static class DitCore
 {
@@ -21,6 +20,14 @@ internal static class DitCore
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_connect_all();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr dit_groups();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_select_group_proxy(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string group,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_select_proxy([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
@@ -63,6 +70,23 @@ internal static class DitCore
     {
         if (dit_connect_all() != 0)
             throw new InvalidOperationException("启动代理失败");
+    });
+
+    internal static Task<ProxyGroup[]> Groups() => Task.Run(() =>
+    {
+        var ptr = dit_groups();
+        try
+        {
+            var json = Marshal.PtrToStringUTF8(ptr) ?? "[]";
+            return JsonSerializer.Deserialize<ProxyGroup[]>(json) ?? Array.Empty<ProxyGroup>();
+        }
+        finally { dit_free(ptr); }
+    });
+
+    internal static Task SelectGroupProxy(string group, string name) => Task.Run(() =>
+    {
+        if (dit_select_group_proxy(group, name) != 0)
+            throw new InvalidOperationException("切换节点失败");
     });
 
     internal static Task SelectProxy(string name) => Task.Run(() =>

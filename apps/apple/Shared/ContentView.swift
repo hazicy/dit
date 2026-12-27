@@ -68,38 +68,49 @@ struct ContentView: View {
 
     private var nodesView: some View {
         NavigationStack {
-            List(store.nodes, selection: $store.selectedNodeID) { node in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(node.name).font(.headline)
-                        Text("\(node.protocolName.uppercased()) · \(node.subscription)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+            VStack(spacing: 0) {
+                if !store.groups.isEmpty {
+                    Picker("策略组", selection: $store.activeGroup) {
+                        ForEach(store.groups) { g in
+                            Text(g.name).tag(g.name)
+                        }
                     }
-                    Spacer()
-                    if let ms = store.delays[node.id] {
-                        Text(ms > 0 ? "\(ms) ms" : "超时")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                }
+                let grp = store.groups.first(where: { $0.name == store.activeGroup })
+                List(grp?.proxies ?? [], id: \.self) { name in
+                    let node = store.nodes.first(where: { $0.name == name })
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(name).font(.headline)
+                            Text(node.map { "\($0.protocolName.uppercased()) · \($0.subscription)" } ?? "策略组")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if let id = node?.id, let ms = store.delays[id] {
+                            Text(ms > 0 ? "\(ms) ms" : "超时")
+                                .font(.caption)
+                                .foregroundStyle(ms > 0 && ms < 150 ? .green : ms > 0 && ms < 400 ? .orange : .secondary)
+                        }
+                        if grp?.now == name {
+                            Image(systemName: "checkmark").foregroundStyle(.tint)
+                        }
                     }
-                    Button("测速") {
-                        Task { await store.testDelay(for: node.id) }
-                    }
-                    .buttonStyle(.borderless)
-                    if store.selectedNodeID == node.id {
-                        Image(systemName: "checkmark").foregroundStyle(.tint)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        if let g = grp?.name { store.selectGroupProxy(g, name: name) }
                     }
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { store.selectProxy("node-\(node.id)") }
             }
             .toolbar {
-                ToolbarItemGroup {
-                    Button("AUTO") { store.selectProxy("AUTO") }
+                ToolbarItem {
                     Button("⚡ 测速") { Task { await store.testAllDelays() } }
                 }
             }
-            .navigationTitle("节点")
+            .navigationTitle("策略组")
         }
     }
 

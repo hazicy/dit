@@ -114,6 +114,19 @@ func (c *Client) Start(fd int32, node int64) error {
 	return c.app.ConnectAll(kernel.StartOptions{VPN: true, TunFD: fd})
 }
 
+func (c *Client) GroupsJSON() (string, error) {
+	groups, err := c.app.Groups()
+	if err != nil {
+		return "[]", err
+	}
+	raw, err := json.Marshal(groups)
+	return string(raw), err
+}
+
+func (c *Client) SelectGroupProxy(group, name string) error {
+	return c.app.SelectGroupProxy(group, name)
+}
+
 func (c *Client) SelectProxy(name string) error {
 	return c.app.SelectProxy(name)
 }

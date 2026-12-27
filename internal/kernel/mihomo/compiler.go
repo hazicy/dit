@@ -12,16 +12,6 @@ import (
 
 type object = map[string]any
 
-const (
-	GroupProxy = "PROXY"
-	GroupAuto  = "AUTO"
-)
-
-// ProxyName returns the deterministic Mihomo proxy identifier for a node.
-func ProxyName(nodeID int64) string {
-	return fmt.Sprintf("node-%d", nodeID)
-}
-
 // Compile translates a single model.Node into Mihomo YAML (used by CLI config/single-node tests).
 func Compile(node model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
 	proxy, err := compileProxy("proxy", node)
@@ -31,37 +21,34 @@ func Compile(node model.Node, route routing.Config, opts kernel.StartOptions) (s
 	return compileDocument([]object{proxy}, nil, "proxy", route, opts)
 }
 
-// CompileAll translates all nodes into Mihomo YAML with PROXY (select) and AUTO (url-test) groups.
+// CompileAll translates all nodes into Mihomo YAML with PROXY, AIGC, region groups, and AUTO.
 func CompileAll(nodes []model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
 	if len(nodes) == 0 {
 		return "", errors.New("no nodes available")
 	}
+	names := UniqueNodeNames(nodes)
 	proxies := make([]object, 0, len(nodes))
-	names := make([]string, 0, len(nodes))
-	for _, n := range nodes {
-		name := ProxyName(n.ID)
-		p, err := compileProxy(name, n)
+	for i, n := range nodes {
+		p, err := compileProxy(names[i], n)
 		if err != nil {
 			return "", err
 		}
 		proxies = append(proxies, p)
-		names = append(names, name)
 	}
-	selectMembers := append([]string{GroupAuto}, names...)
-	groups := []object{
-		{
-			"name":    GroupProxy,
-			"type":    "select",
-			"proxies": selectMembers,
-		},
-		{
-			"name":      GroupAuto,
-			"type":      "url-test",
-			"proxies":   names,
-			"url":       "http://www.gstatic.com/generate_204",
-			"interval":  300,
-			"tolerance": 50,
-		},
+	built := BuildGroups(nodes, nil)
+	groups := make([]object, 0, len(built))
+	for _, g := range built {
+		entry := object{
+			"name":    g.Name,
+			"type":    g.Type,
+			"proxies": g.Proxies,
+		}
+		if g.Type == "url-test" {
+			entry["url"] = "http://www.gstatic.com/generate_204"
+			entry["interval"] = 300
+			entry["tolerance"] = 50
+		}
+		groups = append(groups, entry)
 	}
 	return compileDocument(proxies, groups, GroupProxy, route, opts)
 }

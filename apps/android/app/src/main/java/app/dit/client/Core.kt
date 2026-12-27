@@ -12,6 +12,7 @@ class Dit : Application() {
 }
 
 data class Node(val id: Long, val name: String, val feed: String, val protocol: String)
+data class ProxyGroup(val name: String, val type: String, val now: String, val proxies: List<String>)
 
 object Core {
     private lateinit var client: Client
@@ -35,6 +36,20 @@ object Core {
     fun selectedNode(): Long = client.selectedNode()
     fun setSelectedNode(id: Long) = client.setSelectedNode(id)
     fun selectProxy(name: String) = client.selectProxy(name)
+    fun selectGroupProxy(group: String, name: String) = client.selectGroupProxy(group, name)
+    fun groups(): List<ProxyGroup> = runCatching {
+        val arr = org.json.JSONArray(client.groupsJSON())
+        List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            val p = o.getJSONArray("proxies")
+            ProxyGroup(
+                o.getString("name"),
+                o.getString("type"),
+                o.optString("now"),
+                List(p.length()) { j -> p.getString(j) }
+            )
+        }
+    }.getOrDefault(emptyList())
     fun testDelay(id: Long): Long = runCatching { client.testDelay(id) }.getOrDefault(-1L)
     fun testAllDelays(): Map<Long, Long> = runCatching {
         val obj = org.json.JSONObject(client.testAllDelaysJSON())
