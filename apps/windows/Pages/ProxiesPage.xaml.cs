@@ -286,7 +286,7 @@ public sealed partial class ProxiesPage : UserControl
             {
                 members = members.OrderBy(m =>
                 {
-                    if (!state.Delays.TryGetValue(m, out var d)) return long.MaxValue - 1;
+                    if (!TryResolveDelay(m, groupByName, out var d)) return long.MaxValue - 1;
                     return d > 0 ? d : long.MaxValue;
                 }).ToList();
             }
@@ -310,14 +310,15 @@ public sealed partial class ProxiesPage : UserControl
                     rawType = member;
                 var typeLabel = string.IsNullOrEmpty(rawType) ? "节点" : ProxyGroupItem.FormatType(rawType);
 
-                var canTestDelay = !groupByName.ContainsKey(member) && member is not ("DIRECT" or "REJECT");
+                var isBuiltIn = member is "DIRECT" or "REJECT";
+                var canTestDelay = !isBuiltIn;
                 string delayText = "";
                 Brush delayBrush = mutedBrush;
                 if (canTestDelay)
                 {
                     if (groupTesting || state.TestingProxies.Contains(member))
                         delayText = "…";
-                    else if (state.Delays.TryGetValue(member, out var ms))
+                    else if (TryResolveDelay(member, groupByName, out var ms))
                     {
                         delayText = ms > 0 ? $"{ms} ms" : "超时";
                         delayBrush = ms <= 0 ? mutedBrush : ms < 150 ? successBrush : ms < 400 ? warningBrush : dangerBrush;
@@ -370,6 +371,20 @@ public sealed partial class ProxiesPage : UserControl
         {
             EmptyState.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private bool TryResolveDelay(string name, Dictionary<string, ProxyGroup> groupByName, out long ms)
+    {
+        var cur = name;
+        for (int depth = 0; depth < 8; depth++)
+        {
+            if (state.Delays.TryGetValue(cur, out ms)) return true;
+            if (!groupByName.TryGetValue(cur, out var sub) || string.IsNullOrEmpty(sub.Now) || sub.Now == cur)
+                break;
+            cur = sub.Now;
+        }
+        ms = 0;
+        return false;
     }
 
     private bool CanUpdateInPlace(List<ProxyGroupItem> next)
