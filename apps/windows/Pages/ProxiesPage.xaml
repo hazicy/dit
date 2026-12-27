@@ -63,12 +63,12 @@
                                         <Image Source="{Binding IconSource}" Visibility="{Binding IconVisibility}" Width="22" Height="22" VerticalAlignment="Center"/>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Name}" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
-                                            <Border Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" Padding="6,2" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding MetaLabel}" Style="{StaticResource DitCaptionStyle}"/>
+                                            <Border Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" MinHeight="22" Padding="7,3" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding MetaLabel}" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center" TextLineBounds="Tight"/>
                                             </Border>
                                         </StackPanel>
-                                        <Border Grid.Column="2" Background="{ThemeResource DitGroupBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" Padding="8,3" VerticalAlignment="Center" Visibility="{Binding NowVisibility}">
-                                            <TextBlock Text="{Binding Now}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" FontSize="11" FontWeight="SemiBold" MaxWidth="180" TextTrimming="CharacterEllipsis"/>
+                                        <Border Grid.Column="2" Background="{ThemeResource DitGroupBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" MinHeight="24" Padding="8,4" VerticalAlignment="Center" Visibility="{Binding NowVisibility}">
+                                            <TextBlock Text="{Binding Now}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" TextLineBounds="Tight" MaxWidth="180" TextTrimming="CharacterEllipsis"/>
                                         </Border>
                                         <Button
                                             Grid.Column="3"
