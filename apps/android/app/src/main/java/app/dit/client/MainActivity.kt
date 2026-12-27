@@ -53,13 +53,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Home() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("selection",0) }
     val scope = rememberCoroutineScope()
     val session by Tunnel.state.collectAsState()
     val active = session.node != 0L
     var page by rememberSaveable { mutableIntStateOf(0) }
     var nodes by remember { mutableStateOf(emptyList<Node>()) }
-    var selected by rememberSaveable { mutableLongStateOf(prefs.getLong("node",0)) }
+    var selected by rememberSaveable { mutableLongStateOf(Core.selectedNode()) }
+    var mode by rememberSaveable { mutableStateOf(Core.routingMode()) }
+    val delays = remember { mutableStateMapOf<Long, Long>() }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var identity by rememberSaveable { mutableStateOf("") }
@@ -83,7 +84,7 @@ private fun Home() {
         }
     }
     LaunchedEffect(Unit) { reload() }
-    LaunchedEffect(selected) { prefs.edit().putLong("node",selected).apply() }
+    LaunchedEffect(selected) { if (selected > 0) withContext(Dispatchers.IO) { Core.setSelectedNode(selected) } }
     LaunchedEffect(session) { message = session.error }
     BackHandler(page != 0) { page = 0 }
     fun start() {
@@ -138,6 +139,23 @@ private fun Home() {
                     }
                     item { Rates(session.ready) }
                     item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("global" to "全局", "rule" to "规则", "direct" to "直连").forEach { (key, label) ->
+                                FilterChip(
+                                    selected = mode == key,
+                                    enabled = !active && !busy,
+                                    onClick = {
+                                        scope.launch {
+                                            withContext(Dispatchers.IO) { Core.setRoutingMode(key) }
+                                            mode = key
+                                        }
+                                    },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                    }
+                    item {
                         OutlinedCard(onClick = { page = 1 }) {
                             ListItem(headlineContent = { Text(current?.name ?: "选择节点") },
                                 supportingContent = { Text(current?.let { it.feed + " · " + it.protocol.uppercase() } ?: "暂无节点") },
@@ -156,8 +174,28 @@ private fun Home() {
                     items(nodes.filter { it.name.contains(filter,true) || it.feed.contains(filter,true) ||
                             it.protocol.contains(filter,true) },key = { it.id }) { node ->
                         Card(onClick = { selected = node.id; page = 0 },enabled = !active && !busy) {
-                            ListItem(headlineContent = { Text(node.name) },supportingContent = { Text(node.feed+" · "+node.protocol.uppercase()) },
-                                trailingContent = { RadioButton(selected == node.id,null) })
+                            ListItem(
+                                headlineContent = { Text(node.name) },
+                                supportingContent = {
+                                    val ms = delays[node.id]
+                                    val suffix = when {
+                                        ms == null -> ""
+                                        ms > 0 -> " · ${ms} ms"
+                                        else -> " · 超时"
+                                    }
+                                    Text(node.feed + " · " + node.protocol.uppercase() + suffix)
+                                },
+                                trailingContent = {
+                                    Row {
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                delays[node.id] = withContext(Dispatchers.IO) { Core.testDelay(node.id) }
+                                            }
+                                        }) { Text("测速") }
+                                        RadioButton(selected == node.id, null)
+                                    }
+                                }
+                            )
                         }
                     }
                 }

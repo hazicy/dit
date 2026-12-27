@@ -30,6 +30,11 @@ object Core {
 
     fun remove(id: String) = client.remove(id)
     fun refresh(id: String) = client.refresh(id)
+    fun routingMode(): String = client.routingMode()
+    fun setRoutingMode(mode: String) = client.setRoutingMode(mode)
+    fun selectedNode(): Long = client.selectedNode()
+    fun setSelectedNode(id: Long) = client.setSelectedNode(id)
+    fun testDelay(id: Long): Long = runCatching { client.testDelay(id) }.getOrDefault(-1L)
     fun addFeed(id: String, input: String) {
         if (input.startsWith("https://", true)) client.subscribe(id, input)
         else client.add(id, input)

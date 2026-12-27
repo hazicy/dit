@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  go-and-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build Mihomo & Run Go Tests
+        shell: pwsh
+        run: |
+          $env:CGO_ENABLED = '1'
+          New-Item -ItemType Directory -Force target/go | Out-Null
+          go build -tags with_gvisor -o target/go/mihomo.exe github.com/metacubex/mihomo
+          $env:DIT_ENGINE = (Resolve-Path target/go/mihomo.exe).Path
+          go test -count=1 -v ./...
+          go vet ./...
+      - name: Build Windows Client
+        shell: pwsh
+        run: |
+          $env:CGO_ENABLED = '1'
+          go build -buildmode=c-shared -o target/go/dit_ffi.dll ./bindings/ffi
+          go build -o target/go/dit.exe ./cmd/dit
+          dotnet build apps/windows/Dit.csproj -c Debug
+
+  apple:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build Mobile.xcframework & Generate Xcode Project
+        run: ./scripts/apple.sh
+      - name: Build macOS App & Network Extension
+        run: |
+          xcodebuild \
+            -project apps/apple/Dit.xcodeproj \
+            -scheme Dit \
+            -destination 'generic/platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
