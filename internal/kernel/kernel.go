@@ -8,6 +8,7 @@ import (
 // StartOptions configures how the proxy kernel starts a session.
 type StartOptions struct {
 	VPN              bool
+	DesktopTUN       bool
 	MixedPort        int
 	ControllerPort   int
 	ControllerSecret string
@@ -30,6 +31,7 @@ type Kernel interface {
 	BuildGroups(nodes []model.Node, saved map[string]string) []model.ProxyGroup
 	SelectProxy(group, name string) error
 	SetMode(mode routing.Mode) error
+	SetTUN(enabled bool) error
 }
 
 // ProfileRunner is an optional capability for kernels that can validate and run local profile files.

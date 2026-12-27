@@ -89,12 +89,20 @@ func ParseYAMLGroups(rawYAML string, saved map[string]string) []model.ProxyGroup
 }
 
 // InjectRuntime preserves a Clash/Mihomo YAML subscription's proxies, proxy-groups, and rules,
-// overriding only runtime inbound, controller, and routing mode settings.
+// overriding only runtime inbound, controller, routing mode, and TUN settings.
 func InjectRuntime(rawYAML string, route routing.Config, opts kernel.StartOptions) (string, error) {
 	var cfg map[string]any
 	if err := yaml.Unmarshal([]byte(rawYAML), &cfg); err != nil || cfg == nil {
 		return "", errors.New("invalid Clash YAML")
 	}
+	if err := applyRuntime(cfg, route, opts); err != nil {
+		return "", err
+	}
+	raw, err := yaml.Marshal(cfg)
+	return string(raw), err
+}
+
+func applyRuntime(cfg map[string]any, route routing.Config, opts kernel.StartOptions) error {
 	mixedPort := opts.MixedPort
 	if mixedPort == 0 {
 		mixedPort = 2080
@@ -122,16 +130,25 @@ func InjectRuntime(rawYAML string, route routing.Config, opts kernel.StartOption
 		}
 		cfg["tun"] = tun
 	} else {
-		delete(cfg, "tun")
 		cfg["mixed-port"] = mixedPort
+		if opts.DesktopTUN {
+			cfg["tun"] = map[string]any{
+				"enable":                true,
+				"stack":                 "mixed",
+				"auto-route":            true,
+				"auto-detect-interface": true,
+				"dns-hijack":            []string{"any:53"},
+			}
+		} else {
+			delete(cfg, "tun")
+		}
 	}
 	if opts.ControllerPort != 0 {
 		if opts.ControllerPort < 1 || opts.ControllerPort > 65535 || opts.ControllerPort == mixedPort || len(opts.ControllerSecret) < 32 {
-			return "", errors.New("invalid controller")
+			return errors.New("invalid controller")
 		}
 		cfg["external-controller"] = fmt.Sprintf("127.0.0.1:%d", opts.ControllerPort)
 		cfg["secret"] = opts.ControllerSecret
 	}
-	raw, err := yaml.Marshal(cfg)
-	return string(raw), err
+	return nil
 }

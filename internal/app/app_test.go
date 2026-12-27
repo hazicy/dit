@@ -90,8 +90,9 @@ func (s *stubKernel) Groups() ([]model.ProxyGroup, error)     { return nil, nil 
 func (s *stubKernel) BuildGroups([]model.Node, map[string]string) []model.ProxyGroup {
 	return nil
 }
-func (s *stubKernel) SelectProxy(string, string) error        { return nil }
-func (s *stubKernel) SetMode(routing.Mode) error              { return nil }
+func (s *stubKernel) SelectProxy(string, string) error { return nil }
+func (s *stubKernel) SetMode(routing.Mode) error       { return nil }
+func (s *stubKernel) SetTUN(bool) error                { return nil }
 
 func TestAppTrafficDelegation(t *testing.T) {
 	a, err := app.New(t.TempDir(), &stubKernel{stats: model.TrafficStats{Upload: 1234, Download: 5678}})

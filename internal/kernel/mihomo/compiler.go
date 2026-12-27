@@ -54,16 +54,8 @@ func CompileAll(nodes []model.Node, route routing.Config, opts kernel.StartOptio
 }
 
 func compileDocument(proxies []object, groups []object, target string, route routing.Config, opts kernel.StartOptions) (string, error) {
-	mixedPort := opts.MixedPort
-	if mixedPort == 0 {
-		mixedPort = 2080
-	}
 	rules := []string{"MATCH," + target}
-	mode := "rule"
-	switch route.Mode {
-	case routing.ModeDirect:
-		mode = "direct"
-	case routing.ModeRule:
+	if route.Mode == routing.ModeRule {
 		rules = []string{
 			"IP-CIDR,127.0.0.0/8,DIRECT",
 			"IP-CIDR,10.0.0.0/8,DIRECT",
@@ -73,37 +65,16 @@ func compileDocument(proxies []object, groups []object, target string, route rou
 		}
 	}
 	cfg := object{
-		"mode":         mode,
-		"log-level":    "info",
-		"allow-lan":    false,
-		"ipv6":         true,
-		"proxies":      proxies,
-		"rules":        rules,
-		"bind-address": "127.0.0.1",
+		"log-level": "info",
+		"ipv6":      true,
+		"proxies":   proxies,
+		"rules":     rules,
 	}
 	if len(groups) > 0 {
 		cfg["proxy-groups"] = groups
 	}
-	if opts.VPN {
-		tun := object{
-			"enable":                true,
-			"stack":                 "gvisor",
-			"auto-route":            false,
-			"auto-detect-interface": false,
-		}
-		if opts.TunFD > 0 {
-			tun["file-descriptor"] = int(opts.TunFD)
-		}
-		cfg["tun"] = tun
-	} else {
-		cfg["mixed-port"] = mixedPort
-	}
-	if opts.ControllerPort != 0 {
-		if opts.ControllerPort < 1 || opts.ControllerPort > 65535 || opts.ControllerPort == mixedPort || len(opts.ControllerSecret) < 32 {
-			return "", errors.New("invalid controller")
-		}
-		cfg["external-controller"] = fmt.Sprintf("127.0.0.1:%d", opts.ControllerPort)
-		cfg["secret"] = opts.ControllerSecret
+	if err := applyRuntime(cfg, route, opts); err != nil {
+		return "", err
 	}
 	raw, err := yaml.Marshal(cfg)
 	return string(raw), err

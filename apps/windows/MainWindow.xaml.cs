@@ -171,6 +171,30 @@ public sealed partial class MainWindow : Window
 
         var savedMode = DitCore.GetMode();
         ModePicker.SelectedItem = ModePicker.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string?)i.Tag == savedMode) ?? ModePicker.Items[0];
+        suppressingSelection = true;
+        TunToggle.IsOn = DitCore.dit_get_tun() == 1;
+        suppressingSelection = false;
+        TunToggle.Toggled += async (_, _) =>
+        {
+            if (suppressingSelection) return;
+            var on = TunToggle.IsOn;
+            try
+            {
+                await DitCore.SetTUN(on);
+                if (running)
+                {
+                    if (on) SystemProxy.Disable();
+                    else SystemProxy.Enable();
+                }
+            }
+            catch (Exception e)
+            {
+                ShowError(e.Message);
+                suppressingSelection = true;
+                TunToggle.IsOn = !on;
+                suppressingSelection = false;
+            }
+        };
         Modify("list");
     }
 
@@ -293,7 +317,7 @@ public sealed partial class MainWindow : Window
         Status.Text = "正在启动…";
         await DitCore.ConnectAll();
         if (closed) { DitCore.dit_disconnect(); return; }
-        SystemProxy.Enable();
+        if (!TunToggle.IsOn) SystemProxy.Enable();
         running = true;
         await RefreshGroups();
         timer.Start();

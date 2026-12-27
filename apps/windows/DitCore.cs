@@ -39,6 +39,12 @@ internal static class DitCore
     internal static extern int dit_disconnect();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_get_tun();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_set_tun(int enabled);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_set_mode([MarshalAs(UnmanagedType.LPUTF8Str)] string mode);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -93,6 +99,12 @@ internal static class DitCore
     {
         if (dit_select_proxy(name) != 0)
             throw new InvalidOperationException("切换节点失败");
+    });
+
+    internal static Task SetTUN(bool enabled) => Task.Run(() =>
+    {
+        if (dit_set_tun(enabled ? 1 : 0) != 0)
+            throw new InvalidOperationException("切换 TUN 模式失败（可能需要以管理员身份运行）");
     });
 
     internal static Task SetMode(string mode) => Task.Run(() =>

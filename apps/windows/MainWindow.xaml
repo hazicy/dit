@@ -90,10 +90,10 @@
         <StackPanel x:Name="SettingsPage" Visibility="Collapsed" Spacing="14">
           <TextBlock Text="设置" Style="{ThemeResource TitleTextBlockStyle}"/>
           <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
-            <StackPanel Spacing="8">
-              <TextBlock Text="本地代理与系统接管" Style="{ThemeResource SubtitleTextBlockStyle}"/>
-              <TextBlock Text="混合监听端口：127.0.0.1:2080（HTTP / SOCKS5）" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-              <TextBlock Text="连接后自动启用系统代理，断开或退出时无损还原原有系统代理设置。" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
+            <StackPanel Spacing="12">
+              <TextBlock Text="流量接管" Style="{ThemeResource SubtitleTextBlockStyle}"/>
+              <ToggleSwitch x:Name="TunToggle" Header="TUN 模式（虚拟网卡全局接管）" OnContent="开启" OffContent="关闭（使用系统代理）"/>
+              <TextBlock Text="开启 TUN 模式需要以管理员身份运行 dit；关闭时自动管理系统代理（127.0.0.1:2080），断开或退出时无损还原。" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
         </StackPanel>

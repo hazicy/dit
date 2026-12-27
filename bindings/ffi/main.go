@@ -167,6 +167,28 @@ func dit_get_mode() *C.char {
 	return C.CString(string(a.RoutingMode()))
 }
 
+//export dit_get_tun
+func dit_get_tun() C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a != nil && a.TUNEnabled() {
+		return 1
+	}
+	return 0
+}
+
+//export dit_set_tun
+func dit_set_tun(enabled C.int) C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.SetTUNEnabled(enabled != 0) != nil {
+		return -1
+	}
+	return 0
+}
+
 //export dit_selected_node
 func dit_selected_node() C.longlong {
 	mu.Lock()

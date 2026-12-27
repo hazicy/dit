@@ -225,6 +225,25 @@ func (a *App) SetSelectedNode(nodeID int64) error {
 	return a.store.SetSetting("selected_node", strconv.FormatInt(nodeID, 10))
 }
 
+func (a *App) TUNEnabled() bool {
+	val, ok, err := a.store.GetSetting("tun_enabled")
+	return err == nil && ok && val == "1"
+}
+
+func (a *App) SetTUNEnabled(enabled bool) error {
+	val := "0"
+	if enabled {
+		val = "1"
+	}
+	if err := a.store.SetSetting("tun_enabled", val); err != nil {
+		return err
+	}
+	if a.Active() {
+		return a.kernel.SetTUN(enabled)
+	}
+	return nil
+}
+
 func (a *App) TestDelay(ctx context.Context, nodeID int64) (int64, error) {
 	node, err := a.store.GetNode(nodeID)
 	if err != nil {
@@ -319,6 +338,9 @@ func (a *App) ConnectAll(opts kernel.StartOptions) error {
 	if len(nodes) == 0 {
 		return errors.New("no nodes available")
 	}
+	if !opts.VPN {
+		opts.DesktopTUN = a.TUNEnabled()
+	}
 	if !opts.VPN && opts.ControllerPort == 0 {
 		if port, secret, err := allocateController(); err == nil {
 			opts.ControllerPort = port
@@ -356,6 +378,9 @@ func (a *App) ConnectAll(opts kernel.StartOptions) error {
 }
 
 func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {
+	if !opts.VPN {
+		opts.DesktopTUN = a.TUNEnabled()
+	}
 	if !opts.VPN && opts.ControllerPort == 0 {
 		if port, secret, err := allocateController(); err == nil {
 			opts.ControllerPort = port

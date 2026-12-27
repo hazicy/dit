@@ -314,3 +314,31 @@ func (e *ProcessEngine) SetMode(mode routing.Mode) error {
 	}
 	return nil
 }
+
+func (e *ProcessEngine) SetTUN(enabled bool) error {
+	e.mu.Lock()
+	active := e.activeLocked()
+	port, secret := e.ctrlPort, e.ctrlSecret
+	e.mu.Unlock()
+	if !active || port == 0 {
+		return nil
+	}
+	body, _ := json.Marshal(map[string]any{"tun": map[string]any{"enable": enabled}})
+	req, err := http.NewRequest(http.MethodPatch, fmt.Sprintf("http://127.0.0.1:%d/configs", port), bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if secret != "" {
+		req.Header.Set("Authorization", "Bearer "+secret)
+	}
+	resp, err := controllerHTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("set tun HTTP %d", resp.StatusCode)
+	}
+	return nil
+}

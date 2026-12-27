@@ -183,3 +183,7 @@ func (e *EmbeddedEngine) SetMode(mode routing.Mode) error {
 	}
 	return nil
 }
+
+func (e *EmbeddedEngine) SetTUN(bool) error {
+	return nil
+}
