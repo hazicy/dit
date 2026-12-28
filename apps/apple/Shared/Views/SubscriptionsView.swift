@@ -31,6 +31,18 @@ struct SubscriptionsView: View {
                                 .progressViewStyle(.linear)
                         }
                     }
+                    Section("生效配置档案") {
+                        Picker("配置档案", selection: Binding(
+                            get: { store.activeProfile },
+                            set: { id in Task { await store.selectProfile(id) } }
+                        )) {
+                            Text("自动（兼容）").tag("")
+                            ForEach(store.subscriptions, id: \.self) { id in
+                                Text(id).tag(id)
+                            }
+                        }
+                        .disabled(store.busy || store.isTransitioning)
+                    }
                     Section {
                         ForEach(store.subscriptions, id: \.self) { id in
                             subscriptionRow(id)

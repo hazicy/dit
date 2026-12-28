@@ -24,6 +24,9 @@ class DitStore(
 ) {
     var nodes by mutableStateOf(emptyList<Node>())
         private set
+    var activeProfile by mutableStateOf("")
+        private set
+    val activeNodes: List<Node> get() = if (activeProfile.isEmpty()) nodes else nodes.filter { it.feed == activeProfile }
     var groups by mutableStateOf(emptyList<ProxyGroup>())
         private set
     var connections by mutableStateOf(emptyList<Connection>())
@@ -67,12 +70,16 @@ class DitStore(
                     action()
                     Triple(Core.nodes(), Core.groups(), Core.subscriptionDetails())
                 }
+                val (profile, selected) = withContext(Dispatchers.IO) {
+                    RuntimeApi.activeProfile() to Core.selectedNode()
+                }
+                if (activeProfile != profile) delays.clear()
+                activeProfile = profile
                 nodes = loadedNodes
                 groups = loadedGroups
                 subscriptionDetails = loadedDetails
-                if (nodes.none { it.id == selectedNodeId }) {
-                    setSelectedNode(nodes.firstOrNull()?.id ?: 0L)
-                }
+                selectedNodeId = selected.takeIf { id -> activeNodes.any { it.id == id } }
+                    ?: activeNodes.firstOrNull()?.id ?: 0L
                 onDone()
             } catch (e: Exception) {
                 errorMessage = e.message ?: "操作失败"
@@ -80,6 +87,14 @@ class DitStore(
                 busy = false
             }
         }
+    }
+
+    fun selectProfile(id: String) {
+        if (id == activeProfile) return
+        reload(
+            action = { RuntimeApi.selectProfile(id) },
+            onDone = { onToast(if (id.isEmpty()) "已切换为自动配置" else "已启用档案「$id」") }
+        )
     }
 
     fun setSelectedNode(id: Long) {
@@ -136,7 +151,7 @@ class DitStore(
                 }
             }.onSuccess { updated ->
                 groups = updated
-                nodes.find { it.name == proxy }?.let { setSelectedNode(it.id) }
+                activeNodes.find { it.name == proxy }?.let { setSelectedNode(it.id) }
                 onToast("已切换 $group → $proxy")
             }.onFailure {
                 errorMessage = it.message ?: "切换节点失败"
@@ -270,7 +285,7 @@ class DitStore(
                 val (res, updatedGroups) = withContext(Dispatchers.IO) {
                     Core.testGroupDelays(group.name) to Core.groups()
                 }
-                val byName = nodes.associateBy { it.name }
+                val byName = activeNodes.associateBy { it.name }
                 res.forEach { (name, ms) ->
                     byName[name]?.let { delays[it.id] = ms }
                 }

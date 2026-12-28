@@ -413,6 +413,8 @@ internal data class RtUsage(
 }
 
 internal object RuntimeApi {
+    fun activeProfile(): String = Core.call("ActiveProfile") as String
+    fun selectProfile(value: String): Boolean = Core.call("SelectProfile", value) as Boolean
     fun inspect(): RtRuntime = RtRuntime.decode(Core.call("Inspect") as JSONObject)
     fun apply(value: RtOverrides): RtRuntime = RtRuntime.decode(Core.call("Apply", value.json()) as JSONObject)
     fun health(): List<RtHealth> = (Core.call("Health") as JSONArray).let { arr -> List(arr.length()) { i -> RtHealth.decode(arr.get(i) as JSONObject) } }

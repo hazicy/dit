@@ -70,6 +70,16 @@ func InjectRuntime(rawYAML string, route routing.Config, opts kernel.StartOption
 }
 
 func applyRuntime(cfg map[string]any, route routing.Config, opts kernel.StartOptions) error {
+	if opts.IsolatedProfile {
+		// Mihomo's global store-selected cache is keyed by group name, not by
+		// subscription. Explicit profiles use Dit's scoped selection records.
+		profile, _ := cfg["profile"].(map[string]any)
+		if profile == nil {
+			profile = map[string]any{}
+		}
+		profile["store-selected"] = false
+		cfg["profile"] = profile
+	}
 	mixedPort := opts.MixedPort
 	if mixedPort == 0 {
 		mixedPort = 2080

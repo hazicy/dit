@@ -3,6 +3,7 @@ package storage
 import (
 	"database/sql"
 	"dit/internal/model"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -138,6 +139,10 @@ func (s *Store) RemoveSubscription(id string) error {
 		return errors.New("unknown subscription")
 	}
 	if _, err := tx.Exec("DELETE FROM settings WHERE key IN (?,?,?)", "usage:"+id, "clash_yaml:"+id, "pref:sub_updated:"+id); err != nil {
+		return err
+	}
+	prefix := hex.EncodeToString([]byte(id))
+	if _, err := tx.Exec("DELETE FROM settings WHERE key=? OR key LIKE ?", "profile-node:"+prefix, "profile-group:"+prefix+":%"); err != nil {
 		return err
 	}
 	return tx.Commit()

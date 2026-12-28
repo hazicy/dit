@@ -20,6 +20,7 @@ type SubscriptionService struct {
 	}
 	reload         func() error
 	logger         *diagnostics.Logger
+	profileMu      sync.Mutex
 	autoUpdateMu   sync.Mutex
 	autoUpdateStop context.CancelFunc
 	workers        sync.WaitGroup
@@ -69,6 +70,8 @@ func (a *SubscriptionService) ImportSubscription(id, body string) (int, error) {
 }
 
 func (a *SubscriptionService) saveSubscription(id, source, body, info string) (int, error) {
+	a.profileMu.Lock()
+	defer a.profileMu.Unlock()
 	nodes, err := subscription.Parse(body)
 	if err != nil {
 		return 0, err
@@ -80,6 +83,13 @@ func (a *SubscriptionService) saveSubscription(id, source, body, info string) (i
 	count, err := a.store.ReplaceWithInfo(id, source, nodes, info, yaml)
 	if err != nil {
 		return 0, err
+	}
+	active, _, err := a.store.GetSetting(activeProfileKey)
+	if err != nil {
+		return count, err
+	}
+	if active != "" && active != id {
+		return count, nil
 	}
 	return count, a.applySubscriptionChange()
 }
@@ -114,8 +124,20 @@ func (a *SubscriptionService) RefreshSubscription(id string) (int, error) {
 }
 
 func (a *SubscriptionService) RemoveSubscription(id string) error {
+	a.profileMu.Lock()
+	defer a.profileMu.Unlock()
+	active, _, err := a.store.GetSetting(activeProfileKey)
+	if err != nil {
+		return err
+	}
+	if active != "" && active == id {
+		return errors.New("switch to another profile before deleting the active profile")
+	}
 	if err := a.store.RemoveSubscription(id); err != nil {
 		return err
+	}
+	if active != "" {
+		return nil
 	}
 	return a.applySubscriptionChange()
 }

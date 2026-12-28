@@ -350,6 +350,26 @@ internal sealed class AppState
         }
     }
 
+    public async Task SelectProfile(string id)
+    {
+        if (Busy || SwitchingMode || closed || id == Subscriptions.ActiveProfile) return;
+        Busy = true;
+        NotifyState();
+        try
+        {
+            await Subscriptions.SelectProfile(id);
+            DelayTests.Reset();
+            await RefreshGroups();
+            Toast(id.Length == 0 ? "已切换为自动配置" : $"已启用档案「{id}」");
+        }
+        catch (Exception e) { EmitError(e.Message); }
+        finally
+        {
+            Busy = false;
+            NotifyState();
+        }
+    }
+
     private async Task RefreshGroups()
     {
         var snapshot = Nodes;

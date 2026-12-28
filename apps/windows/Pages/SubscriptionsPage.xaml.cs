@@ -72,6 +72,7 @@ public sealed partial class SubscriptionsPage : UserControl
 {
     private readonly AppState state = AppState.Current;
     private bool showingProviders;
+    private bool syncingProfiles;
 
     public SubscriptionsPage()
     {
@@ -174,14 +175,33 @@ public sealed partial class SubscriptionsPage : UserControl
             .GroupBy(n => n.Subscription)
             .Select(g => new SubRowItem(g.Key, g.Count(), state.Subscriptions.UpdatedAt(g.Key), state.Subscriptions.Details.TryGetValue(g.Key, out var detail) ? detail : null))
             .ToArray();
+        syncingProfiles = true;
+        try
+        {
+            var profiles = new[] { "" }.Concat(list.Select(x => x.Id)).ToArray();
+            ProfilePicker.ItemsSource = profiles.Select(id => new ComboBoxItem
+            {
+                Content = id.Length == 0 ? "自动（兼容）" : id,
+                Tag = id,
+            }).ToArray();
+            ProfilePicker.SelectedIndex = Math.Max(0, Array.IndexOf(profiles, state.Subscriptions.ActiveProfile));
+        }
+        finally { syncingProfiles = false; }
         SubsRepeater.ItemsSource = list;
         EmptySubsText.Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void ProfilePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (syncingProfiles || ProfilePicker.SelectedItem is not ComboBoxItem { Tag: string id }) return;
+        await state.SelectProfile(id);
+        RefreshRows();
     }
 
     private void Sync()
     {
         var enabled = !state.Busy && !state.SwitchingMode;
-        SubscriptionList.IsEnabled = AddSubButton.IsEnabled = enabled;
+        SubscriptionList.IsEnabled = AddSubButton.IsEnabled = ProfilePicker.IsEnabled = enabled;
         RefreshAllButton.IsEnabled = enabled && state.Subscriptions.Details.Count > 0;
         UpdateProgress.IsIndeterminate = state.UpdatingSubscriptions;
         UpdateProgress.Visibility = state.UpdatingSubscriptions ? Visibility.Visible : Visibility.Collapsed;

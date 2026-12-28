@@ -7,11 +7,12 @@ import (
 
 // StartOptions configures how the proxy kernel starts a session.
 type StartOptions struct {
-	VPN        bool
-	DesktopTUN bool
-	AllowLAN   bool
-	MixedPort  int
-	TunFD      int32
+	VPN             bool
+	DesktopTUN      bool
+	AllowLAN        bool
+	MixedPort       int
+	TunFD           int32
+	IsolatedProfile bool // Dit persists group choices per profile, not the kernel-wide cache
 }
 
 type Kernel interface {

@@ -173,6 +173,8 @@ internal sealed record RtUsage(
 
 internal static class RuntimeApi
 {
+    internal static Task<string> ActiveProfile() => DitCore.Call<string>("ActiveProfile");
+    internal static Task<bool> SelectProfile(string value) => DitCore.Call<bool>("SelectProfile", value);
     internal static Task<RtRuntime> Inspect() => DitCore.Call<RtRuntime>("Inspect");
     internal static Task<RtRuntime> Apply(RtOverrides value) => DitCore.Call<RtRuntime>("Apply", value);
     internal static Task<RtHealth[]> Health() => DitCore.Call<RtHealth[]>("Health");

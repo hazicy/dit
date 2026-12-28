@@ -356,6 +356,8 @@ struct RtUsage: Codable, Sendable {
 }
 
 extension CoreStore {
+    func apiActiveProfile() async throws -> String { try await runtimeCall("ActiveProfile") }
+    func apiSelectProfile(_ value: String) async throws -> Bool { try await runtimeCall("SelectProfile", value) }
     func apiInspect() async throws -> RtRuntime { try await runtimeCall("Inspect") }
     func apiApply(_ value: RtOverrides) async throws -> RtRuntime { try await runtimeCall("Apply", value) }
     func apiHealth() async throws -> [RtHealth] { try await runtimeCall("Health") }

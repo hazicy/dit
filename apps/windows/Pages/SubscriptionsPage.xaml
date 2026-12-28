@@ -13,6 +13,8 @@
         <Grid Margin="0,0,12,0">
             <TextBlock Text="订阅" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
             <StackPanel x:Name="SubActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center">
+                <ComboBox x:Name="ProfilePicker" Header="生效配置档案" MinWidth="140" MaxWidth="230"
+                          SelectionChanged="ProfilePicker_SelectionChanged" AutomationProperties.Name="生效配置档案"/>
                 <SplitButton x:Name="RefreshAllButton" FontSize="12" MinHeight="32" ToolTipService.ToolTip="点击立即更新全部订阅，下拉设置自动更新频率">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE145;" FontSize="13"/>

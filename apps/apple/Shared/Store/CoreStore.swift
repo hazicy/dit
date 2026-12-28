@@ -15,6 +15,10 @@ final class CoreStore {
 
     var selectedTab: NavTab = .dashboard
     var nodes: [Node] = []
+    var activeProfile = ""
+    var activeNodes: [Node] {
+        activeProfile.isEmpty ? nodes : nodes.filter { $0.subscription == activeProfile }
+    }
     var groups: [ProxyGroup] = []
     var connections: [Connection] = []
     var subscriptionDetails: [String: SubscriptionDetail] = [:]
@@ -80,10 +84,10 @@ final class CoreStore {
         if isConnected {
             return "已运行 \(traffic.duration) · 累计 \(traffic.totalTraffic)"
         }
-        if nodes.isEmpty {
+        if activeNodes.isEmpty {
             return "请先在「订阅」页添加订阅"
         }
-        return "共 \(nodes.count) 个节点 · \(routingMode.title)模式"
+        return "共 \(activeNodes.count) 个节点 · \(routingMode.title)模式"
     }
 
     var subscriptions: [String] {
@@ -95,7 +99,7 @@ final class CoreStore {
     }
 
     func node(named name: String) -> Node? {
-        nodes.first { $0.name == name }
+        activeNodes.first { $0.name == name }
     }
 
     func delay(forProxy name: String, in group: ProxyGroup) -> Int64? {
@@ -153,11 +157,22 @@ final class CoreStore {
     func reloadNodes() async throws {
         let list = try await apiNodes()
         nodes = list.map { Node(id: $0.id, name: $0.name, subscription: $0.subscription, protocolName: $0.protocolName) }
-        if selectedNodeID == nil || !nodes.contains(where: { $0.id == selectedNodeID }) {
-            selectedNodeID = nodes.first?.id
-        }
+        let profile = try await apiActiveProfile()
+        if profile != activeProfile { delays.removeAll() }
+        activeProfile = profile
+        let selected = try await apiSelectedNode()
+        selectedNodeID = activeNodes.contains(where: { $0.id == selected }) ? selected : activeNodes.first?.id
         reloadGroups()
         reloadSubscriptionDetails()
+    }
+
+    func selectProfile(_ id: String) async {
+        guard id != activeProfile else { return }
+        await perform {
+            _ = try await self.apiSelectProfile(id)
+            try await self.reloadNodes()
+            self.showToast(id.isEmpty ? "已切换为自动配置" : "已启用档案「\(id)」")
+        }
     }
 
     func reloadSubscriptionDetails() {
