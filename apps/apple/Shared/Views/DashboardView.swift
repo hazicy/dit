@@ -20,10 +20,6 @@ struct DashboardView: View {
                 }
                 .pickerStyle(.segmented)
                 .disabled(store.busy)
-
-                Text(store.routingMode.hint)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
 
             Section("流量接管") {

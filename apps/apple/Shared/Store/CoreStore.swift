@@ -28,7 +28,11 @@ final class CoreStore {
     var autoUpdateHours: Int = 0
     var launchAtLogin: Bool = false
     var tunEnabled: Bool = false
+    #if os(macOS)
+    var systemProxyEnabled: Bool = true
+    #else
     var systemProxyEnabled: Bool = false
+    #endif
     var localRunning: Bool = false
     var localConnecting: Bool = false
     var delays: [Int64: Int64] = [:]
