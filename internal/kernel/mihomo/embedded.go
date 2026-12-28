@@ -6,6 +6,7 @@ import (
 	"dit/internal/routing"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"sync"
 
 	"github.com/metacubex/mihomo/adapter"
@@ -264,6 +265,78 @@ func closeGroupConnections(group string) {
 		}
 		return true
 	})
+}
+
+func (e *EmbeddedEngine) Connections() ([]model.Connection, error) {
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return nil, nil
+	}
+	snap := statistic.DefaultManager.Snapshot()
+	if snap == nil {
+		return nil, nil
+	}
+	out := make([]model.Connection, 0, len(snap.Connections))
+	for _, c := range snap.Connections {
+		if c == nil {
+			continue
+		}
+		host := c.Metadata.Host
+		if host == "" {
+			host = c.Metadata.DstIP.String()
+		}
+		if c.Metadata.DstPort != 0 {
+			host = host + ":" + strconv.Itoa(int(c.Metadata.DstPort))
+		}
+		rule := c.Rule
+		if c.RulePayload != "" {
+			rule = rule + "(" + c.RulePayload + ")"
+		}
+		out = append(out, model.Connection{
+			ID:       c.UUID.String(),
+			Host:     host,
+			Network:  c.Metadata.NetWork.String(),
+			Rule:     rule,
+			Chains:   c.Chain,
+			Upload:   c.UploadTotal.Load(),
+			Download: c.DownloadTotal.Load(),
+			Start:    c.Start.Unix(),
+		})
+	}
+	return out, nil
+}
+
+func (e *EmbeddedEngine) CloseConnection(id string) error {
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active || id == "" {
+		return nil
+	}
+	statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
+		if info := c.Info(); info != nil && info.UUID.String() == id {
+			_ = c.Close()
+			return false
+		}
+		return true
+	})
+	return nil
+}
+
+func (e *EmbeddedEngine) CloseAllConnections() error {
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return nil
+	}
+	statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
+		_ = c.Close()
+		return true
+	})
+	return nil
 }
 
 func (e *EmbeddedEngine) SetMode(mode routing.Mode) error {

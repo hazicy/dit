@@ -3,6 +3,7 @@ import Foundation
 enum NavTab: String, CaseIterable, Identifiable {
     case dashboard = "概览"
     case proxies = "代理"
+    case connections = "连接"
     case subscriptions = "订阅"
     case settings = "设置"
 
@@ -12,6 +13,7 @@ enum NavTab: String, CaseIterable, Identifiable {
         switch self {
         case .dashboard: "lucide-house"
         case .proxies: "lucide-globe"
+        case .connections: "lucide-activity"
         case .subscriptions: "lucide-library"
         case .settings: "lucide-settings"
         }
@@ -170,6 +172,21 @@ struct SubscriptionDetail: Hashable, Decodable {
             parts.append("到期 \(Self.expireFormatter.string(from: date))")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+struct Connection: Identifiable, Hashable, Decodable {
+    let id: String
+    let host: String
+    let network: String
+    let rule: String
+    let chains: [String]
+    let upload: Int64
+    let download: Int64
+    let start: Int64
+
+    var chainSummary: String {
+        chains.reversed().joined(separator: " → ")
     }
 }
 

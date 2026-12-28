@@ -98,3 +98,14 @@ type ProxyGroup struct {
 	MemberTypes  map[string]string `json:"member_types,omitempty"`
 	MemberDelays map[string]int64  `json:"member_delays,omitempty"`
 }
+
+type Connection struct {
+	ID       string   `json:"id"`
+	Host     string   `json:"host"`
+	Network  string   `json:"network"`
+	Rule     string   `json:"rule"`
+	Chains   []string `json:"chains"`
+	Upload   int64    `json:"upload"`
+	Download int64    `json:"download"`
+	Start    int64    `json:"start"`
+}

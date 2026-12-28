@@ -163,6 +163,42 @@ func (a *App) Groups() ([]model.ProxyGroup, error) {
 	return a.kernel.Groups()
 }
 
+type connectionManager interface {
+	Connections() ([]model.Connection, error)
+	CloseConnection(id string) error
+	CloseAllConnections() error
+}
+
+func (a *App) Connections() ([]model.Connection, error) {
+	if !a.Active() {
+		return nil, nil
+	}
+	if cm, ok := a.kernel.(connectionManager); ok {
+		return cm.Connections()
+	}
+	return nil, nil
+}
+
+func (a *App) CloseConnection(id string) error {
+	if !a.Active() {
+		return nil
+	}
+	if cm, ok := a.kernel.(connectionManager); ok {
+		return cm.CloseConnection(id)
+	}
+	return nil
+}
+
+func (a *App) CloseAllConnections() error {
+	if !a.Active() {
+		return nil
+	}
+	if cm, ok := a.kernel.(connectionManager); ok {
+		return cm.CloseAllConnections()
+	}
+	return nil
+}
+
 func (a *App) SelectGroupProxy(group, name string) error {
 	if group == "" || name == "" {
 		return errors.New("invalid proxy selection")

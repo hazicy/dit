@@ -16,6 +16,7 @@ final class CoreStore {
     var selectedTab: NavTab = .dashboard
     var nodes: [Node] = []
     var groups: [ProxyGroup] = []
+    var connections: [Connection] = []
     var subscriptionDetails: [String: SubscriptionDetail] = [:]
     var logs: [LogEntry] = []
     var selectedNodeID: Int64? {
@@ -191,6 +192,30 @@ final class CoreStore {
            let decoded = try? JSONDecoder().decode([ProxyGroup].self, from: data) {
             groups = decoded
         }
+    }
+
+    func reloadConnections() async {
+        guard let client else { return }
+        let decoded: [Connection]? = await Task.detached(priority: .utility) {
+            var err: NSError?
+            let json = client.connectionsJSON(&err)
+            guard err == nil, let data = json.data(using: .utf8) else { return nil }
+            return try? JSONDecoder().decode([Connection].self, from: data).sorted { $0.start > $1.start }
+        }.value
+        if let decoded {
+            connections = decoded
+        }
+    }
+
+    func closeConnection(_ id: String) {
+        try? client?.closeConnection(id)
+        Task { await reloadConnections() }
+    }
+
+    func closeAllConnections() {
+        try? client?.closeAllConnections()
+        Task { await reloadConnections() }
+        showToast("已断开全部连接")
     }
 
     func selectGroupProxy(_ group: String, name: String) {

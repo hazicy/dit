@@ -131,6 +131,26 @@ func (c *Client) GroupsJSON() (string, error) {
 	return string(raw), err
 }
 
+func (c *Client) ConnectionsJSON() (string, error) {
+	conns, err := c.app.Connections()
+	if err != nil {
+		return "[]", err
+	}
+	if conns == nil {
+		return "[]", nil
+	}
+	raw, err := json.Marshal(conns)
+	return string(raw), err
+}
+
+func (c *Client) CloseConnection(id string) error {
+	return c.app.CloseConnection(id)
+}
+
+func (c *Client) CloseAllConnections() error {
+	return c.app.CloseAllConnections()
+}
+
 func (c *Client) SelectGroupProxy(group, name string) error {
 	return c.app.SelectGroupProxy(group, name)
 }

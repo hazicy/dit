@@ -59,6 +59,7 @@ struct MainView: View {
         switch tab {
         case .dashboard: DashboardView(store: store)
         case .proxies: ProxiesView(store: store)
+        case .connections: ConnectionsView(store: store)
         case .subscriptions: SubscriptionsView(store: store)
         case .settings: SettingsView(store: store)
         }
