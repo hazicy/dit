@@ -181,7 +181,7 @@ public sealed partial class SubscriptionsPage : UserControl
     private void Sync()
     {
         var enabled = !state.Busy && !state.SwitchingMode;
-        SubscriptionList.IsEnabled = AddSubButton.IsEnabled = AutoUpdateButton.IsEnabled = enabled;
+        SubscriptionList.IsEnabled = AddSubButton.IsEnabled = enabled;
         RefreshAllButton.IsEnabled = enabled && state.Subscriptions.Details.Count > 0;
         UpdateProgress.IsIndeterminate = state.UpdatingSubscriptions;
         UpdateProgress.Visibility = state.UpdatingSubscriptions ? Visibility.Visible : Visibility.Collapsed;
@@ -192,7 +192,7 @@ public sealed partial class SubscriptionsPage : UserControl
     private void SyncAutoUpdate()
     {
         var hours = DitCore.GetAutoUpdateHours();
-        AutoUpdateLabel.Text = hours > 0 ? $"每 {hours}h" : "自动更新";
+        AutoUpdateLabel.Text = hours > 0 ? $"全部更新 · 每{hours}h" : "全部更新";
         foreach (var obj in AutoUpdateFlyout.Items)
         {
             if (obj is RadioMenuFlyoutItem item)

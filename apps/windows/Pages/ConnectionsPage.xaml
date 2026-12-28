@@ -3,51 +3,61 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Dit.Controls">
-    <Grid RowSpacing="18">
+    <Grid RowSpacing="12">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
+        <!-- Row 1: 标题 + 计数 + 搜索 -->
         <Grid ColumnSpacing="8" Margin="0,0,12,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <TextBlock Text="连接" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
-                <SelectorBar x:Name="ConnSelector" VerticalAlignment="Center">
-                    <SelectorBarItem x:Name="TabActive" Text="活跃连接" IsSelected="True"/>
-                    <SelectorBarItem x:Name="TabTraffic" Text="流量统计"/>
-                </SelectorBar>
                 <Border x:Name="CountBadge" Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" MinHeight="22" Padding="7,3" VerticalAlignment="Center" Visibility="Collapsed">
                     <TextBlock x:Name="CountText" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center" TextLineBounds="Tight"/>
                 </Border>
             </StackPanel>
+            <controls:SearchToggle x:Name="SearchBox" Grid.Column="2" PlaceholderText="搜索域名、规则或节点"/>
+        </Grid>
 
-            <StackPanel x:Name="ActiveActions" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <controls:SearchToggle x:Name="SearchBox" PlaceholderText="搜索域名、规则或节点"/>
-                <ToggleButton x:Name="PauseButton" Content="暂停" FontSize="12" MinHeight="32" ToolTipService.ToolTip="暂停 / 恢复实时刷新"/>
-                <Button x:Name="CloseAllButton" Click="CloseAll_Click" FontSize="12" MinHeight="32" ToolTipService.ToolTip="断开全部活跃连接" Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE18E;" FontSize="13"/>
-                        <TextBlock Text="断开全部" VerticalAlignment="Center" TextLineBounds="Tight"/>
-                    </StackPanel>
-                </Button>
-            </StackPanel>
+        <!-- Row 2: 分段切换 + 操作栏 -->
+        <Grid Grid.Row="1" ColumnSpacing="8" Margin="0,0,12,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <SelectorBar x:Name="ConnSelector" Margin="-8,0,0,0" VerticalAlignment="Center">
+                <SelectorBarItem x:Name="TabActive" Text="活跃连接" IsSelected="True"/>
+                <SelectorBarItem x:Name="TabTraffic" Text="流量统计"/>
+            </SelectorBar>
+
+            <CommandBar x:Name="ActiveActions" Grid.Column="2" Background="Transparent" DefaultLabelPosition="Right" IsOpen="False" VerticalAlignment="Center">
+                <AppBarToggleButton x:Name="PauseButton" Label="暂停" ToolTipService.ToolTip="暂停 / 恢复实时刷新">
+                    <AppBarToggleButton.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE132;"/></AppBarToggleButton.Icon>
+                </AppBarToggleButton>
+                <AppBarButton x:Name="CloseAllButton" Label="断开全部" Click="CloseAll_Click" ToolTipService.ToolTip="断开全部活跃连接" Visibility="Collapsed">
+                    <AppBarButton.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE18E;"/></AppBarButton.Icon>
+                </AppBarButton>
+            </CommandBar>
 
             <StackPanel x:Name="TrafficActions" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Visibility="Collapsed">
-                <ToggleButton x:Name="TrafficLiveBtn" Content="实时" IsChecked="True" MinHeight="{StaticResource ControlHeightCompact}"/>
-                <ToggleButton x:Name="TrafficTodayBtn" Content="今日" MinHeight="{StaticResource ControlHeightCompact}"/>
-                <ToggleButton x:Name="TrafficMonthBtn" Content="本月" MinHeight="{StaticResource ControlHeightCompact}"/>
-                <TextBox x:Name="PeriodInput" Width="116" PlaceholderText="yyyy-MM-dd" VerticalAlignment="Center"/>
-                <Button x:Name="QueryPeriodBtn" Content="查询" MinHeight="{StaticResource ControlHeightCompact}"/>
+                <ToggleButton x:Name="TrafficLiveBtn" Content="实时" IsChecked="True" Style="{StaticResource DitToolbarToggleStyle}"/>
+                <ToggleButton x:Name="TrafficTodayBtn" Content="今日" Style="{StaticResource DitToolbarToggleStyle}"/>
+                <ToggleButton x:Name="TrafficMonthBtn" Content="本月" Style="{StaticResource DitToolbarToggleStyle}"/>
+                <TextBox x:Name="PeriodInput" Width="112" PlaceholderText="yyyy-MM-dd" FontSize="12" VerticalAlignment="Center"/>
+                <Button x:Name="QueryPeriodBtn" Content="查询" Style="{StaticResource DitToolbarButtonStyle}"/>
             </StackPanel>
         </Grid>
 
         <!-- 活跃连接视图 -->
-        <ScrollViewer x:Name="ActiveView" Grid.Row="1">
+        <ScrollViewer x:Name="ActiveView" Grid.Row="2">
             <Grid>
                 <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
                     <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE038;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
@@ -111,7 +121,7 @@
         </ScrollViewer>
 
         <!-- 流量统计视图 -->
-        <Grid x:Name="TrafficView" Grid.Row="1" RowSpacing="10" Visibility="Collapsed">
+        <Grid x:Name="TrafficView" Grid.Row="2" RowSpacing="10" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>

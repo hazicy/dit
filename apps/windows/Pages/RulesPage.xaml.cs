@@ -18,11 +18,7 @@ public sealed partial class RulesPage : UserControl
         InitializeComponent();
         SearchBox.TextChanged += _ => Render();
         RefreshButton.Click += async (_, _) => await ReloadAsync();
-        MatchInput.KeyDown += async (_, e) =>
-        {
-            if (e.Key == Windows.System.VirtualKey.Enter) await RunMatchAsync();
-        };
-        MatchButton.Click += async (_, _) => await RunMatchAsync();
+        MatchInput.QuerySubmitted += async (_, _) => await RunMatchAsync();
         state.StateChanged += async () =>
         {
             if (Visibility == Visibility.Visible) await ReloadAsync();
@@ -93,7 +89,7 @@ public sealed partial class RulesPage : UserControl
     {
         var target = MatchInput.Text.Trim();
         if (string.IsNullOrEmpty(target)) return;
-        MatchButton.IsEnabled = false;
+        MatchInput.IsEnabled = false;
         MatchResultBar.Visibility = Visibility.Collapsed;
         MatchResultText.Visibility = Visibility.Visible;
         MatchResultText.Text = "匹配中…";
@@ -108,6 +104,6 @@ public sealed partial class RulesPage : UserControl
             MatchResultBar.Visibility = Visibility.Visible;
         }
         catch (Exception ex) { MatchResultText.Text = ex.Message; }
-        finally { MatchButton.IsEnabled = true; }
+        finally { MatchInput.IsEnabled = true; }
     }
 }

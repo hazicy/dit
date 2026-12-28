@@ -226,14 +226,7 @@
 
                             <StackPanel Spacing="6">
                                 <TextBlock Text="DNS 解析 / FakeIP 反查" Style="{StaticResource DitCaptionStyle}"/>
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="DnsLookupInput" PlaceholderText="输入域名（如 example.com）或 FakeIP 地址"/>
-                                    <Button x:Name="DnsLookupButton" Grid.Column="1" Content="查询" MinHeight="{StaticResource ControlHeightCompact}"/>
-                                </Grid>
+                                <AutoSuggestBox x:Name="DnsLookupInput" QueryIcon="Find" PlaceholderText="输入域名（如 example.com）或 FakeIP 地址，按 Enter 查询"/>
                                 <TextBlock x:Name="DnsLookupResult" Visibility="Collapsed" TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource DitCaptionStyle}"/>
                             </StackPanel>
                         </StackPanel>

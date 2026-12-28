@@ -44,6 +44,9 @@
                 <NavigationViewItem Content="代理" Tag="Proxies">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0E8;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="订阅" Tag="Subscriptions">
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE100;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="连接" Tag="Connections">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE038;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
@@ -52,9 +55,6 @@
                 </NavigationViewItem>
                 <NavigationViewItem Content="日志" Tag="Logs">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0CC;"/></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="订阅" Tag="Subscriptions">
-                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE100;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 

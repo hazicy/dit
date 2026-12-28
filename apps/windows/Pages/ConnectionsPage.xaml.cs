@@ -85,7 +85,7 @@ public sealed partial class ConnectionsPage : UserControl
         PauseButton.Click += async (_, _) =>
         {
             paused = PauseButton.IsChecked == true;
-            PauseButton.Content = paused ? "继续" : "暂停";
+            PauseButton.Label = paused ? "继续" : "暂停";
             if (!paused && Visibility == Visibility.Visible && !showingTraffic)
                 await state.ReloadConnections();
         };
@@ -116,6 +116,7 @@ public sealed partial class ConnectionsPage : UserControl
         showingTraffic = traffic;
         ActiveView.Visibility = traffic ? Visibility.Collapsed : Visibility.Visible;
         ActiveActions.Visibility = traffic ? Visibility.Collapsed : Visibility.Visible;
+        SearchBox.Visibility = traffic ? Visibility.Collapsed : Visibility.Visible;
         CountBadge.Visibility = !traffic && state.Connections.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         TrafficView.Visibility = traffic ? Visibility.Visible : Visibility.Collapsed;
         TrafficActions.Visibility = traffic ? Visibility.Visible : Visibility.Collapsed;

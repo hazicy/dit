@@ -2,48 +2,49 @@
     x:Class="Dit.Pages.SubscriptionsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid RowSpacing="18">
+    <Grid RowSpacing="12">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
+        <!-- Row 1: 标题 + 主操作 -->
         <Grid Margin="0,0,12,0">
-            <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                <TextBlock Text="订阅" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
-                <SelectorBar x:Name="SubSelector" VerticalAlignment="Center">
-                    <SelectorBarItem x:Name="TabSubs" Text="订阅源" IsSelected="True"/>
-                    <SelectorBarItem x:Name="TabProviders" Text="外部提供者"/>
-                </SelectorBar>
-            </StackPanel>
-            <StackPanel x:Name="SubActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                <Button x:Name="AutoUpdateButton" MinHeight="{StaticResource ControlHeightStandard}" ToolTipService.ToolTip="设置远程订阅自动更新频率">
+            <TextBlock Text="订阅" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
+            <StackPanel x:Name="SubActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center">
+                <SplitButton x:Name="RefreshAllButton" FontSize="12" MinHeight="32" ToolTipService.ToolTip="点击立即更新全部订阅，下拉设置自动更新频率">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE145;" FontSize="13"/>
-                        <TextBlock x:Name="AutoUpdateLabel" Text="自动更新" VerticalAlignment="Center" TextLineBounds="Tight"/>
+                        <TextBlock x:Name="AutoUpdateLabel" Text="全部更新" VerticalAlignment="Center" TextLineBounds="Tight"/>
                     </StackPanel>
-                    <Button.Flyout>
+                    <SplitButton.Flyout>
                         <MenuFlyout x:Name="AutoUpdateFlyout">
-                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="关闭" Tag="0" Click="AutoUpdate_Click"/>
-                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 6 小时" Tag="6" Click="AutoUpdate_Click"/>
-                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 12 小时" Tag="12" Click="AutoUpdate_Click"/>
-                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 24 小时" Tag="24" Click="AutoUpdate_Click"/>
+                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="关闭自动更新" Tag="0" Click="AutoUpdate_Click"/>
+                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 6 小时自动更新" Tag="6" Click="AutoUpdate_Click"/>
+                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 12 小时自动更新" Tag="12" Click="AutoUpdate_Click"/>
+                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 24 小时自动更新" Tag="24" Click="AutoUpdate_Click"/>
                         </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
-                <Button x:Name="RefreshAllButton" Content="全部更新" MinHeight="{StaticResource ControlHeightStandard}"/>
-                <Button x:Name="AddSubButton" Content="添加订阅" Style="{StaticResource AccentButtonStyle}" MinHeight="{StaticResource ControlHeightStandard}"/>
+                    </SplitButton.Flyout>
+                </SplitButton>
+                <Button x:Name="AddSubButton" Content="添加订阅" Style="{StaticResource AccentButtonStyle}" FontSize="12" MinHeight="32" Padding="12,0"/>
             </StackPanel>
-            <StackPanel x:Name="ProviderActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Visibility="Collapsed">
-                <Button x:Name="RefreshProvidersButton" Content="刷新列表" MinHeight="{StaticResource ControlHeightStandard}"/>
-                <Button x:Name="UpdateAllProvidersButton" Content="更新全部" Style="{StaticResource AccentButtonStyle}" MinHeight="{StaticResource ControlHeightStandard}"/>
+            <StackPanel x:Name="ProviderActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center" Visibility="Collapsed">
+                <Button x:Name="RefreshProvidersButton" Content="刷新列表" Style="{StaticResource DitToolbarButtonStyle}"/>
+                <Button x:Name="UpdateAllProvidersButton" Content="更新全部" Style="{StaticResource AccentButtonStyle}" FontSize="12" MinHeight="32" Padding="12,0"/>
             </StackPanel>
         </Grid>
 
-        <ProgressBar x:Name="UpdateProgress" VerticalAlignment="Bottom" Margin="0,0,12,-12" Visibility="Collapsed"/>
+        <!-- Row 2: 分段切换 -->
+        <SelectorBar x:Name="SubSelector" Grid.Row="1" HorizontalAlignment="Left" Margin="-8,0,0,0">
+            <SelectorBarItem x:Name="TabSubs" Text="订阅源" IsSelected="True"/>
+            <SelectorBarItem x:Name="TabProviders" Text="外部提供者"/>
+        </SelectorBar>
+
+        <ProgressBar x:Name="UpdateProgress" Grid.Row="1" VerticalAlignment="Bottom" Margin="0,0,12,-6" Visibility="Collapsed"/>
 
         <!-- 订阅源列表 -->
-        <ScrollViewer x:Name="SubscriptionList" Grid.Row="1">
+        <ScrollViewer x:Name="SubscriptionList" Grid.Row="2">
             <Grid>
                 <StackPanel x:Name="EmptySubsText" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
                     <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE102;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
@@ -95,7 +96,7 @@
         </ScrollViewer>
 
         <!-- 外部提供者列表 -->
-        <ScrollViewer x:Name="ProvidersList" Grid.Row="1" Visibility="Collapsed">
+        <ScrollViewer x:Name="ProvidersList" Grid.Row="2" Visibility="Collapsed">
             <Grid>
                 <StackPanel x:Name="EmptyProvidersText" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
                     <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE102;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>

@@ -116,11 +116,7 @@ public sealed partial class SettingsPage : UserControl
             await ApplyOverride(new RtOverrides(Servers: servers), "上游 DNS 已更新");
         };
 
-        DnsLookupInput.KeyDown += async (_, e) =>
-        {
-            if (e.Key == Windows.System.VirtualKey.Enter) await RunDnsLookupAsync();
-        };
-        DnsLookupButton.Click += async (_, _) => await RunDnsLookupAsync();
+        DnsLookupInput.QuerySubmitted += async (_, _) => await RunDnsLookupAsync();
 
         FlushDnsButton.Click += async (_, _) => await RunAction(FlushDnsButton, () => RuntimeApi.ClearDNS(), "已清空 DNS 缓存");
         ClearFakeIpButton.Click += async (_, _) => await RunAction(ClearFakeIpButton, () => RuntimeApi.ClearFakeIP(), "已清空 FakeIP 映射");
@@ -237,7 +233,7 @@ public sealed partial class SettingsPage : UserControl
     {
         var query = DnsLookupInput.Text.Trim();
         if (string.IsNullOrEmpty(query)) return;
-        DnsLookupButton.IsEnabled = false;
+        DnsLookupInput.IsEnabled = false;
         DnsLookupResult.Visibility = Visibility.Visible;
         DnsLookupResult.Text = "查询中…";
         try
@@ -247,6 +243,6 @@ public sealed partial class SettingsPage : UserControl
                 : string.Join("\n", (await RuntimeApi.Resolve(query)).Select(a => $"{a.Kind}  {a.Result} · {a.Millis} ms"));
         }
         catch (Exception ex) { DnsLookupResult.Text = ex.Message; }
-        finally { DnsLookupButton.IsEnabled = true; }
+        finally { DnsLookupInput.IsEnabled = true; }
     }
 }
