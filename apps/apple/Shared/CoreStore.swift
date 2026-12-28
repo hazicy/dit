@@ -83,7 +83,9 @@ final class CoreStore {
 
     func reloadGroups() {
         guard let client else { return }
-        if let json = try? client.groupsJSON(),
+        var err: NSError?
+        let json = client.groupsJSON(&err)
+        if err == nil,
            let data = json.data(using: .utf8),
            let decoded = try? JSONDecoder().decode([ProxyGroup].self, from: data) {
             groups = decoded
@@ -104,7 +106,7 @@ final class CoreStore {
 
     func addFeed(id: String, input: String) async {
         await perform {
-            guard let client else { return }
+            guard let client = self.client else { return }
             let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
             let lower = trimmed.lowercased()
             if lower.hasPrefix("https://") || lower.hasPrefix("http://") {
@@ -146,7 +148,9 @@ final class CoreStore {
     func testAllDelays() async {
         guard let client else { return }
         let json: String = await Task.detached {
-            (try? client.testAllDelaysJSON()) ?? "{}"
+            var err: NSError?
+            let res = client.testAllDelaysJSON(&err)
+            return err == nil ? res : "{}"
         }.value
         if let data = json.data(using: .utf8),
            let raw = try? JSONSerialization.jsonObject(with: data) as? [String: NSNumber] {

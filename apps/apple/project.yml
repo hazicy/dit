@@ -18,10 +18,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.dit.client
         SWIFT_VERSION: "5.10"
         GENERATE_INFOPLIST_FILE: YES
+        OTHER_LDFLAGS: ["$(inherited)", "-lresolv"]
     dependencies:
       - framework: Frameworks/Mobile.xcframework
         embed: false
-      - target: TunnelExtension
+      - target: TunnelExtension_${platform}
         embed: true
 
   TunnelExtension:
@@ -37,6 +38,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.dit.client.tunnel
         SWIFT_VERSION: "5.10"
+        OTHER_LDFLAGS: ["$(inherited)", "-lresolv"]
     dependencies:
       - framework: Frameworks/Mobile.xcframework
         embed: false
