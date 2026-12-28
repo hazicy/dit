@@ -20,21 +20,19 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
-      - name: Build Mihomo & Run Go Tests
+      - name: Run Go Tests
         shell: pwsh
         run: |
           $env:CGO_ENABLED = '1'
           New-Item -ItemType Directory -Force target/go | Out-Null
-          go build -tags with_gvisor -o target/go/mihomo.exe github.com/metacubex/mihomo
-          $env:DIT_ENGINE = (Resolve-Path target/go/mihomo.exe).Path
-          go test -count=1 -v ./...
-          go vet ./...
+          go test -tags with_gvisor -count=1 -v ./...
+          go vet -tags with_gvisor ./...
       - name: Build Windows Client
         shell: pwsh
         run: |
           $env:CGO_ENABLED = '1'
-          go build -buildmode=c-shared -o target/go/dit_ffi.dll ./bindings/ffi
-          go build -o target/go/dit.exe ./cmd/dit
+          go build -tags with_gvisor -buildmode=c-shared -o target/go/dit_ffi.dll ./bindings/ffi
+          go build -tags with_gvisor -o target/go/dit.exe ./cmd/dit
           dotnet build apps/windows/Dit.csproj -c Debug
 
   apple:

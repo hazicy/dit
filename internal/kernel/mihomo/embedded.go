@@ -13,11 +13,12 @@ import (
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub"
 	"github.com/metacubex/mihomo/hub/executor"
+	"github.com/metacubex/mihomo/listener"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
-// EmbeddedEngine runs mihomo in-process (mobile platforms).
+// EmbeddedEngine runs mihomo in-process across all platforms.
 type EmbeddedEngine struct {
 	Root   string
 	mu     sync.Mutex
@@ -383,6 +384,25 @@ func (e *EmbeddedEngine) SetMode(mode routing.Mode) error {
 	return nil
 }
 
-func (e *EmbeddedEngine) SetTUN(bool) error {
+func (e *EmbeddedEngine) SetTUN(enabled bool) error {
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return nil
+	}
+	tunConf := listener.LastTunConf
+	tunConf.Enable = enabled
+	if enabled {
+		if tunConf.Stack == 0 {
+			tunConf.Stack = constant.TunMixed
+		}
+		tunConf.AutoRoute = true
+		tunConf.AutoDetectInterface = true
+		if len(tunConf.DNSHijack) == 0 {
+			tunConf.DNSHijack = []string{"any:53"}
+		}
+	}
+	listener.ReCreateTun(tunConf, tunnel.Tunnel)
 	return nil
 }

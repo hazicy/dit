@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +59,7 @@ fun ProxiesScreen(
     testingGroups: Set<String>,
     isTestingAll: Boolean,
     onSelectProxy: (group: String, proxy: String) -> Unit,
+    onUnfixGroup: (group: String) -> Unit,
     onTestAll: () -> Unit,
     onTestGroup: (ProxyGroup) -> Unit,
     onTestNode: (Long) -> Unit,
@@ -215,6 +217,7 @@ fun ProxiesScreen(
                         },
                         onTestGroup = { onTestGroup(group) },
                         onSelectProxy = { name -> onSelectProxy(group.name, name) },
+                        onUnfixGroup = { onUnfixGroup(group.name) },
                         onTestNode = onTestNode
                     )
                 }
@@ -234,6 +237,7 @@ private fun ProxyGroupCard(
     onToggleExpand: () -> Unit,
     onTestGroup: () -> Unit,
     onSelectProxy: (String) -> Unit,
+    onUnfixGroup: () -> Unit,
     onTestNode: (Long) -> Unit
 ) {
     OutlinedCard(
@@ -289,6 +293,19 @@ private fun ProxyGroupCard(
                     }
                 }
 
+                if (group.isFixed) {
+                    TextButton(
+                        onClick = onUnfixGroup,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            "恢复自动",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
                 if (group.now.isNotEmpty()) {
                     Spacer(Modifier.width(4.dp))
                     Surface(
@@ -296,7 +313,7 @@ private fun ProxyGroupCard(
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            group.now,
+                            group.nowDisplay,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -324,7 +341,7 @@ private fun ProxyGroupCard(
                                     typeLabel = typeLabel,
                                     selected = group.now == name,
                                     delay = delayProvider(name),
-                                    onSelect = { onSelectProxy(name) },
+                                    onSelect = if (group.isSelectable) ({ onSelectProxy(name) }) else null,
                                     onTestDelay = node?.let { n -> { onTestNode(n.id) } },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -346,12 +363,13 @@ private fun NodeCard(
     typeLabel: String,
     selected: Boolean,
     delay: Long?,
-    onSelect: () -> Unit,
+    onSelect: (() -> Unit)?,
     onTestDelay: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        onClick = onSelect,
+        onClick = { onSelect?.invoke() },
+        enabled = onSelect != null,
         shape = RoundedCornerShape(10.dp),
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)

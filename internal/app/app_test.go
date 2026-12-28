@@ -16,7 +16,7 @@ import (
 
 func TestRoutingModePersistenceAndDelay(t *testing.T) {
 	root := t.TempDir()
-	a, err := app.New(root, mihomo.NewProcessEngine("mihomo", root))
+	a, err := app.New(root, mihomo.NewEmbeddedEngine(root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +29,7 @@ func TestRoutingModePersistenceAndDelay(t *testing.T) {
 	_ = a.Close()
 
 	// Reopen and verify routing_mode persisted in SQLite.
-	a, err = app.New(root, mihomo.NewProcessEngine("mihomo", root))
+	a, err = app.New(root, mihomo.NewEmbeddedEngine(root))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,11 +23,7 @@ func run(args []string) error {
 	if home == "" {
 		return errors.New("set DIT_HOME")
 	}
-	bin := os.Getenv("DIT_ENGINE")
-	if bin == "" {
-		bin = "mihomo"
-	}
-	a, err := app.New(home, mihomo.NewProcessEngine(bin, home))
+	a, err := app.New(home, mihomo.NewEmbeddedEngine(home))
 	if err != nil {
 		return err
 	}

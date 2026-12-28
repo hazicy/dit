@@ -91,20 +91,37 @@ internal sealed class ProxyGroupItem : INotifyPropertyChanged
     public bool CanPing { get; }
     public Visibility CanPingVisibility => CanPing ? Visibility.Visible : Visibility.Collapsed;
 
-    private string now;
-    public string Now
+    private string nowDisplay;
+    public string NowDisplay
     {
-        get => now;
+        get => nowDisplay;
         set
         {
-            if (now != value)
+            if (nowDisplay != value)
             {
-                now = value;
-                OnChanged(nameof(Now));
+                nowDisplay = value;
+                OnChanged(nameof(NowDisplay));
                 OnChanged(nameof(NowVisibility));
             }
         }
     }
+
+    private bool isFixed;
+    public bool IsFixed
+    {
+        get => isFixed;
+        set
+        {
+            if (isFixed != value)
+            {
+                isFixed = value;
+                OnChanged(nameof(IsFixed));
+                OnChanged(nameof(UnfixVisibility));
+            }
+        }
+    }
+
+    public Visibility UnfixVisibility => isFixed ? Visibility.Visible : Visibility.Collapsed;
 
     private bool isExpanded;
     public bool IsExpanded
@@ -141,7 +158,7 @@ internal sealed class ProxyGroupItem : INotifyPropertyChanged
     public Visibility PingIconVisibility => isTesting ? Visibility.Collapsed : Visibility.Visible;
     public Visibility PingSpinnerVisibility => isTesting ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility NowVisibility => !string.IsNullOrEmpty(Now) ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility NowVisibility => !string.IsNullOrEmpty(NowDisplay) ? Visibility.Visible : Visibility.Collapsed;
     public ImageSource? IconSource { get; }
     public Visibility IconVisibility => IconSource != null ? Visibility.Visible : Visibility.Collapsed;
     public ProxyCardItem[] Cards { get; }
@@ -153,7 +170,8 @@ internal sealed class ProxyGroupItem : INotifyPropertyChanged
         Name = group.Name;
         MetaLabel = $"{FormatType(group.Type)} · {cards.Length}";
         CanPing = canPing;
-        now = group.Now;
+        nowDisplay = group.NowDisplay;
+        isFixed = group.IsFixed;
         isExpanded = expanded;
         this.isTesting = isTesting;
         Cards = cards;
@@ -320,8 +338,7 @@ public sealed partial class ProxiesPage : UserControl
                 members = members.OrderBy(m => m, StringComparer.OrdinalIgnoreCase).ToList();
             }
 
-            var canSelect = grp.Type.Equals("Selector", StringComparison.OrdinalIgnoreCase) ||
-                            grp.Type.Equals("select", StringComparison.OrdinalIgnoreCase);
+            var canSelect = grp.IsSelectable;
             var groupTesting = state.DelayTests.TestingGroup(grp.Name);
 
             var cards = members.Select(member =>
@@ -371,7 +388,8 @@ public sealed partial class ProxiesPage : UserControl
         {
             for (int i = 0; i < items.Count; i++)
             {
-                currentItems[i].Now = items[i].Now;
+                currentItems[i].NowDisplay = items[i].NowDisplay;
+                currentItems[i].IsFixed = items[i].IsFixed;
                 currentItems[i].IsTesting = items[i].IsTesting;
                 for (int j = 0; j < items[i].Cards.Length; j++)
                 {
@@ -443,6 +461,12 @@ public sealed partial class ProxiesPage : UserControl
     {
         if (sender is Button { Tag: string groupName })
             await state.TestGroupDelays(groupName);
+    }
+
+    private async void GroupUnfix_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string groupName })
+            await state.UnfixGroupProxy(groupName);
     }
 
     private async void NodeDelay_Click(object sender, RoutedEventArgs e)

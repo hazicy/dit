@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import com.composables.icons.lucide.Activity
 import com.composables.icons.lucide.Globe
 import com.composables.icons.lucide.House
 import com.composables.icons.lucide.Library
@@ -45,6 +46,7 @@ import app.dit.client.Tunnel
 import app.dit.client.model.NavTab
 import app.dit.client.store.Core
 import app.dit.client.store.DitStore
+import app.dit.client.ui.screens.ConnectionsScreen
 import app.dit.client.ui.screens.DashboardScreen
 import app.dit.client.ui.screens.LogsScreen
 import app.dit.client.ui.screens.ProxiesScreen
@@ -132,6 +134,7 @@ fun MainScreen() {
                     val icon = when (tab) {
                         NavTab.Dashboard -> Lucide.House
                         NavTab.Proxies -> Lucide.Globe
+                        NavTab.Connections -> Lucide.Activity
                         NavTab.Subscriptions -> Lucide.Library
                         NavTab.Settings -> Lucide.Settings
                     }
@@ -185,10 +188,19 @@ fun MainScreen() {
                     testingGroups = store.testingGroups,
                     isTestingAll = store.isTestingAll,
                     onSelectProxy = store::selectGroupProxy,
+                    onUnfixGroup = store::unfixGroupProxy,
                     onTestAll = store::testAllDelays,
                     onTestGroup = store::testGroupDelays,
                     onTestNode = store::testNodeDelay,
                     onOpenSubscriptions = { currentTab = NavTab.Subscriptions }
+                )
+
+                NavTab.Connections -> ConnectionsScreen(
+                    connections = store.connections,
+                    isConnected = session.ready,
+                    onRefresh = store::reloadConnections,
+                    onCloseConnection = store::closeConnection,
+                    onCloseAll = store::closeAllConnections
                 )
 
                 NavTab.Subscriptions -> SubscriptionsScreen(

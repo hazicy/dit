@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.dit.client.model.Connection
 import app.dit.client.model.LogEntry
 import app.dit.client.model.Node
 import app.dit.client.model.ProxyGroup
@@ -23,6 +24,8 @@ class DitStore(
     var nodes by mutableStateOf(emptyList<Node>())
         private set
     var groups by mutableStateOf(emptyList<ProxyGroup>())
+        private set
+    var connections by mutableStateOf(emptyList<Connection>())
         private set
     var subscriptionDetails by mutableStateOf(emptyMap<String, SubscriptionDetail>())
         private set
@@ -81,8 +84,16 @@ class DitStore(
 
     fun updateRoutingMode(mode: RoutingMode) {
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { Core.setRoutingMode(mode.key) } }
-                .onSuccess { routingMode = mode }
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    Core.setRoutingMode(mode.key)
+                    Core.groups()
+                }
+            }
+                .onSuccess { updated ->
+                    routingMode = mode
+                    groups = updated
+                }
                 .onFailure { errorMessage = it.message ?: "切换模式失败" }
         }
     }
@@ -122,6 +133,59 @@ class DitStore(
                 onToast("已切换 $group → $proxy")
             }.onFailure {
                 errorMessage = it.message ?: "切换节点失败"
+            }
+        }
+    }
+
+    fun unfixGroupProxy(group: String) {
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    Core.unfixGroupProxy(group)
+                    Core.groups()
+                }
+            }.onSuccess { updated ->
+                groups = updated
+                onToast("已恢复 $group 自动选择")
+            }.onFailure {
+                errorMessage = it.message ?: "恢复自动失败"
+            }
+        }
+    }
+
+    fun reloadConnections() {
+        scope.launch {
+            connections = withContext(Dispatchers.IO) { Core.connections() }
+        }
+    }
+
+    fun closeConnection(id: String) {
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    Core.closeConnection(id)
+                    Core.connections()
+                }
+            }.onSuccess { updated ->
+                connections = updated
+            }.onFailure {
+                errorMessage = it.message ?: "断开连接失败"
+            }
+        }
+    }
+
+    fun closeAllConnections() {
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    Core.closeAllConnections()
+                    Core.connections()
+                }
+            }.onSuccess { updated ->
+                connections = updated
+                onToast("已断开全部连接")
+            }.onFailure {
+                errorMessage = it.message ?: "断开全部连接失败"
             }
         }
     }

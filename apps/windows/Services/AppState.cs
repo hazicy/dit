@@ -44,11 +44,13 @@ internal sealed class AppState
     public TrafficMonitor Traffic { get; } = new();
     public event Action? StateChanged;
     public event Action? GroupsChanged;
+    public event Action? ConnectionsChanged;
     public event Action<string>? ErrorOccurred;
     public event Action<int>? NavigationRequested;
 
     public Node[] Nodes => Subscriptions.Nodes;
     public ProxyGroup[] Groups { get; private set; } = Array.Empty<ProxyGroup>();
+    public ConnectionInfo[] Connections { get; private set; } = Array.Empty<ConnectionInfo>();
     public DelayTestService DelayTests { get; } = new(DitCore.TestProxyDelay);
 
     public bool Busy { get; private set; }
@@ -77,9 +79,7 @@ internal sealed class AppState
         dispatcher = uiDispatcher;
         var root = Environment.GetEnvironmentVariable("DIT_HOME") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "dit");
-        var binary = Environment.GetEnvironmentVariable("DIT_ENGINE") ??
-            Path.Combine(AppContext.BaseDirectory, "mihomo.exe");
-        if (DitCore.dit_init(binary, root) != 0)
+        if (DitCore.dit_init(root) != 0)
             throw new InvalidOperationException("无法初始化 dit");
 
         Mode = DitCore.GetMode();
@@ -149,7 +149,11 @@ internal sealed class AppState
         if (closed || Busy || SwitchingMode || mode == Mode) { NotifyState(); return; }
         SwitchingMode = true;
         NotifyState();
-        try { await DitCore.SetMode(mode); }
+        try
+        {
+            await DitCore.SetMode(mode);
+            if (!closed) await RefreshGroups();
+        }
         catch (Exception e) { EmitError(e.Message); }
         finally
         {
@@ -206,13 +210,53 @@ internal sealed class AppState
         try
         {
             await DitCore.SelectGroupProxy(group, member);
-            for (int i = 0; i < Groups.Length; i++)
-            {
-                if (Groups[i].Name == group)
-                    Groups[i] = Groups[i] with { Now = member };
-            }
-            NotifyGroups();
+            await RefreshGroups();
             Toast($"已切换至 {member}");
+        }
+        catch (Exception e) { EmitError(e.Message); }
+    }
+
+    public async Task UnfixGroupProxy(string group)
+    {
+        try
+        {
+            await DitCore.UnfixGroupProxy(group);
+            await RefreshGroups();
+            Toast($"已恢复 {group} 自动选择");
+        }
+        catch (Exception e) { EmitError(e.Message); }
+    }
+
+    public async Task ReloadConnections()
+    {
+        if (closed) return;
+        try
+        {
+            var list = await DitCore.Connections();
+            if (closed) return;
+            Connections = list;
+            NotifyConnections();
+        }
+        catch { /* ignore transient polling errors */ }
+    }
+
+    public async Task CloseConnection(string id)
+    {
+        try
+        {
+            await DitCore.CloseConnection(id);
+            await ReloadConnections();
+        }
+        catch (Exception e) { EmitError(e.Message); }
+    }
+
+    public async Task CloseAllConnections()
+    {
+        try
+        {
+            await DitCore.CloseAllConnections();
+            await ReloadConnections();
+            Toast("已断开全部连接");
         }
         catch (Exception e) { EmitError(e.Message); }
     }
@@ -315,10 +359,12 @@ internal sealed class AppState
         generation++;
         timer.Stop();
         Running = false;
+        Connections = Array.Empty<ConnectionInfo>();
         SystemProxy.Disable();
         Traffic.Reset();
         StatusText = "未连接";
         NotifyState();
+        NotifyConnections();
     }
 
     private async Task SampleTraffic()
@@ -363,5 +409,6 @@ internal sealed class AppState
 
     private void NotifyState() => Dispatch(() => StateChanged?.Invoke());
     private void NotifyGroups() => Dispatch(() => GroupsChanged?.Invoke());
+    private void NotifyConnections() => Dispatch(() => ConnectionsChanged?.Invoke());
     private void EmitError(string msg) => Dispatch(() => ErrorOccurred?.Invoke(msg));
 }

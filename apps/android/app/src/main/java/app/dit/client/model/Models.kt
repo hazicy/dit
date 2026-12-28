@@ -3,6 +3,7 @@ package app.dit.client.model
 enum class NavTab(val label: String) {
     Dashboard("概览"),
     Proxies("代理"),
+    Connections("连接"),
     Subscriptions("订阅"),
     Settings("设置")
 }
@@ -37,10 +38,23 @@ data class ProxyGroup(
     val name: String,
     val type: String,
     val now: String,
+    val resolvedNow: String = "",
+    val fixed: String = "",
     val proxies: List<String>,
     val memberTypes: Map<String, String> = emptyMap(),
     val memberDelays: Map<String, Long> = emptyMap()
 ) {
+    val isFixed: Boolean get() = fixed.isNotEmpty()
+
+    val nowDisplay: String
+        get() = if (resolvedNow.isNotEmpty() && resolvedNow != now) "$now → $resolvedNow" else now
+
+    val isSelectable: Boolean
+        get() = when (type.lowercase()) {
+            "selector", "select", "urltest", "url-test", "fallback" -> true
+            else -> false
+        }
+
     val metaLabel: String get() = "${formatType(type)} · ${proxies.size}"
 
     companion object {
@@ -98,4 +112,17 @@ data class LogEntry(
             val t = time.indexOf('T')
             return if (t >= 0 && t + 9 <= time.length) time.substring(t + 1, t + 9) else time
         }
+}
+
+data class Connection(
+    val id: String,
+    val host: String,
+    val network: String,
+    val rule: String,
+    val chains: List<String>,
+    val upload: Long,
+    val download: Long,
+    val start: Long
+) {
+    val chainSummary: String get() = chains.reversed().joinToString(" → ")
 }

@@ -1,5 +1,6 @@
 package app.dit.client.store
 
+import app.dit.client.model.Connection
 import app.dit.client.model.LogEntry
 import app.dit.client.model.Node
 import app.dit.client.model.ProxyGroup
@@ -39,6 +40,7 @@ object Core {
     fun setSelectedNode(id: Long) = client.setSelectedNode(id)
     fun selectProxy(name: String) = client.selectProxy(name)
     fun selectGroupProxy(group: String, name: String) = client.selectGroupProxy(group, name)
+    fun unfixGroupProxy(group: String) = client.unfixGroupProxy(group)
 
     fun groups(): List<ProxyGroup> = runCatching {
         val arr = JSONArray(client.groupsJSON())
@@ -57,12 +59,35 @@ object Core {
                 name = o.getString("name"),
                 type = o.getString("type"),
                 now = o.optString("now"),
+                resolvedNow = o.optString("resolved_now"),
+                fixed = o.optString("fixed"),
                 proxies = List(p.length()) { j -> p.getString(j) },
                 memberTypes = memberTypes,
                 memberDelays = memberDelays
             )
         }
     }.getOrDefault(emptyList())
+
+    fun connections(): List<Connection> = runCatching {
+        val arr = JSONArray(client.connectionsJSON())
+        List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            val chainsArr = o.optJSONArray("chains") ?: JSONArray()
+            Connection(
+                id = o.optString("id"),
+                host = o.optString("host"),
+                network = o.optString("network"),
+                rule = o.optString("rule"),
+                chains = List(chainsArr.length()) { j -> chainsArr.optString(j) },
+                upload = o.optLong("upload"),
+                download = o.optLong("download"),
+                start = o.optLong("start")
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    fun closeConnection(id: String) = client.closeConnection(id)
+    fun closeAllConnections() = client.closeAllConnections()
 
     fun testDelay(id: Long): Long = runCatching { client.testDelay(id) }.getOrDefault(-1L)
 

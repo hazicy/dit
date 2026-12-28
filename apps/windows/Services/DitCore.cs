@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 namespace Dit.Services;
@@ -15,10 +17,36 @@ internal sealed record ProxyGroup(
     string Name,
     string Type,
     string Now,
+    [property: JsonPropertyName("resolved_now")] string? ResolvedNow,
+    [property: JsonPropertyName("fixed")] string? Fixed,
     string? Icon,
     string[] Proxies,
-    [property: System.Text.Json.Serialization.JsonPropertyName("member_types")] Dictionary<string, string>? MemberTypes,
-    [property: System.Text.Json.Serialization.JsonPropertyName("member_delays")] Dictionary<string, long>? MemberDelays);
+    [property: JsonPropertyName("member_types")] Dictionary<string, string>? MemberTypes,
+    [property: JsonPropertyName("member_delays")] Dictionary<string, long>? MemberDelays)
+{
+    public bool IsFixed => !string.IsNullOrEmpty(Fixed);
+
+    public string NowDisplay =>
+        !string.IsNullOrEmpty(ResolvedNow) && ResolvedNow != Now
+            ? $"{Now} → {ResolvedNow}"
+            : Now;
+
+    public bool IsSelectable => Type.ToLowerInvariant() is "selector" or "select" or "urltest" or "url-test" or "fallback";
+}
+
+internal sealed record ConnectionInfo(
+    string Id,
+    string Host,
+    string Network,
+    string Rule,
+    string[]? Chains,
+    long Upload,
+    long Download,
+    long Start)
+{
+    public string ChainSummary =>
+        Chains is { Length: > 0 } ? string.Join(" → ", Chains.Reverse()) : "";
+}
 
 internal static class DitCore
 {
@@ -27,7 +55,6 @@ internal static class DitCore
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_init(
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string binary,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string root);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -46,6 +73,20 @@ internal static class DitCore
     internal static extern int dit_select_group_proxy(
         [MarshalAs(UnmanagedType.LPUTF8Str)] string group,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_unfix_group_proxy(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string group);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr dit_connections();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_close_connection(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string id);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_close_all_connections();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_active();
@@ -162,6 +203,35 @@ internal static class DitCore
     {
         if (dit_select_group_proxy(group, name) != 0)
             throw new InvalidOperationException("切换节点失败");
+    });
+
+    internal static Task UnfixGroupProxy(string group) => Task.Run(() =>
+    {
+        if (dit_unfix_group_proxy(group) != 0)
+            throw new InvalidOperationException("恢复自动选择失败");
+    });
+
+    internal static Task<ConnectionInfo[]> Connections() => Task.Run(() =>
+    {
+        var ptr = dit_connections();
+        try
+        {
+            var json = Marshal.PtrToStringUTF8(ptr) ?? "[]";
+            return JsonSerializer.Deserialize<ConnectionInfo[]>(json, JsonOpts) ?? Array.Empty<ConnectionInfo>();
+        }
+        finally { dit_free(ptr); }
+    });
+
+    internal static Task CloseConnection(string id) => Task.Run(() =>
+    {
+        if (dit_close_connection(id) != 0)
+            throw new InvalidOperationException("断开连接失败");
+    });
+
+    internal static Task CloseAllConnections() => Task.Run(() =>
+    {
+        if (dit_close_all_connections() != 0)
+            throw new InvalidOperationException("断开全部连接失败");
     });
 
     internal static Task SetTUN(bool enabled) => Task.Run(() =>

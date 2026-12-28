@@ -71,7 +71,7 @@ public sealed partial class SettingsPage : UserControl
             await Task.Delay(1500);
             CopyPortButton.Content = "复制";
         };
-        OpenLogsButton.Click += (_, _) => state.RequestNavigate(4);
+        OpenLogsButton.Click += (_, _) => state.RequestNavigate(5);
 
         state.StateChanged += Sync;
         Unloaded += (_, _) => state.StateChanged -= Sync;

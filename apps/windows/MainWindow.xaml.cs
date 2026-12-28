@@ -109,16 +109,17 @@ public sealed partial class MainWindow : Window
     {
         DashboardView.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
         ProxiesView.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
-        SubscriptionsView.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
-        SettingsView.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
-        LogsView.Visibility = page == 4 ? Visibility.Visible : Visibility.Collapsed;
+        ConnectionsView.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
+        SubscriptionsView.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
+        SettingsView.Visibility = page == 4 ? Visibility.Visible : Visibility.Collapsed;
+        LogsView.Visibility = page == 5 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void NavigateTo(int pageIndex)
     {
-        if (pageIndex == 4)
+        if (pageIndex == 5)
         {
-            ShowPage(4);
+            ShowPage(5);
             return;
         }
         if (pageIndex >= 0 && pageIndex < Nav.MenuItems.Count)

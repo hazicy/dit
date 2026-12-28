@@ -20,15 +20,14 @@ var (
 )
 
 //export dit_init
-func dit_init(binary, root *C.char) C.int {
+func dit_init(root *C.char) C.int {
 	mu.Lock()
 	defer mu.Unlock()
-	binStr := C.GoString(binary)
 	rootStr := C.GoString(root)
-	if instance != nil || rootStr == "" || binStr == "" {
+	if instance != nil || rootStr == "" {
 		return -1
 	}
-	a, err := app.New(rootStr, mihomo.NewProcessEngine(binStr, rootStr))
+	a, err := app.New(rootStr, mihomo.NewEmbeddedEngine(rootStr))
 	if err != nil {
 		return -1
 	}
@@ -135,6 +134,55 @@ func dit_select_group_proxy(group, name *C.char) C.int {
 	a := instance
 	mu.Unlock()
 	if a == nil || a.SelectGroupProxy(C.GoString(group), C.GoString(name)) != nil {
+		return -1
+	}
+	return 0
+}
+
+//export dit_unfix_group_proxy
+func dit_unfix_group_proxy(group *C.char) C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.UnfixGroupProxy(C.GoString(group)) != nil {
+		return -1
+	}
+	return 0
+}
+
+//export dit_connections
+func dit_connections() *C.char {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return C.CString("[]")
+	}
+	conns, err := a.Connections()
+	if err != nil {
+		return C.CString("[]")
+	}
+	raw, _ := json.Marshal(conns)
+	return C.CString(string(raw))
+}
+
+//export dit_close_connection
+func dit_close_connection(id *C.char) C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.CloseConnection(C.GoString(id)) != nil {
+		return -1
+	}
+	return 0
+}
+
+//export dit_close_all_connections
+func dit_close_all_connections() C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.CloseAllConnections() != nil {
 		return -1
 	}
 	return 0

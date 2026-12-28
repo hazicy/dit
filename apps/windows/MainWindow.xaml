@@ -44,6 +44,9 @@
                 <NavigationViewItem Content="代理">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0E8;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
+                <NavigationViewItem Content="连接">
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE038;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="订阅">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE100;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
@@ -62,6 +65,7 @@
 
                 <pages:DashboardPage x:Name="DashboardView" Grid.Row="1"/>
                 <pages:ProxiesPage x:Name="ProxiesView" Grid.Row="1" Visibility="Collapsed"/>
+                <pages:ConnectionsPage x:Name="ConnectionsView" Grid.Row="1" Visibility="Collapsed"/>
                 <pages:SubscriptionsPage x:Name="SubscriptionsView" Grid.Row="1" Visibility="Collapsed"/>
                 <pages:LogsPage x:Name="LogsView" Grid.Row="1" Visibility="Collapsed"/>
                 <pages:SettingsPage x:Name="SettingsView" Grid.Row="1" Visibility="Collapsed"/>
