@@ -45,21 +45,30 @@ fun LogsScreen(
     onRefresh: () -> Unit,
     onCopyLogs: (String, Int) -> Unit
 ) {
-    var levelFilter by rememberSaveable { mutableStateOf("all") }
+    var showInfo by rememberSaveable { mutableStateOf(true) }
+    var showWarn by rememberSaveable { mutableStateOf(true) }
+    var showError by rememberSaveable { mutableStateOf(true) }
+    var isPaused by rememberSaveable { mutableStateOf(false) }
+    var clearedAt by rememberSaveable { mutableStateOf<String?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isPaused) {
         while (isActive) {
-            onRefresh()
+            if (!isPaused) onRefresh()
             delay(2000)
         }
     }
 
-    val filtered = remember(logs, levelFilter, search) {
+    val filtered = remember(logs, showInfo, showWarn, showError, clearedAt, search) {
         val q = search.trim()
         logs.filter { entry ->
-            (levelFilter == "all" || entry.level.equals(levelFilter, ignoreCase = true)) &&
-                (q.isEmpty() || entry.message.contains(q, ignoreCase = true))
+            val afterClear = clearedAt == null || entry.time > clearedAt!!
+            val levelMatch = when (entry.level.lowercase()) {
+                "error" -> showError
+                "warn" -> showWarn
+                else -> showInfo
+            }
+            afterClear && levelMatch && (q.isEmpty() || entry.message.contains(q, ignoreCase = true))
         }
     }
 
@@ -76,8 +85,14 @@ fun LogsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("日志", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onRefresh) { Text("刷新") }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            isPaused = !isPaused
+                            if (!isPaused) onRefresh()
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                    ) { Text(if (isPaused) "继续" else "暂停") }
                     OutlinedButton(
                         enabled = filtered.isNotEmpty(),
                         onClick = {
@@ -85,8 +100,14 @@ fun LogsScreen(
                                 "[${it.shortTime}] [${it.level.uppercase()}] ${it.message}"
                             }
                             onCopyLogs(text, filtered.size)
-                        }
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
                     ) { Text("复制") }
+                    OutlinedButton(
+                        enabled = filtered.isNotEmpty(),
+                        onClick = { clearedAt = logs.firstOrNull()?.time ?: "9" },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                    ) { Text("清空") }
                 }
             }
 
@@ -108,13 +129,9 @@ fun LogsScreen(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("all" to "全部", "info" to "Info", "warn" to "Warn", "error" to "Error").forEach { (key, label) ->
-                    FilterChip(
-                        selected = levelFilter == key,
-                        onClick = { levelFilter = key },
-                        label = { Text(label) }
-                    )
-                }
+                FilterChip(selected = showInfo, onClick = { showInfo = !showInfo }, label = { Text("Info") })
+                FilterChip(selected = showWarn, onClick = { showWarn = !showWarn }, label = { Text("Warn") })
+                FilterChip(selected = showError, onClick = { showError = !showError }, label = { Text("Error") })
             }
         }
 

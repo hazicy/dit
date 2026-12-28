@@ -50,6 +50,7 @@ import app.dit.client.ui.screens.ConnectionsScreen
 import app.dit.client.ui.screens.DashboardScreen
 import app.dit.client.ui.screens.LogsScreen
 import app.dit.client.ui.screens.ProxiesScreen
+import app.dit.client.ui.screens.RulesScreen
 import app.dit.client.ui.screens.SettingsScreen
 import app.dit.client.ui.screens.SubscriptionsScreen
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +69,7 @@ fun MainScreen() {
 
     var currentTab by rememberSaveable { mutableStateOf(NavTab.Dashboard) }
     var showingLogs by rememberSaveable { mutableStateOf(false) }
+    var showingRules by rememberSaveable { mutableStateOf(false) }
     val showToast: (String) -> Unit = { msg ->
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
@@ -103,8 +105,11 @@ fun MainScreen() {
         }
     }
 
-    BackHandler(showingLogs) { showingLogs = false }
-    BackHandler(!showingLogs && currentTab != NavTab.Dashboard) { currentTab = NavTab.Dashboard }
+    BackHandler(showingLogs || showingRules) {
+        showingLogs = false
+        showingRules = false
+    }
+    BackHandler(!showingLogs && !showingRules && currentTab != NavTab.Dashboard) { currentTab = NavTab.Dashboard }
 
     fun startVpn() {
         val targetNode = store.selectedNodeId.takeIf { it > 0L } ?: store.nodes.firstOrNull()?.id ?: 0L
@@ -139,9 +144,10 @@ fun MainScreen() {
                         NavTab.Settings -> Lucide.Settings
                     }
                     NavigationBarItem(
-                        selected = !showingLogs && currentTab == tab,
+                        selected = !showingLogs && !showingRules && currentTab == tab,
                         onClick = {
                             showingLogs = false
+                            showingRules = false
                             currentTab = tab
                         },
                         icon = { Icon(icon, contentDescription = tab.label) },
@@ -162,6 +168,11 @@ fun MainScreen() {
                     logs = store.logs,
                     onRefresh = store::reloadLogs,
                     onCopyLogs = { text, count -> copyText(text, "已复制 $count 条日志") }
+                )
+            } else if (showingRules) {
+                RulesScreen(
+                    rules = store.rules,
+                    onRefresh = store::reloadRules
                 )
             } else when (currentTab) {
                 NavTab.Dashboard -> DashboardScreen(
@@ -219,9 +230,15 @@ fun MainScreen() {
 
                 NavTab.Settings -> SettingsScreen(
                     mixedPort = store.mixedPort,
+                    allowLAN = store.allowLAN,
+                    kernelMemory = store.kernelMemory,
                     onSaveMixedPort = store::updateMixedPort,
                     onCopyMixedAddress = { copyText(store.mixedProxyAddress, "已复制 ${store.mixedProxyAddress}") },
-                    onOpenLogs = { showingLogs = true }
+                    onToggleAllowLAN = store::updateAllowLAN,
+                    onFlushDNS = store::flushDNS,
+                    onOpenRules = { showingRules = true },
+                    onOpenLogs = { showingLogs = true },
+                    onRefreshKernel = store::reloadKernelMemory
                 )
             }
         }

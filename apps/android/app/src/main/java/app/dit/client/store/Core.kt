@@ -4,6 +4,7 @@ import app.dit.client.model.Connection
 import app.dit.client.model.LogEntry
 import app.dit.client.model.Node
 import app.dit.client.model.ProxyGroup
+import app.dit.client.model.RuleItem
 import app.dit.client.model.SubscriptionDetail
 import mobile.Client
 import mobile.Mobile
@@ -36,6 +37,24 @@ object Core {
     fun setAutoUpdateHours(hours: Int) = client.setAutoUpdateHours(hours)
     fun mixedPort(): Int = client.mixedPort()
     fun setMixedPort(port: Int) = client.setMixedPort(port)
+    fun allowLAN(): Boolean = runCatching { client.allowLAN() }.getOrDefault(false)
+    fun setAllowLAN(enabled: Boolean) = client.setAllowLAN(enabled)
+    fun kernelMemory(): Long = runCatching { client.kernelMemory() }.getOrDefault(0L)
+    fun flushDNS() = client.flushDNS()
+    fun updateProviders() = client.updateProviders()
+
+    fun rules(): List<RuleItem> = runCatching {
+        val arr = JSONArray(client.rulesJSON())
+        List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            RuleItem(
+                type = o.optString("type"),
+                payload = o.optString("payload"),
+                proxy = o.optString("proxy"),
+                size = o.optInt("size", 0)
+            )
+        }
+    }.getOrDefault(emptyList())
     fun selectedNode(): Long = client.selectedNode()
     fun setSelectedNode(id: Long) = client.setSelectedNode(id)
     fun selectProxy(name: String) = client.selectProxy(name)

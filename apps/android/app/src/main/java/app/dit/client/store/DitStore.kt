@@ -11,6 +11,7 @@ import app.dit.client.model.LogEntry
 import app.dit.client.model.Node
 import app.dit.client.model.ProxyGroup
 import app.dit.client.model.RoutingMode
+import app.dit.client.model.RuleItem
 import app.dit.client.model.SubscriptionDetail
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,12 @@ class DitStore(
     var subscriptionDetails by mutableStateOf(emptyMap<String, SubscriptionDetail>())
         private set
     var logs by mutableStateOf(emptyList<LogEntry>())
+        private set
+    var rules by mutableStateOf(emptyList<RuleItem>())
+        private set
+    var kernelMemory by mutableLongStateOf(0L)
+        private set
+    var allowLAN by mutableStateOf(Core.allowLAN())
         private set
     var selectedNodeId by mutableLongStateOf(Core.selectedNode())
         private set
@@ -186,6 +193,45 @@ class DitStore(
                 onToast("已断开全部连接")
             }.onFailure {
                 errorMessage = it.message ?: "断开全部连接失败"
+            }
+        }
+    }
+
+    fun reloadRules() {
+        scope.launch {
+            rules = withContext(Dispatchers.IO) { Core.rules() }
+        }
+    }
+
+    fun reloadKernelMemory() {
+        scope.launch {
+            kernelMemory = withContext(Dispatchers.IO) { Core.kernelMemory() }
+            allowLAN = withContext(Dispatchers.IO) { Core.allowLAN() }
+        }
+    }
+
+    fun updateAllowLAN(enabled: Boolean) {
+        allowLAN = enabled
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { Core.setAllowLAN(enabled) }
+            }.onSuccess {
+                onToast(if (enabled) "已开启局域网共享" else "已关闭局域网共享")
+            }.onFailure {
+                allowLAN = withContext(Dispatchers.IO) { Core.allowLAN() }
+                errorMessage = it.message ?: "更新局域网共享失败"
+            }
+        }
+    }
+
+    fun flushDNS() {
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { Core.flushDNS() }
+            }.onSuccess {
+                onToast("已清空 DNS 与 FakeIP 缓存")
+            }.onFailure {
+                errorMessage = it.message ?: "清空 DNS 缓存失败"
             }
         }
     }

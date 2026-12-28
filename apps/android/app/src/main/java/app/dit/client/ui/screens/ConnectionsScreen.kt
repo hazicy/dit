@@ -18,6 +18,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -52,10 +53,11 @@ fun ConnectionsScreen(
     onCloseAll: () -> Unit
 ) {
     var search by rememberSaveable { mutableStateOf("") }
+    var isPaused by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(isPaused) {
         while (isActive) {
-            onRefresh()
+            if (!isPaused) onRefresh()
             delay(1000)
         }
     }
@@ -104,14 +106,25 @@ fun ConnectionsScreen(
                         }
                     }
                 }
-                if (connections.isNotEmpty()) {
-                    FilledTonalButton(
-                        onClick = onCloseAll,
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            isPaused = !isPaused
+                            if (!isPaused) onRefresh()
+                        },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                     ) {
-                        Icon(Lucide.Trash2, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("断开全部", style = MaterialTheme.typography.labelLarge)
+                        Text(if (isPaused) "继续" else "暂停", style = MaterialTheme.typography.labelLarge)
+                    }
+                    if (connections.isNotEmpty()) {
+                        FilledTonalButton(
+                            onClick = onCloseAll,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                        ) {
+                            Icon(Lucide.Trash2, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("断开全部", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
                 }
             }

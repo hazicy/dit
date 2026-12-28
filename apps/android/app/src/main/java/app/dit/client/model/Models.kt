@@ -100,3 +100,10 @@ data class Connection(
 ) {
     val chainSummary: String get() = chains.reversed().joinToString(" → ")
 }
+
+data class RuleItem(
+    val type: String,
+    val payload: String,
+    val proxy: String,
+    val size: Int = 0
+)

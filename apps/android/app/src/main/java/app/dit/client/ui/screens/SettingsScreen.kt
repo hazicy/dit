@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,15 +28,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.dit.client.store.Core
+import app.dit.client.store.TrafficMonitor
 
 @Composable
 fun SettingsScreen(
     mixedPort: Int,
+    allowLAN: Boolean,
+    kernelMemory: Long,
     onSaveMixedPort: (Int) -> Unit,
     onCopyMixedAddress: () -> Unit,
-    onOpenLogs: () -> Unit
+    onToggleAllowLAN: (Boolean) -> Unit,
+    onFlushDNS: () -> Unit,
+    onOpenRules: () -> Unit,
+    onOpenLogs: () -> Unit,
+    onRefreshKernel: () -> Unit
 ) {
+    LaunchedEffect(Unit) { onRefreshKernel() }
     var portInput by rememberSaveable { mutableStateOf(mixedPort.toString()) }
     LaunchedEffect(mixedPort) { portInput = mixedPort.toString() }
     val parsedPort = portInput.trim().toIntOrNull()
@@ -107,23 +115,39 @@ fun SettingsScreen(
                         }
                     }
                 }
+                SettingCard(
+                    title = "允许局域网连接",
+                    subtitle = "允许同一局域网内的其他设备连接本地代理端口"
+                ) {
+                    Switch(checked = allowLAN, onCheckedChange = onToggleAllowLAN)
+                }
             }
         }
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "诊断",
+                    "诊断与内核",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 SettingCard(
+                    title = "分流规则",
+                    subtitle = "查看当前生效的内核分流规则列表"
+                ) {
+                    OutlinedButton(onClick = onOpenRules) { Text("查看") }
+                }
+                SettingCard(
                     title = "运行日志",
                     subtitle = "查看内核连接与订阅更新诊断日志"
                 ) {
-                    OutlinedButton(onClick = onOpenLogs) {
-                        Text("查看")
-                    }
+                    OutlinedButton(onClick = onOpenLogs) { Text("查看") }
+                }
+                SettingCard(
+                    title = "内核维护",
+                    subtitle = if (kernelMemory > 0L) "内核内存占用：${TrafficMonitor.formatBytes(kernelMemory.toDouble())}" else "内核未运行"
+                ) {
+                    OutlinedButton(enabled = kernelMemory > 0L, onClick = onFlushDNS) { Text("清空 DNS") }
                 }
             }
         }
