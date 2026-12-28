@@ -2,6 +2,9 @@ import Foundation
 import NetworkExtension
 import Observation
 import Mobile
+#if os(macOS)
+import ServiceManagement
+#endif
 
 @MainActor
 @Observable
@@ -22,6 +25,9 @@ final class CoreStore {
         }
     }
     var routingMode: RoutingMode = .rule
+    var mixedPort: Int = listenPort
+    var autoUpdateHours: Int = 0
+    var launchAtLogin: Bool = false
     var tunEnabled: Bool = false
     var systemProxyEnabled: Bool = false
     var localRunning: Bool = false
@@ -40,6 +46,8 @@ final class CoreStore {
     private var statusObserver: NSObjectProtocol?
     private var trafficTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
+
+    var mixedProxyAddress: String { "http://127.0.0.1:\(mixedPort)" }
 
     var isConnected: Bool { vpnStatus == .connected || localRunning }
     var isTransitioning: Bool {
@@ -104,6 +112,15 @@ final class CoreStore {
             if let raw = client?.routingMode(), let mode = RoutingMode(rawValue: raw) {
                 routingMode = mode
             }
+            if let hours = client?.autoUpdateHours() {
+                autoUpdateHours = Int(hours)
+            }
+            if let port = client?.mixedPort(), port > 0 {
+                mixedPort = Int(port)
+            }
+            #if os(macOS)
+            launchAtLogin = SMAppService.mainApp.status == .enabled
+            #endif
             if let saved = client?.selectedNode(), saved > 0 {
                 selectedNodeID = saved
             }
@@ -226,6 +243,33 @@ final class CoreStore {
         }
     }
 
+    func setAutoUpdateHours(_ hours: Int) {
+        do {
+            try client?.setAutoUpdateHours(Int32(hours))
+            autoUpdateHours = hours
+            showToast(hours > 0 ? "已开启每 \(hours) 小时自动更新订阅" : "已关闭订阅自动更新")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        #if os(macOS)
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            launchAtLogin = SMAppService.mainApp.status == .enabled
+            showToast(launchAtLogin ? "已开启开机自启" : "已关闭开机自启")
+        } catch {
+            launchAtLogin = SMAppService.mainApp.status == .enabled
+            errorMessage = error.localizedDescription
+        }
+        #endif
+    }
+
     func testAllDelays() async {
         guard let client, !isTestingAll else { return }
         isTestingAll = true
@@ -279,13 +323,29 @@ final class CoreStore {
         delays[nodeID] = ms
     }
 
+    func setMixedPort(_ port: Int) {
+        do {
+            try client?.setMixedPort(Int32(port))
+            mixedPort = port
+            #if os(macOS)
+            if systemProxyEnabled {
+                Task { try? await SystemProxyService.apply(enabled: true, port: port) }
+            }
+            #endif
+            showToast("混合监听端口已更新为 \(port)")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func setSystemProxy(_ enabled: Bool) {
         #if os(macOS)
         guard enabled != systemProxyEnabled else { return }
         systemProxyEnabled = enabled
+        let port = mixedPort
         Task {
             do {
-                try await SystemProxyService.apply(enabled: enabled)
+                try await SystemProxyService.apply(enabled: enabled, port: port)
                 showToast(enabled ? "已开启系统代理" : "已关闭系统代理")
             } catch {
                 systemProxyEnabled = !enabled

@@ -168,7 +168,7 @@
                                 <TextBlock x:Name="PortLabelText" Text="监听端口" Style="{StaticResource DitCaptionStyle}"/>
                                 <FontIcon Glyph="&#xE8C8;" FontSize="10" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                             </Grid>
-                            <TextBlock Grid.Row="1" Text="2080" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
+                            <TextBlock x:Name="PortValueText" Grid.Row="1" Text="2080" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
                         </Grid>
                     </Border>
                 </Button>

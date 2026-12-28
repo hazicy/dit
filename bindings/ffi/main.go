@@ -235,6 +235,50 @@ func dit_logs() *C.char {
 	return C.CString(string(raw))
 }
 
+//export dit_get_auto_update_hours
+func dit_get_auto_update_hours() C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return 0
+	}
+	return C.int(a.AutoUpdateHours())
+}
+
+//export dit_set_auto_update_hours
+func dit_set_auto_update_hours(hours C.int) C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.SetAutoUpdateHours(int(hours)) != nil {
+		return -1
+	}
+	return 0
+}
+
+//export dit_get_mixed_port
+func dit_get_mixed_port() C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return 2080
+	}
+	return C.int(a.MixedPort())
+}
+
+//export dit_set_mixed_port
+func dit_set_mixed_port(port C.int) C.int {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil || a.SetMixedPort(int(port)) != nil {
+		return -1
+	}
+	return 0
+}
+
 //export dit_get_setting
 func dit_get_setting(key *C.char) *C.char {
 	mu.Lock()

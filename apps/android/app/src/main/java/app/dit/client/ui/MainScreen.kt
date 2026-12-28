@@ -158,6 +158,7 @@ fun MainScreen() {
                     routingMode = store.routingMode,
                     nodeCount = store.nodes.size,
                     groupCount = store.groups.size,
+                    mixedPort = store.mixedPort,
                     busy = store.busy,
                     onToggleConnection = {
                         when {
@@ -169,7 +170,7 @@ fun MainScreen() {
                     },
                     onSelectMode = store::updateRoutingMode,
                     onOpenProxies = { currentTab = NavTab.Proxies },
-                    onCopyPort = { copyText(Core.MIXED_PROXY_ADDRESS, "已复制 ${Core.MIXED_PROXY_ADDRESS}") }
+                    onCopyPort = { copyText(store.mixedProxyAddress, "已复制 ${store.mixedProxyAddress}") }
                 )
 
                 NavTab.Proxies -> ProxiesScreen(
@@ -203,7 +204,11 @@ fun MainScreen() {
                 )
 
                 NavTab.Settings -> SettingsScreen(
-                    onCopyMixedAddress = { copyText(Core.MIXED_PROXY_ADDRESS, "已复制 ${Core.MIXED_PROXY_ADDRESS}") }
+                    autoUpdateHours = store.autoUpdateHours,
+                    mixedPort = store.mixedPort,
+                    onSelectAutoUpdateHours = store::updateAutoUpdateHours,
+                    onSaveMixedPort = store::updateMixedPort,
+                    onCopyMixedAddress = { copyText(store.mixedProxyAddress, "已复制 ${store.mixedProxyAddress}") }
                 )
             }
         }

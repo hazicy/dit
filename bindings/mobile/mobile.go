@@ -166,6 +166,22 @@ func (c *Client) LogsJSON() (string, error) {
 	return string(raw), nil
 }
 
+func (c *Client) AutoUpdateHours() int32 {
+	return int32(c.app.AutoUpdateHours())
+}
+
+func (c *Client) SetAutoUpdateHours(hours int32) error {
+	return c.app.SetAutoUpdateHours(int(hours))
+}
+
+func (c *Client) MixedPort() int32 {
+	return int32(c.app.MixedPort())
+}
+
+func (c *Client) SetMixedPort(port int32) error {
+	return c.app.SetMixedPort(int(port))
+}
+
 func (c *Client) Stop() {
 	_ = c.app.Disconnect()
 }

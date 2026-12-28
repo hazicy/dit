@@ -49,6 +49,7 @@ fun DashboardScreen(
     routingMode: RoutingMode,
     nodeCount: Int,
     groupCount: Int,
+    mixedPort: Int,
     busy: Boolean,
     onToggleConnection: () -> Unit,
     onSelectMode: (RoutingMode) -> Unit,
@@ -236,7 +237,7 @@ fun DashboardScreen(
                 )
                 StatCard(
                     title = "监听端口",
-                    value = "${Core.LISTEN_PORT}",
+                    value = "$mixedPort",
                     trailingIcon = {
                         Icon(
                             Icons.Default.Share,

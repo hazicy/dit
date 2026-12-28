@@ -1,6 +1,7 @@
 package app.dit.client.store
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,11 @@ class DitStore(
         private set
     var routingMode by mutableStateOf(RoutingMode.fromKey(Core.routingMode()))
         private set
+    var autoUpdateHours by mutableIntStateOf(Core.autoUpdateHours())
+        private set
+    var mixedPort by mutableIntStateOf(Core.mixedPort())
+        private set
+    val mixedProxyAddress: String get() = "http://127.0.0.1:$mixedPort"
     val delays = mutableStateMapOf<Long, Long>()
     var testingGroups by mutableStateOf(setOf<String>())
         private set
@@ -78,6 +84,28 @@ class DitStore(
             runCatching { withContext(Dispatchers.IO) { Core.setRoutingMode(mode.key) } }
                 .onSuccess { routingMode = mode }
                 .onFailure { errorMessage = it.message ?: "切换模式失败" }
+        }
+    }
+
+    fun updateAutoUpdateHours(hours: Int) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { Core.setAutoUpdateHours(hours) } }
+                .onSuccess {
+                    autoUpdateHours = hours
+                    onToast(if (hours > 0) "已开启每 $hours 小时自动更新订阅" else "已关闭订阅自动更新")
+                }
+                .onFailure { errorMessage = it.message ?: "设置自动更新失败" }
+        }
+    }
+
+    fun updateMixedPort(port: Int) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { Core.setMixedPort(port) } }
+                .onSuccess {
+                    mixedPort = port
+                    onToast("混合监听端口已更新为 $port")
+                }
+                .onFailure { errorMessage = it.message ?: "更新端口失败" }
         }
     }
 

@@ -77,6 +77,18 @@ internal static class DitCore
     private static extern IntPtr dit_logs();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int dit_get_auto_update_hours();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int dit_set_auto_update_hours(int hours);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int dit_get_mixed_port();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int dit_set_mixed_port(int port);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_traffic(out long upload, out long download);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -183,6 +195,22 @@ internal static class DitCore
     });
 
     internal static Task<long> TestProxyDelay(string name) => Task.Run(() => dit_test_proxy_delay(name));
+
+    internal static int GetAutoUpdateHours() => dit_get_auto_update_hours();
+
+    internal static Task SetAutoUpdateHours(int hours) => Task.Run(() =>
+    {
+        if (dit_set_auto_update_hours(hours) != 0)
+            throw new InvalidOperationException("设置订阅自动更新失败");
+    });
+
+    internal static int GetMixedPort() => dit_get_mixed_port();
+
+    internal static Task SetMixedPort(int port) => Task.Run(() =>
+    {
+        if (dit_set_mixed_port(port) != 0)
+            throw new InvalidOperationException("更新混合监听端口失败（端口范围 1024–65535）");
+    });
 
     internal static Task<LogEntry[]> Logs() => Task.Run(() =>
     {

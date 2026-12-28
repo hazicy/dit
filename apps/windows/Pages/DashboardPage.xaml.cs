@@ -26,10 +26,11 @@ public sealed partial class DashboardPage : UserControl
         GroupsCardButton.Click += (_, _) => state.RequestNavigate(1);
         PortCardButton.Click += (_, _) =>
         {
+            var addr = $"http://127.0.0.1:{state.MixedPort}";
             var pkg = new DataPackage();
-            pkg.SetText("http://127.0.0.1:2080");
+            pkg.SetText(addr);
             Clipboard.SetContent(pkg);
-            state.Toast("已复制混合代理地址");
+            state.Toast($"已复制 {addr}");
         };
 
         state.Traffic.Sampled += AddSample;
@@ -132,6 +133,7 @@ public sealed partial class DashboardPage : UserControl
         ModeRule.IsChecked = state.Mode == "rule";
         ModeGlobal.IsChecked = state.Mode == "global";
         ModeDirect.IsChecked = state.Mode == "direct";
+        PortValueText.Text = state.MixedPort.ToString();
 
         QuickSysProxy.IsOn = state.SystemProxyEnabled;
         QuickTun.IsOn = state.TunEnabled;

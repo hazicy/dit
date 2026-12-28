@@ -116,7 +116,7 @@ internal sealed class AppState
             NotifyState();
             await DitCore.ConnectAll();
             if (closed) { DitCore.dit_disconnect(); return; }
-            if (SystemProxyEnabled) SystemProxy.Enable();
+            if (SystemProxyEnabled) SystemProxy.Enable($"127.0.0.1:{MixedPort}");
             Traffic.Reset();
             Running = true;
             StatusText = "已连接";
@@ -159,13 +159,23 @@ internal sealed class AppState
         }
     }
 
+    public int MixedPort => DitCore.GetMixedPort();
+
+    public async Task SetMixedPort(int port)
+    {
+        await DitCore.SetMixedPort(port);
+        if (Running && SystemProxyEnabled)
+            SystemProxy.Enable($"127.0.0.1:{port}");
+        NotifyState();
+    }
+
     public void SetSystemProxy(bool enabled)
     {
         SystemProxyEnabled = enabled;
         DitCore.SetSetting("system_proxy", enabled ? "1" : "0");
         if (Running)
         {
-            if (enabled) SystemProxy.Enable();
+            if (enabled) SystemProxy.Enable($"127.0.0.1:{MixedPort}");
             else SystemProxy.Disable();
         }
         NotifyState();

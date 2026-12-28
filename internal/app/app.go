@@ -26,8 +26,10 @@ type App struct {
 	routing  routing.Config
 	logger   *diagnostics.Logger
 
-	modeMu   sync.Mutex
-	mu       sync.Mutex
+	modeMu         sync.Mutex
+	autoUpdateMu   sync.Mutex
+	autoUpdateStop context.CancelFunc
+	mu             sync.Mutex
 	state    model.ConnectionState
 	nodeID   int64
 	listener func(model.Event)
@@ -44,17 +46,20 @@ func New(root string, k kernel.Kernel) (*App, error) {
 			route.Mode = m
 		}
 	}
-	return &App{
+	a := &App{
 		store:    store,
 		profiles: profile.NewManager(root),
 		kernel:   k,
 		routing:  route,
 		logger:   diagnostics.NewLogger(200),
 		state:    model.StateDisconnected,
-	}, nil
+	}
+	a.initAutoUpdate()
+	return a, nil
 }
 
 func (a *App) Close() error {
+	a.stopAutoUpdate()
 	_ = a.Disconnect()
 	return a.store.Close()
 }
@@ -371,7 +376,36 @@ func (a *App) RemoveSubscription(id string) error {
 
 // Connection Lifecycle
 
+func (a *App) MixedPort() int {
+	val, ok := a.Pref("mixed_port")
+	if !ok {
+		return 2080
+	}
+	port, err := strconv.Atoi(val)
+	if err != nil || port < 1024 || port > 65535 {
+		return 2080
+	}
+	return port
+}
+
+func (a *App) SetMixedPort(port int) error {
+	if port < 1024 || port > 65535 {
+		return errors.New("端口范围需在 1024–65535 之间")
+	}
+	if err := a.SetPref("mixed_port", strconv.Itoa(port)); err != nil {
+		return err
+	}
+	a.logger.Info(fmt.Sprintf("已更新混合监听端口为 %d", port))
+	if a.Active() {
+		return a.ReloadCore()
+	}
+	return nil
+}
+
 func (a *App) CompileConfig(nodeID int64, opts kernel.StartOptions) (string, error) {
+	if opts.MixedPort == 0 {
+		opts.MixedPort = a.MixedPort()
+	}
 	node, err := a.store.GetNode(nodeID)
 	if err != nil {
 		return "", err
@@ -394,6 +428,9 @@ func (a *App) StartCore(opts kernel.StartOptions) error {
 	}
 	if len(nodes) == 0 {
 		return nil
+	}
+	if opts.MixedPort == 0 {
+		opts.MixedPort = a.MixedPort()
 	}
 	if !opts.VPN && opts.ControllerPort == 0 {
 		if port, secret, err := allocateController(); err == nil {
@@ -466,6 +503,9 @@ func (a *App) ConnectAll(opts kernel.StartOptions) error {
 func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {
 	if !opts.VPN {
 		opts.DesktopTUN = a.TUNEnabled()
+	}
+	if opts.MixedPort == 0 {
+		opts.MixedPort = a.MixedPort()
 	}
 	if !opts.VPN && opts.ControllerPort == 0 {
 		if port, secret, err := allocateController(); err == nil {

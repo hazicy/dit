@@ -163,9 +163,9 @@ struct DashboardView: View {
             statCard(title: "策略分组", value: "\(store.groups.count)", icon: "chevron.right") {
                 store.selectedTab = .proxies
             }
-            statCard(title: "监听端口", value: "\(CoreStore.listenPort)", icon: "doc.on.doc") {
-                Clipboard.copy(CoreStore.mixedProxyAddress)
-                store.showToast("已复制 \(CoreStore.mixedProxyAddress)")
+            statCard(title: "监听端口", value: "\(store.mixedPort)", icon: "doc.on.doc") {
+                Clipboard.copy(store.mixedProxyAddress)
+                store.showToast("已复制 \(store.mixedProxyAddress)")
             }
         }
     }
