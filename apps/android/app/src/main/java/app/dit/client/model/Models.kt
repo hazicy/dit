@@ -41,7 +41,29 @@ data class ProxyGroup(
     val memberTypes: Map<String, String> = emptyMap(),
     val memberDelays: Map<String, Long> = emptyMap()
 ) {
-    val metaLabel: String get() = "$type · ${proxies.size}"
+    val metaLabel: String get() = "${formatType(type)} · ${proxies.size}"
+
+    companion object {
+        fun formatType(raw: String): String = when (raw.lowercase()) {
+            "selector", "select" -> "手动"
+            "urltest", "url-test" -> "自动"
+            "fallback" -> "故障转移"
+            "loadbalance", "load-balance" -> "负载均衡"
+            "shadowsocks", "ss" -> "SS"
+            "shadowsocksr", "ssr" -> "SSR"
+            "vmess" -> "VMess"
+            "vless" -> "VLESS"
+            "trojan" -> "Trojan"
+            "hysteria2" -> "Hy2"
+            "hysteria" -> "Hysteria"
+            "tuic" -> "TUIC"
+            "anytls" -> "AnyTLS"
+            "wireguard" -> "WG"
+            "direct" -> "直连"
+            "reject" -> "拒绝"
+            else -> raw
+        }
+    }
 }
 
 data class SubscriptionDetail(

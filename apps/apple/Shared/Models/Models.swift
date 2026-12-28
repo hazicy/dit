@@ -92,7 +92,29 @@ struct ProxyGroup: Identifiable, Hashable, Decodable {
     }
 
     var metaLabel: String {
-        "\(type) · \(proxies.count)"
+        "\(Self.formatType(type)) · \(proxies.count)"
+    }
+
+    static func formatType(_ raw: String) -> String {
+        switch raw.lowercased() {
+        case "selector", "select": "手动"
+        case "urltest", "url-test": "自动"
+        case "fallback": "故障转移"
+        case "loadbalance", "load-balance": "负载均衡"
+        case "shadowsocks", "ss": "SS"
+        case "shadowsocksr", "ssr": "SSR"
+        case "vmess": "VMess"
+        case "vless": "VLESS"
+        case "trojan": "Trojan"
+        case "hysteria2": "Hy2"
+        case "hysteria": "Hysteria"
+        case "tuic": "TUIC"
+        case "anytls": "AnyTLS"
+        case "wireguard": "WG"
+        case "direct": "直连"
+        case "reject": "拒绝"
+        default: raw
+        }
     }
 }
 

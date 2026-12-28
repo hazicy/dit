@@ -317,7 +317,8 @@ private fun ProxyGroupCard(
                         ) {
                             rowItems.forEach { name ->
                                 val node = nodesByName[name]
-                                val typeLabel = node?.protocol?.uppercase() ?: group.memberTypes[name] ?: "策略"
+                                val rawType = node?.protocol ?: group.memberTypes[name] ?: if (name == "DIRECT" || name == "REJECT") name else ""
+                                val typeLabel = if (rawType.isEmpty()) "策略" else ProxyGroup.formatType(rawType)
                                 NodeCard(
                                     name = name,
                                     typeLabel = typeLabel,
