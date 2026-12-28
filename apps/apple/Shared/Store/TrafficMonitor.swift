@@ -72,7 +72,7 @@ final class TrafficMonitor {
         lastDown = download
     }
 
-    static func formatBytes(_ bytes: Double) -> String {
+    nonisolated static func formatBytes(_ bytes: Double) -> String {
         let units = ["B", "KB", "MB", "GB", "TB"]
         var value = max(0, bytes)
         var index = 0

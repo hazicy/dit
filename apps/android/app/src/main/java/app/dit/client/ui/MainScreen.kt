@@ -34,8 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,11 +43,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.dit.client.Tunnel
 import app.dit.client.model.NavTab
-import app.dit.client.model.Node
-import app.dit.client.model.ProxyGroup
-import app.dit.client.model.RoutingMode
 import app.dit.client.store.Core
-import app.dit.client.store.TrafficMonitor
+import app.dit.client.store.DitStore
 import app.dit.client.ui.screens.DashboardScreen
 import app.dit.client.ui.screens.ProxiesScreen
 import app.dit.client.ui.screens.SettingsScreen
@@ -69,91 +64,52 @@ fun MainScreen() {
     val active = session.node != 0L
 
     var currentTab by rememberSaveable { mutableStateOf(NavTab.Dashboard) }
-    var nodes by remember { mutableStateOf(emptyList<Node>()) }
-    var groups by remember { mutableStateOf(emptyList<ProxyGroup>()) }
-    var selectedNodeId by rememberSaveable { mutableLongStateOf(Core.selectedNode()) }
-    var routingMode by rememberSaveable { mutableStateOf(RoutingMode.fromKey(Core.routingMode())) }
-    val delays = remember { mutableStateMapOf<Long, Long>() }
-    var testingGroups by remember { mutableStateOf(setOf<String>()) }
-    var isTestingAll by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-    val traffic = remember { TrafficMonitor() }
-
-    fun showToast(message: String) {
+    val showToast: (String) -> Unit = { msg ->
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showSnackbar(msg)
         }
     }
+    val store = remember { DitStore(scope = scope, onToast = showToast) }
 
-    fun copyMixedAddress() {
+    fun copyText(text: String, toast: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java)
-        clipboard?.setPrimaryClip(ClipData.newPlainText("dit", Core.MIXED_PROXY_ADDRESS))
-        showToast("已复制 ${Core.MIXED_PROXY_ADDRESS}")
+        clipboard?.setPrimaryClip(ClipData.newPlainText("dit", text))
+        showToast(toast)
     }
 
-    fun reload(action: suspend () -> Unit = {}, onDone: () -> Unit = {}) {
-        if (busy) return
-        busy = true
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    action()
-                    val loadedNodes = Core.nodes()
-                    val loadedGroups = Core.groups()
-                    nodes = loadedNodes
-                    groups = loadedGroups
-                }
-                if (nodes.none { it.id == selectedNodeId }) {
-                    selectedNodeId = nodes.firstOrNull()?.id ?: 0L
-                }
-                onDone()
-            } catch (e: Exception) {
-                errorMessage = e.message ?: "操作失败"
-            } finally {
-                busy = false
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) { reload() }
-    LaunchedEffect(selectedNodeId) {
-        if (selectedNodeId > 0L) withContext(Dispatchers.IO) { Core.setSelectedNode(selectedNodeId) }
-    }
-    LaunchedEffect(session.error) {
-        session.error?.let { errorMessage = it }
-    }
+    LaunchedEffect(Unit) { store.reload() }
+    LaunchedEffect(session.error) { session.error?.let { store.errorMessage = it } }
     LaunchedEffect(session.ready) {
         if (session.ready) {
-            traffic.reset()
+            store.traffic.reset()
             while (isActive) {
                 val coreSample = withContext(Dispatchers.IO) { Core.traffic() }
                 if (coreSample != null) {
-                    traffic.record(upload = coreSample.first, download = coreSample.second)
+                    store.traffic.record(upload = coreSample.first, download = coreSample.second)
                 } else {
                     val rx = TrafficStats.getUidRxBytes(Process.myUid()).coerceAtLeast(0L)
                     val tx = TrafficStats.getUidTxBytes(Process.myUid()).coerceAtLeast(0L)
-                    traffic.record(upload = tx, download = rx)
+                    store.traffic.record(upload = tx, download = rx)
                 }
                 delay(1000)
             }
         } else {
-            traffic.clear()
+            store.traffic.clear()
         }
     }
 
     BackHandler(currentTab != NavTab.Dashboard) { currentTab = NavTab.Dashboard }
 
     fun startVpn() {
-        val targetNode = selectedNodeId.takeIf { it > 0L } ?: nodes.firstOrNull()?.id ?: 0L
+        val targetNode = store.selectedNodeId.takeIf { it > 0L } ?: store.nodes.firstOrNull()?.id ?: 0L
         if (targetNode > 0L) {
             context.startForegroundService(Intent(context, Tunnel::class.java).putExtra("node", targetNode))
         }
     }
 
     val vpnPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) startVpn() else errorMessage = "未获 VPN 授权"
+        if (it.resultCode == Activity.RESULT_OK) startVpn() else store.errorMessage = "未获 VPN 授权"
     }
 
     fun prepareVpn() {
@@ -195,133 +151,62 @@ fun MainScreen() {
             when (currentTab) {
                 NavTab.Dashboard -> DashboardScreen(
                     session = session,
-                    traffic = traffic,
-                    routingMode = routingMode,
-                    nodeCount = nodes.size,
-                    groupCount = groups.size,
-                    busy = busy,
+                    traffic = store.traffic,
+                    routingMode = store.routingMode,
+                    nodeCount = store.nodes.size,
+                    groupCount = store.groups.size,
+                    busy = store.busy,
                     onToggleConnection = {
                         when {
                             active -> context.startService(Intent(context, Tunnel::class.java).setAction("STOP"))
-                            nodes.isEmpty() -> currentTab = NavTab.Subscriptions
+                            store.nodes.isEmpty() -> currentTab = NavTab.Subscriptions
                             Build.VERSION.SDK_INT >= 33 -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             else -> prepareVpn()
                         }
                     },
-                    onSelectMode = { mode ->
-                        scope.launch {
-                            runCatching { withContext(Dispatchers.IO) { Core.setRoutingMode(mode.key) } }
-                                .onSuccess { routingMode = mode }
-                                .onFailure { errorMessage = it.message ?: "切换模式失败" }
-                        }
-                    },
+                    onSelectMode = store::updateRoutingMode,
                     onOpenProxies = { currentTab = NavTab.Proxies },
-                    onCopyPort = { copyMixedAddress() }
+                    onCopyPort = { copyText(Core.MIXED_PROXY_ADDRESS, "已复制 ${Core.MIXED_PROXY_ADDRESS}") }
                 )
 
                 NavTab.Proxies -> ProxiesScreen(
-                    groups = groups,
-                    nodes = nodes,
-                    delays = delays,
-                    testingGroups = testingGroups,
-                    isTestingAll = isTestingAll,
-                    onSelectProxy = { group, proxy ->
-                        scope.launch {
-                            runCatching {
-                                withContext(Dispatchers.IO) {
-                                    Core.selectGroupProxy(group, proxy)
-                                    groups = Core.groups()
-                                }
-                            }.onSuccess {
-                                nodes.find { it.name == proxy }?.let { selectedNodeId = it.id }
-                                showToast("已切换 $group → $proxy")
-                            }.onFailure {
-                                errorMessage = it.message ?: "切换节点失败"
-                            }
-                        }
-                    },
-                    onTestAll = {
-                        if (isTestingAll) return@ProxiesScreen
-                        isTestingAll = true
-                        scope.launch {
-                            try {
-                                val res = withContext(Dispatchers.IO) { Core.testAllDelays() }
-                                delays.putAll(res)
-                                groups = withContext(Dispatchers.IO) { Core.groups() }
-                                showToast("全部节点测速完成")
-                            } finally {
-                                isTestingAll = false
-                            }
-                        }
-                    },
-                    onTestGroup = { group ->
-                        if (testingGroups.contains(group.name)) return@ProxiesScreen
-                        testingGroups = testingGroups + group.name
-                        scope.launch {
-                            try {
-                                val ids = group.proxies.mapNotNull { name -> nodes.find { it.name == name }?.id }
-                                for (id in ids) {
-                                    delays[id] = withContext(Dispatchers.IO) { Core.testDelay(id) }
-                                }
-                                groups = withContext(Dispatchers.IO) { Core.groups() }
-                            } finally {
-                                testingGroups = testingGroups - group.name
-                            }
-                        }
-                    },
-                    onTestNode = { id ->
-                        scope.launch {
-                            delays[id] = withContext(Dispatchers.IO) { Core.testDelay(id) }
-                        }
-                    }
+                    groups = store.groups,
+                    nodes = store.nodes,
+                    delays = store.delays,
+                    testingGroups = store.testingGroups,
+                    isTestingAll = store.isTestingAll,
+                    onSelectProxy = store::selectGroupProxy,
+                    onTestAll = store::testAllDelays,
+                    onTestGroup = store::testGroupDelays,
+                    onTestNode = store::testNodeDelay
                 )
 
                 NavTab.Subscriptions -> SubscriptionsScreen(
-                    nodes = nodes,
+                    nodes = store.nodes,
+                    details = store.subscriptionDetails,
                     active = active,
-                    busy = busy,
-                    onAddFeed = { id, input ->
-                        reload(
-                            action = { Core.addFeed(id, input) },
-                            onDone = { showToast("已添加订阅「$id」") }
-                        )
-                    },
-                    onRefreshFeed = { id ->
-                        reload(
-                            action = { Core.refresh(id) },
-                            onDone = { showToast("已更新「$id」") }
-                        )
-                    },
-                    onRefreshAll = {
-                        val ids = nodes.map { it.feed }.distinct()
-                        if (ids.isEmpty()) return@SubscriptionsScreen
-                        reload(
-                            action = { ids.forEach { Core.refresh(it) } },
-                            onDone = { showToast("已更新全部 ${ids.size} 个订阅") }
-                        )
-                    },
-                    onRemoveFeed = { id ->
-                        reload(
-                            action = { Core.remove(id) },
-                            onDone = { showToast("已删除「$id」") }
-                        )
-                    }
+                    busy = store.busy,
+                    onSaveFeed = store::addOrUpdateFeed,
+                    onRefreshFeed = store::refreshFeed,
+                    onRefreshAll = store::refreshAllFeeds,
+                    onCopyUrl = { url -> copyText(url, "已复制订阅地址") },
+                    onRemoveFeed = store::removeFeed
                 )
 
                 NavTab.Settings -> SettingsScreen(
-                    onCopyMixedAddress = { copyMixedAddress() }
+                    onCopyMixedAddress = { copyText(Core.MIXED_PROXY_ADDRESS, "已复制 ${Core.MIXED_PROXY_ADDRESS}") }
                 )
             }
         }
     }
 
-    errorMessage?.let { msg ->
+    store.errorMessage?.let { msg ->
         AlertDialog(
-            onDismissRequest = { errorMessage = null },
+            onDismissRequest = { store.errorMessage = null },
             title = { Text("错误") },
             text = { Text(msg) },
             confirmButton = {
-                TextButton(onClick = { errorMessage = null }) { Text("确定") }
+                TextButton(onClick = { store.errorMessage = null }) { Text("确定") }
             }
         )
     }

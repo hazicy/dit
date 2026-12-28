@@ -1,0 +1,169 @@
+package app.dit.client.store
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.dit.client.model.Node
+import app.dit.client.model.ProxyGroup
+import app.dit.client.model.RoutingMode
+import app.dit.client.model.SubscriptionDetail
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class DitStore(
+    private val scope: CoroutineScope,
+    private val onToast: (String) -> Unit
+) {
+    var nodes by mutableStateOf(emptyList<Node>())
+        private set
+    var groups by mutableStateOf(emptyList<ProxyGroup>())
+        private set
+    var subscriptionDetails by mutableStateOf(emptyMap<String, SubscriptionDetail>())
+        private set
+    var selectedNodeId by mutableLongStateOf(Core.selectedNode())
+        private set
+    var routingMode by mutableStateOf(RoutingMode.fromKey(Core.routingMode()))
+        private set
+    val delays = mutableStateMapOf<Long, Long>()
+    var testingGroups by mutableStateOf(setOf<String>())
+        private set
+    var isTestingAll by mutableStateOf(false)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var errorMessage by mutableStateOf<String?>(null)
+
+    val traffic = TrafficMonitor()
+
+    fun reload(action: suspend () -> Unit = {}, onDone: () -> Unit = {}) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                val (loadedNodes, loadedGroups, loadedDetails) = withContext(Dispatchers.IO) {
+                    action()
+                    Triple(Core.nodes(), Core.groups(), Core.subscriptionDetails())
+                }
+                nodes = loadedNodes
+                groups = loadedGroups
+                subscriptionDetails = loadedDetails
+                if (nodes.none { it.id == selectedNodeId }) {
+                    setSelectedNode(nodes.firstOrNull()?.id ?: 0L)
+                }
+                onDone()
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "操作失败"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun setSelectedNode(id: Long) {
+        selectedNodeId = id
+        if (id > 0L) {
+            scope.launch(Dispatchers.IO) { Core.setSelectedNode(id) }
+        }
+    }
+
+    fun updateRoutingMode(mode: RoutingMode) {
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { Core.setRoutingMode(mode.key) } }
+                .onSuccess { routingMode = mode }
+                .onFailure { errorMessage = it.message ?: "切换模式失败" }
+        }
+    }
+
+    fun selectGroupProxy(group: String, proxy: String) {
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    Core.selectGroupProxy(group, proxy)
+                    Core.groups()
+                }
+            }.onSuccess { updated ->
+                groups = updated
+                nodes.find { it.name == proxy }?.let { setSelectedNode(it.id) }
+                onToast("已切换 $group → $proxy")
+            }.onFailure {
+                errorMessage = it.message ?: "切换节点失败"
+            }
+        }
+    }
+
+    fun testAllDelays() {
+        if (isTestingAll) return
+        isTestingAll = true
+        scope.launch {
+            try {
+                val (res, updatedGroups) = withContext(Dispatchers.IO) {
+                    Core.testAllDelays() to Core.groups()
+                }
+                delays.putAll(res)
+                groups = updatedGroups
+                onToast("全部节点测速完成")
+            } finally {
+                isTestingAll = false
+            }
+        }
+    }
+
+    fun testGroupDelays(group: ProxyGroup) {
+        if (testingGroups.contains(group.name)) return
+        testingGroups = testingGroups + group.name
+        scope.launch {
+            try {
+                val (res, updatedGroups) = withContext(Dispatchers.IO) {
+                    Core.testGroupDelays(group.name) to Core.groups()
+                }
+                val byName = nodes.associateBy { it.name }
+                res.forEach { (name, ms) ->
+                    byName[name]?.let { delays[it.id] = ms }
+                }
+                groups = updatedGroups
+            } finally {
+                testingGroups = testingGroups - group.name
+            }
+        }
+    }
+
+    fun testNodeDelay(id: Long) {
+        scope.launch {
+            delays[id] = withContext(Dispatchers.IO) { Core.testDelay(id) }
+        }
+    }
+
+    fun addOrUpdateFeed(id: String, input: String) {
+        reload(
+            action = { Core.addFeed(id, input) },
+            onDone = { onToast("已保存订阅「$id」") }
+        )
+    }
+
+    fun refreshFeed(id: String) {
+        reload(
+            action = { Core.refresh(id) },
+            onDone = { onToast("已更新「$id」") }
+        )
+    }
+
+    fun refreshAllFeeds() {
+        val ids = nodes.map { it.feed }.distinct()
+        if (ids.isEmpty()) return
+        reload(
+            action = { ids.forEach { Core.refresh(it) } },
+            onDone = { onToast("已更新全部 ${ids.size} 个订阅") }
+        )
+    }
+
+    fun removeFeed(id: String) {
+        reload(
+            action = { Core.remove(id) },
+            onDone = { onToast("已删除「$id」") }
+        )
+    }
+}

@@ -8,6 +8,11 @@ struct DitApp: App {
         WindowGroup {
             MainView(store: store)
                 .task { await store.bootstrap() }
+                #if os(macOS)
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    store.cleanupOnTerminate()
+                }
+                #endif
         }
         #if os(macOS)
         .defaultSize(width: 900, height: 620)

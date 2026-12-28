@@ -43,3 +43,25 @@ data class ProxyGroup(
 ) {
     val metaLabel: String get() = "$type · ${proxies.size}"
 }
+
+data class SubscriptionDetail(
+    val source: String,
+    val upload: Long? = null,
+    val download: Long? = null,
+    val total: Long? = null,
+    val expire: Long? = null
+) {
+    val isRemote: Boolean
+        get() = source.startsWith("https://", true) || source.startsWith("http://", true)
+
+    val usedBytes: Double?
+        get() = if (upload != null || download != null) ((upload ?: 0L) + (download ?: 0L)).toDouble() else null
+
+    val usageProgress: Float?
+        get() {
+            val used = usedBytes ?: return null
+            val t = total ?: return null
+            if (t <= 0L) return null
+            return (used / t.toDouble()).toFloat().coerceIn(0f, 1f)
+        }
+}

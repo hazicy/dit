@@ -95,3 +95,44 @@ struct ProxyGroup: Identifiable, Hashable, Decodable {
         "\(type) · \(proxies.count)"
     }
 }
+
+struct SubscriptionDetail: Hashable, Decodable {
+    let source: String
+    let upload: Int64?
+    let download: Int64?
+    let total: Int64?
+    let expire: Int64?
+
+    var isRemote: Bool {
+        let lower = source.lowercased()
+        return lower.hasPrefix("https://") || lower.hasPrefix("http://")
+    }
+
+    var usedBytes: Double? {
+        guard upload != nil || download != nil else { return nil }
+        return Double((upload ?? 0) + (download ?? 0))
+    }
+
+    var usageProgress: Double? {
+        guard let used = usedBytes, let total, total > 0 else { return nil }
+        return min(max(used / Double(total), 0), 1)
+    }
+
+    private static let expireFormatter: DateFormatter = {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM-dd"
+        return fmt
+    }()
+
+    var usageText: String? {
+        var parts: [String] = []
+        if let used = usedBytes, let total, total > 0 {
+            parts.append("已用 \(TrafficMonitor.formatBytes(used)) / \(TrafficMonitor.formatBytes(Double(total)))")
+        }
+        if let expire, expire > 0 {
+            let date = Date(timeIntervalSince1970: TimeInterval(expire))
+            parts.append("到期 \(Self.expireFormatter.string(from: date))")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}

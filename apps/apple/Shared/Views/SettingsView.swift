@@ -18,7 +18,10 @@ struct SettingsView: View {
                         title: "系统代理",
                         subtitle: "127.0.0.1:\(CoreStore.listenPort)"
                     ) {
-                        Toggle("系统代理", isOn: $store.systemProxyEnabled)
+                        Toggle("系统代理", isOn: Binding(
+                            get: { store.systemProxyEnabled },
+                            set: { store.setSystemProxy($0) }
+                        ))
                             .labelsHidden()
                             .toggleStyle(.switch)
                     }

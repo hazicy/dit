@@ -131,7 +131,10 @@ struct DashboardView: View {
                     Text("系统代理")
                         .font(.body.weight(.semibold))
                     Spacer()
-                    Toggle("系统代理", isOn: $store.systemProxyEnabled)
+                    Toggle("系统代理", isOn: Binding(
+                        get: { store.systemProxyEnabled },
+                        set: { store.setSystemProxy($0) }
+                    ))
                         .labelsHidden()
                         .toggleStyle(.switch)
                 }

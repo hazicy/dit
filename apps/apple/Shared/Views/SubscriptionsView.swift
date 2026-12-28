@@ -2,7 +2,8 @@ import SwiftUI
 
 struct SubscriptionsView: View {
     @Bindable var store: CoreStore
-    @State private var showingAddSheet = false
+    @State private var showingEditor = false
+    @State private var editingExisting = false
     @State private var feedName = ""
     @State private var feedInput = ""
 
@@ -34,8 +35,8 @@ struct SubscriptionsView: View {
                 }
             }
         }
-        .sheet(isPresented: $showingAddSheet) {
-            addSheet
+        .sheet(isPresented: $showingEditor) {
+            editorSheet
         }
     }
 
@@ -50,9 +51,7 @@ struct SubscriptionsView: View {
             .disabled(store.busy || store.isConnected || store.subscriptions.isEmpty)
 
             Button("添加订阅") {
-                feedName = ""
-                feedInput = ""
-                showingAddSheet = true
+                openEditor(id: "", source: "", editing: false)
             }
             .buttonStyle(.borderedProminent)
             .disabled(store.busy || store.isConnected)
@@ -71,9 +70,7 @@ struct SubscriptionsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Button("添加订阅") {
-                feedName = ""
-                feedInput = ""
-                showingAddSheet = true
+                openEditor(id: "", source: "", editing: false)
             }
             .buttonStyle(.borderedProminent)
             .padding(.top, 6)
@@ -85,19 +82,35 @@ struct SubscriptionsView: View {
 
     private func subscriptionCard(_ id: String) -> some View {
         let count = store.nodeCount(for: id)
+        let detail = store.subscriptionDetails[id]
+        let isRemote = detail?.isRemote ?? false
+
         return DitCard(padding: EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20)) {
             HStack(spacing: 12) {
                 Image(systemName: "link")
                     .foregroundStyle(.secondary)
                     .frame(width: 20)
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(id)
                         .font(.body.weight(.semibold))
                         .lineLimit(1)
-                    Text("\(count) 个节点")
+                    Text("\(count) 个节点" + (isRemote ? " · 远程订阅" : " · 本地导入"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+
+                    if let usage = detail?.usageText {
+                        Text(usage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 2)
+                    }
+                    if let progress = detail?.usageProgress {
+                        ProgressView(value: progress)
+                            .progressViewStyle(.linear)
+                            .padding(.top, 2)
+                            .padding(.trailing, 12)
+                    }
                 }
 
                 Spacer()
@@ -105,9 +118,24 @@ struct SubscriptionsView: View {
                 Button("更新") {
                     Task { await store.refreshFeed(id) }
                 }
-                .disabled(store.busy || store.isConnected)
+                .disabled(store.busy || store.isConnected || !isRemote)
 
                 Menu {
+                    Button("编辑订阅") {
+                        openEditor(id: id, source: detail?.source ?? "", editing: true)
+                    }
+                    .disabled(store.busy || store.isConnected)
+
+                    Button("复制订阅地址") {
+                        if let src = detail?.source, !src.isEmpty {
+                            Clipboard.copy(src)
+                            store.showToast("已复制订阅地址")
+                        }
+                    }
+                    .disabled(!isRemote)
+
+                    Divider()
+
                     Button("删除订阅", role: .destructive) {
                         Task { await store.removeFeed(id) }
                     }
@@ -122,9 +150,9 @@ struct SubscriptionsView: View {
         }
     }
 
-    private var addSheet: some View {
+    private var editorSheet: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("添加订阅")
+            Text(editingExisting ? "编辑订阅" : "添加订阅")
                 .font(.title3.weight(.semibold))
 
             VStack(alignment: .leading, spacing: 6) {
@@ -133,6 +161,7 @@ struct SubscriptionsView: View {
                     .foregroundStyle(.secondary)
                 TextField("例如：home", text: $feedName)
                     .textFieldStyle(.roundedBorder)
+                    .disabled(editingExisting)
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -151,14 +180,14 @@ struct SubscriptionsView: View {
 
             HStack {
                 Spacer()
-                Button("取消") { showingAddSheet = false }
+                Button("取消") { showingEditor = false }
                     .keyboardShortcut(.cancelAction)
-                Button("添加") {
+                Button(editingExisting ? "保存" : "添加") {
                     let id = feedName.trimmingCharacters(in: .whitespacesAndNewlines)
                     let body = feedInput
                     Task {
                         if await store.addFeed(id: id, input: body) {
-                            showingAddSheet = false
+                            showingEditor = false
                         }
                     }
                 }
@@ -173,5 +202,12 @@ struct SubscriptionsView: View {
         }
         .padding(22)
         .frame(minWidth: 420)
+    }
+
+    private func openEditor(id: String, source: String, editing: Bool) {
+        feedName = id
+        feedInput = source
+        editingExisting = editing
+        showingEditor = true
     }
 }

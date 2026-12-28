@@ -14,14 +14,16 @@ final class CoreStore {
     var selectedTab: NavTab = .dashboard
     var nodes: [Node] = []
     var groups: [ProxyGroup] = []
+    var subscriptionDetails: [String: SubscriptionDetail] = [:]
     var selectedNodeID: Int64? {
         didSet {
             if let id = selectedNodeID { try? client?.setSelectedNode(id) }
         }
     }
     var routingMode: RoutingMode = .rule
-    var tunEnabled: Bool = true
+    var tunEnabled: Bool = false
     var systemProxyEnabled: Bool = false
+    var localRunning: Bool = false
     var delays: [Int64: Int64] = [:]
     var testingGroups: Set<String> = []
     var isTestingAll: Bool = false
@@ -38,18 +40,19 @@ final class CoreStore {
     private var trafficTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
 
-    var isConnected: Bool { vpnStatus == .connected }
+    var isConnected: Bool { vpnStatus == .connected || localRunning }
     var isTransitioning: Bool {
         vpnStatus == .connecting || vpnStatus == .disconnecting || vpnStatus == .reasserting
     }
 
     var statusText: String {
+        if localRunning { return "已连接" }
         switch vpnStatus {
-        case .connected: "已连接"
-        case .connecting: "正在连接…"
-        case .disconnecting: "正在断开…"
-        case .reasserting: "正在重连…"
-        default: "未连接"
+        case .connected: return "已连接"
+        case .connecting: return "正在连接…"
+        case .disconnecting: return "正在断开…"
+        case .reasserting: return "正在重连…"
+        default: return "未连接"
         }
     }
 
@@ -121,6 +124,18 @@ final class CoreStore {
             selectedNodeID = nodes.first?.id
         }
         reloadGroups()
+        reloadSubscriptionDetails()
+    }
+
+    func reloadSubscriptionDetails() {
+        guard let client else { return }
+        var err: NSError?
+        let json = client.subscriptionDetailsJSON(&err)
+        if err == nil,
+           let data = json.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([String: SubscriptionDetail].self, from: data) {
+            subscriptionDetails = decoded
+        }
     }
 
     func reloadGroups() {
@@ -225,14 +240,19 @@ final class CoreStore {
         testingGroups.insert(group.name)
         defer { testingGroups.remove(group.name) }
 
-        let targetIDs = group.proxies.compactMap { node(named: $0)?.id }
-        for id in targetIDs {
-            let ms: Int64 = await Task.detached {
-                var val: Int64 = -1
-                try? client.testDelay(id, ret0_: &val)
-                return val
-            }.value
-            delays[id] = ms
+        let groupName = group.name
+        let json: String = await Task.detached {
+            var err: NSError?
+            let res = client.testGroupDelayJSON(groupName, error: &err)
+            return err == nil ? res : "{}"
+        }.value
+        if let data = json.data(using: .utf8),
+           let raw = try? JSONSerialization.jsonObject(with: data) as? [String: NSNumber] {
+            var next = delays
+            for (name, v) in raw {
+                if let id = node(named: name)?.id { next[id] = v.int64Value }
+            }
+            delays = next
         }
         reloadGroups()
     }
@@ -247,18 +267,71 @@ final class CoreStore {
         delays[nodeID] = ms
     }
 
+    func setSystemProxy(_ enabled: Bool) {
+        #if os(macOS)
+        guard enabled != systemProxyEnabled else { return }
+        systemProxyEnabled = enabled
+        Task {
+            do {
+                try await SystemProxyService.apply(enabled: enabled)
+                showToast(enabled ? "已开启系统代理" : "已关闭系统代理")
+            } catch {
+                systemProxyEnabled = !enabled
+                errorMessage = error.localizedDescription
+            }
+        }
+        #else
+        systemProxyEnabled = enabled
+        #endif
+    }
+
+    func cleanupOnTerminate() {
+        if localRunning {
+            client?.stop()
+            localRunning = false
+        }
+        #if os(macOS)
+        if systemProxyEnabled {
+            SystemProxyService.clearSync()
+            systemProxyEnabled = false
+        }
+        #endif
+    }
+
     func toggleConnection() async {
         await perform {
-            guard let manager = self.manager else {
-                throw NSError(domain: "Dit", code: 1, userInfo: [
-                    NSLocalizedDescriptionKey: "未配置 Network Extension 签名，请在 Xcode 中设置 Development Team 后运行"
-                ])
+            if self.localRunning {
+                self.client?.stop()
+                self.localRunning = false
+                self.stopTrafficPolling()
+                return
             }
-            if self.isConnected || self.isTransitioning {
-                manager.connection.stopVPNTunnel()
+            if self.vpnStatus == .connected || self.isTransitioning {
+                self.manager?.connection.stopVPNTunnel()
                 return
             }
             guard !self.nodes.isEmpty else { return }
+
+            #if os(macOS)
+            if !self.tunEnabled {
+                guard let client = self.client else { return }
+                let nodeID = self.selectedNodeID ?? 0
+                try await Task.detached {
+                    try client.start(-1, node: nodeID)
+                }.value
+                self.localRunning = true
+                self.traffic.reset()
+                self.startTrafficPolling()
+                self.reloadGroups()
+                return
+            }
+            #endif
+
+            guard let manager = self.manager else {
+                throw NSError(domain: "Dit", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "未配置 Network Extension 签名，请在 Xcode 中设置 Development Team 后运行，或关闭 TUN 模式使用系统代理"
+                ])
+            }
             try manager.connection.startVPNTunnel(options: [
                 "nodeID": NSNumber(value: self.selectedNodeID ?? 0)
             ])
@@ -297,11 +370,15 @@ final class CoreStore {
         if status == .connected && !wasConnected {
             traffic.reset()
             startTrafficPolling()
-        } else if status != .connected {
-            trafficTask?.cancel()
-            trafficTask = nil
-            traffic.clear()
+        } else if status != .connected && !localRunning {
+            stopTrafficPolling()
         }
+    }
+
+    private func stopTrafficPolling() {
+        trafficTask?.cancel()
+        trafficTask = nil
+        traffic.clear()
     }
 
     private func startTrafficPolling() {
@@ -326,8 +403,13 @@ final class CoreStore {
     }
 
     static func sharedContainerURL() -> URL {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
-            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-                .appendingPathComponent("dit", isDirectory: true)
+        if let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup),
+           (try? FileManager.default.createDirectory(at: groupURL, withIntermediateDirectories: true)) != nil {
+            return groupURL
+        }
+        let fallback = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("dit", isDirectory: true)
+        try? FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: true)
+        return fallback
     }
 }

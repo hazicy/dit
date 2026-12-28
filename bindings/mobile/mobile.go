@@ -111,7 +111,7 @@ func (c *Client) Start(fd int32, node int64) error {
 	if node > 0 {
 		_ = c.app.SetSelectedNode(node)
 	}
-	return c.app.ConnectAll(kernel.StartOptions{VPN: true, TunFD: fd})
+	return c.app.ConnectAll(kernel.StartOptions{VPN: fd >= 0, TunFD: fd})
 }
 
 func (c *Client) GroupsJSON() (string, error) {
@@ -137,6 +137,24 @@ func (c *Client) TestAllDelaysJSON() (string, error) {
 		return "{}", err
 	}
 	raw, err := json.Marshal(delays)
+	return string(raw), err
+}
+
+func (c *Client) TestGroupDelayJSON(group string) (string, error) {
+	delays, err := c.app.TestGroupDelay(group)
+	if err != nil {
+		return "{}", err
+	}
+	raw, err := json.Marshal(delays)
+	return string(raw), err
+}
+
+func (c *Client) SubscriptionDetailsJSON() (string, error) {
+	details, err := c.app.SubscriptionDetails()
+	if err != nil {
+		return "{}", err
+	}
+	raw, err := json.Marshal(details)
 	return string(raw), err
 }
 

@@ -2,6 +2,7 @@ package app.dit.client.store
 
 import app.dit.client.model.Node
 import app.dit.client.model.ProxyGroup
+import app.dit.client.model.SubscriptionDetail
 import mobile.Client
 import mobile.Mobile
 import org.json.JSONArray
@@ -67,6 +68,32 @@ object Core {
         val obj = JSONObject(client.testAllDelaysJSON())
         buildMap {
             obj.keys().forEach { k -> k.toLongOrNull()?.let { put(it, obj.getLong(k)) } }
+        }
+    }.getOrDefault(emptyMap())
+
+    fun testGroupDelays(group: String): Map<String, Long> = runCatching {
+        val obj = JSONObject(client.testGroupDelayJSON(group))
+        buildMap {
+            obj.keys().forEach { k -> put(k, obj.getLong(k)) }
+        }
+    }.getOrDefault(emptyMap())
+
+    fun subscriptionDetails(): Map<String, SubscriptionDetail> = runCatching {
+        val obj = JSONObject(client.subscriptionDetailsJSON())
+        buildMap {
+            obj.keys().forEach { k ->
+                val d = obj.optJSONObject(k) ?: return@forEach
+                put(
+                    k,
+                    SubscriptionDetail(
+                        source = d.optString("source"),
+                        upload = if (d.has("upload") && !d.isNull("upload")) d.optLong("upload") else null,
+                        download = if (d.has("download") && !d.isNull("download")) d.optLong("download") else null,
+                        total = if (d.has("total") && !d.isNull("total")) d.optLong("total") else null,
+                        expire = if (d.has("expire") && !d.isNull("expire")) d.optLong("expire") else null
+                    )
+                )
+            }
         }
     }.getOrDefault(emptyMap())
 

@@ -14,11 +14,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -40,15 +43,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.dit.client.model.Node
+import app.dit.client.model.SubscriptionDetail
+import app.dit.client.store.TrafficMonitor
+import java.time.Instant
+import java.time.ZoneId
 
 @Composable
 fun SubscriptionsScreen(
     nodes: List<Node>,
+    details: Map<String, SubscriptionDetail>,
     active: Boolean,
     busy: Boolean,
-    onAddFeed: (id: String, input: String) -> Unit,
+    onSaveFeed: (id: String, input: String) -> Unit,
     onRefreshFeed: (String) -> Unit,
     onRefreshAll: () -> Unit,
+    onCopyUrl: (String) -> Unit,
     onRemoveFeed: (String) -> Unit
 ) {
     val feeds = remember(nodes) {
@@ -56,7 +65,8 @@ fun SubscriptionsScreen(
     }
     val editable = !active && !busy
 
-    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var editorTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var editingExisting by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -76,7 +86,10 @@ fun SubscriptionsScreen(
                     Text("全部更新")
                 }
                 Button(
-                    onClick = { showAddDialog = true },
+                    onClick = {
+                        editingExisting = false
+                        editorTarget = "" to ""
+                    },
                     enabled = editable
                 ) {
                     Text("添加订阅")
@@ -114,7 +127,10 @@ fun SubscriptionsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Button(
-                        onClick = { showAddDialog = true },
+                        onClick = {
+                            editingExisting = false
+                            editorTarget = "" to ""
+                        },
                         enabled = editable,
                         modifier = Modifier.padding(top = 6.dp)
                     ) {
@@ -130,11 +146,20 @@ fun SubscriptionsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(feeds, key = { it.key }) { (id, groupNodes) ->
+                    val detail = details[id]
                     SubscriptionCard(
                         id = id,
                         nodeCount = groupNodes.size,
+                        detail = detail,
                         editable = editable,
                         onRefresh = { onRefreshFeed(id) },
+                        onEdit = {
+                            editingExisting = true
+                            editorTarget = id to (detail?.source ?: "")
+                        },
+                        onCopyUrl = {
+                            detail?.source?.takeIf { it.isNotEmpty() }?.let(onCopyUrl)
+                        },
                         onDelete = { pendingDelete = id }
                     )
                 }
@@ -142,13 +167,16 @@ fun SubscriptionsScreen(
         }
     }
 
-    if (showAddDialog) {
-        AddSubscriptionDialog(
+    editorTarget?.let { (initialId, initialSource) ->
+        SubscriptionEditorDialog(
+            initialId = initialId,
+            initialSource = initialSource,
+            editingExisting = editingExisting,
             existingIds = feeds.map { it.key }.toSet(),
-            onDismiss = { showAddDialog = false },
+            onDismiss = { editorTarget = null },
             onConfirm = { id, input ->
-                showAddDialog = false
-                onAddFeed(id, input)
+                editorTarget = null
+                onSaveFeed(id, input)
             }
         )
     }
@@ -175,11 +203,16 @@ fun SubscriptionsScreen(
 private fun SubscriptionCard(
     id: String,
     nodeCount: Int,
+    detail: SubscriptionDetail?,
     editable: Boolean,
     onRefresh: () -> Unit,
+    onEdit: () -> Unit,
+    onCopyUrl: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val isRemote = detail?.isRemote == true
+    val usageText = remember(detail) { formatUsage(detail) }
 
     OutlinedCard(
         shape = RoundedCornerShape(14.dp),
@@ -192,7 +225,7 @@ private fun SubscriptionCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     id,
                     style = MaterialTheme.typography.titleSmall,
@@ -201,13 +234,28 @@ private fun SubscriptionCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "$nodeCount 个节点",
+                    "$nodeCount 个节点" + if (isRemote) " · 远程订阅" else " · 本地导入",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (usageText != null) {
+                    Text(
+                        usageText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                detail?.usageProgress?.let { progress ->
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, end = 8.dp)
+                    )
+                }
             }
 
-            OutlinedButton(onClick = onRefresh, enabled = editable) {
+            OutlinedButton(onClick = onRefresh, enabled = editable && isRemote) {
                 Text("更新")
             }
 
@@ -216,6 +264,24 @@ private fun SubscriptionCard(
                     Icon(Icons.Default.MoreVert, contentDescription = "更多操作")
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("编辑订阅") },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onEdit()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("复制订阅地址") },
+                        enabled = isRemote,
+                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onCopyUrl()
+                        }
+                    )
+                    HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("删除订阅", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
@@ -236,25 +302,45 @@ private fun SubscriptionCard(
     }
 }
 
+private fun formatUsage(detail: SubscriptionDetail?): String? {
+    if (detail == null) return null
+    val parts = mutableListOf<String>()
+    val used = detail.usedBytes
+    val total = detail.total
+    if (used != null && total != null && total > 0L) {
+        parts += "已用 ${TrafficMonitor.formatBytes(used)} / ${TrafficMonitor.formatBytes(total.toDouble())}"
+    }
+    val expire = detail.expire
+    if (expire != null && expire > 0L) {
+        val date = Instant.ofEpochSecond(expire).atZone(ZoneId.systemDefault()).toLocalDate()
+        parts += "到期 $date"
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
 @Composable
-private fun AddSubscriptionDialog(
+private fun SubscriptionEditorDialog(
+    initialId: String,
+    initialSource: String,
+    editingExisting: Boolean,
     existingIds: Set<String>,
     onDismiss: () -> Unit,
     onConfirm: (id: String, input: String) -> Unit
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var input by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(initialId) }
+    var input by rememberSaveable { mutableStateOf(initialSource) }
     val trimmedName = name.trim()
-    val duplicate = trimmedName.isNotEmpty() && existingIds.contains(trimmedName)
+    val duplicate = !editingExisting && trimmedName.isNotEmpty() && existingIds.contains(trimmedName)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("添加订阅") },
+        title = { Text(if (editingExisting) "编辑订阅" else "添加订阅") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(64) },
+                    enabled = !editingExisting,
                     label = { Text("订阅名称") },
                     placeholder = { Text("例如：home") },
                     singleLine = true,
@@ -278,7 +364,7 @@ private fun AddSubscriptionDialog(
             Button(
                 onClick = { onConfirm(trimmedName, input.trim()) },
                 enabled = trimmedName.isNotEmpty() && input.isNotBlank() && !duplicate
-            ) { Text("添加") }
+            ) { Text(if (editingExisting) "保存" else "添加") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }
