@@ -236,6 +236,16 @@ struct ProxiesView: View {
                     .disabled(isTesting)
                     .help("测试该组延迟")
 
+                    if group.isFixed {
+                        Button("恢复自动") {
+                            store.unfixGroupProxy(group.name)
+                        }
+                        .font(.caption)
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
+                        .help("解除临时固定，恢复自动选择")
+                    }
+
                     if !group.now.isEmpty {
                         Text(group.nowDisplay)
                             .font(.caption.weight(.medium))

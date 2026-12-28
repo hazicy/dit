@@ -83,16 +83,21 @@ struct ProxyGroup: Identifiable, Hashable, Decodable {
     let type: String
     let now: String
     let resolvedNow: String?
+    let fixed: String?
     let icon: String?
     let proxies: [String]
     let memberTypes: [String: String]?
     let memberDelays: [String: Int64]?
 
     enum CodingKeys: String, CodingKey {
-        case name, type, now, icon, proxies
+        case name, type, now, fixed, icon, proxies
         case resolvedNow = "resolved_now"
         case memberTypes = "member_types"
         case memberDelays = "member_delays"
+    }
+
+    var isFixed: Bool {
+        !(fixed ?? "").isEmpty
     }
 
     var nowDisplay: String {
@@ -103,8 +108,10 @@ struct ProxyGroup: Identifiable, Hashable, Decodable {
     }
 
     var isSelectable: Bool {
-        let lower = type.lowercased()
-        return lower == "selector" || lower == "select"
+        switch type.lowercased() {
+        case "selector", "select", "urltest", "url-test", "fallback": true
+        default: false
+        }
     }
 
     var metaLabel: String {

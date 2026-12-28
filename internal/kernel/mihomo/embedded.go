@@ -52,6 +52,7 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 	type proxyMeta struct {
 		Type    string   `json:"type"`
 		Now     string   `json:"now"`
+		Fixed   string   `json:"fixed"`
 		Icon    string   `json:"icon"`
 		All     []string `json:"all"`
 		History []struct {
@@ -133,6 +134,7 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 			Type:         p.Type,
 			Now:          p.Now,
 			ResolvedNow:  resolved,
+			Fixed:        p.Fixed,
 			Icon:         p.Icon,
 			Proxies:      p.All,
 			MemberTypes:  memberTypes,
@@ -249,6 +251,30 @@ func (e *EmbeddedEngine) SelectProxy(group, name string) error {
 		}
 	}
 	return errors.New("proxy group is not selectable")
+}
+
+func (e *EmbeddedEngine) UnfixProxy(group string) error {
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return nil
+	}
+	p, ok := tunnel.Proxies()[group]
+	if !ok {
+		return errors.New("proxy group not found")
+	}
+	type unfixable interface {
+		UnFix()
+	}
+	if ap, ok := p.(*adapter.Proxy); ok {
+		if uf, ok := ap.ProxyAdapter.(unfixable); ok {
+			uf.UnFix()
+			closeGroupConnections(group)
+			return nil
+		}
+	}
+	return nil
 }
 
 func closeGroupConnections(group string) {

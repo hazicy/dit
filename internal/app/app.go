@@ -216,6 +216,23 @@ func (a *App) SelectProxy(name string) error {
 	return a.SelectGroupProxy("PROXY", name)
 }
 
+func (a *App) UnfixGroupProxy(group string) error {
+	if group == "" {
+		return nil
+	}
+	_ = a.store.SetSetting("group:"+group, "")
+	if !a.Active() {
+		return nil
+	}
+	type unfixer interface {
+		UnfixProxy(group string) error
+	}
+	if uf, ok := a.kernel.(unfixer); ok {
+		return uf.UnfixProxy(group)
+	}
+	return nil
+}
+
 func (a *App) TestProxyDelay(name string) (int64, error) {
 	if !a.Active() || name == "" {
 		return -1, nil

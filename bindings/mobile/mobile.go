@@ -155,6 +155,10 @@ func (c *Client) SelectGroupProxy(group, name string) error {
 	return c.app.SelectGroupProxy(group, name)
 }
 
+func (c *Client) UnfixGroupProxy(group string) error {
+	return c.app.UnfixGroupProxy(group)
+}
+
 func (c *Client) SelectProxy(name string) error {
 	return c.app.SelectProxy(name)
 }

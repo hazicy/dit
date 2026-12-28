@@ -228,6 +228,16 @@ final class CoreStore {
         }
     }
 
+    func unfixGroupProxy(_ group: String) {
+        do {
+            try client?.unfixGroupProxy(group)
+            reloadGroups()
+            showToast("已恢复 \(group) 自动选择")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     func addFeed(id: String, input: String) async -> Bool {
         var succeeded = false
         await perform {

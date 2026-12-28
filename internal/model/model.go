@@ -93,6 +93,7 @@ type ProxyGroup struct {
 	Type         string            `json:"type"`
 	Now          string            `json:"now"`
 	ResolvedNow  string            `json:"resolved_now,omitempty"`
+	Fixed        string            `json:"fixed,omitempty"`
 	Icon         string            `json:"icon,omitempty"`
 	Proxies      []string          `json:"proxies"`
 	MemberTypes  map[string]string `json:"member_types,omitempty"`
