@@ -4,79 +4,113 @@ struct DashboardView: View {
     @Bindable var store: CoreStore
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("概览")
-                    .font(.title.bold())
-
+        Form {
+            Section {
                 heroCard
-                routingModeCard
-                quickTogglesRow
             }
-            .padding(24)
-        }
-    }
 
-    private var heroCard: some View {
-        DitCard(cornerRadius: 16, padding: EdgeInsets(top: 18, leading: 20, bottom: 18, trailing: 20)) {
-            VStack(spacing: 16) {
-                HStack(spacing: 16) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) {
-                            StatusDot(isConnected: store.isConnected, size: 11)
-                            Text(store.statusText)
-                                .font(.title2.weight(.semibold))
-                        }
-                        Text(store.connectionHint)
+            Section("分流模式") {
+                Picker("分流策略", selection: Binding(
+                    get: { store.routingMode },
+                    set: { store.setRoutingMode($0) }
+                )) {
+                    ForEach(RoutingMode.allCases) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(store.busy)
+
+                Text(store.routingMode.hint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("流量接管") {
+                Toggle(isOn: Binding(
+                    get: { store.systemProxyEnabled },
+                    set: { store.setSystemProxy($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("系统代理")
+                        Text("127.0.0.1:\(String(store.mixedPort))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    Button {
-                        if !store.isConnected && store.nodes.isEmpty {
-                            store.selectedTab = .subscriptions
-                        } else {
-                            Task { await store.toggleConnection() }
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            if store.isTransitioning {
-                                ProgressView().controlSize(.small)
-                            }
-                            Text(
-                                store.isTransitioning ? "连接中…" :
-                                store.isConnected ? "断开" :
-                                (store.nodes.isEmpty ? "导入订阅" : "连接")
-                            )
-                            .fontWeight(.semibold)
-                        }
-                        .frame(minWidth: 100, minHeight: 34)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(store.isConnected ? .red : .accentColor)
-                    .disabled(store.busy)
                 }
 
-                if store.isConnected {
-                    Divider()
-
-                    HStack(spacing: 24) {
-                        trafficMetric(
-                            label: "↓ 下载",
-                            speed: store.traffic.downloadSpeed,
-                            samples: store.traffic.downloadHistory,
-                            color: .accentColor
-                        )
-                        trafficMetric(
-                            label: "↑ 上传",
-                            speed: store.traffic.uploadSpeed,
-                            samples: store.traffic.uploadHistory,
-                            color: .green
-                        )
+                Toggle(isOn: $store.tunEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("TUN 模式")
+                        Text("通过 Network Extension 接管全局流量")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
         }
+        .formStyle(.grouped)
+        .navigationTitle("概览")
+    }
+
+    private var heroCard: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        StatusDot(isConnected: store.isConnected, size: 10)
+                        Text(store.statusText)
+                            .font(.title2.weight(.semibold))
+                    }
+                    Text(store.connectionHint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button {
+                    if !store.isConnected && store.nodes.isEmpty {
+                        store.selectedTab = .subscriptions
+                    } else {
+                        Task { await store.toggleConnection() }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if store.isTransitioning {
+                            ProgressView().controlSize(.small)
+                        }
+                        Text(
+                            store.isTransitioning ? "连接中…" :
+                            store.isConnected ? "断开" :
+                            (store.nodes.isEmpty ? "导入订阅" : "连接")
+                        )
+                        .fontWeight(.semibold)
+                    }
+                    .frame(minWidth: 92, minHeight: 28)
+                }
+                .ditProminentButton(tint: store.isConnected ? .red : .accentColor)
+                .disabled(store.busy)
+            }
+
+            if store.isConnected {
+                Divider()
+
+                HStack(spacing: 24) {
+                    trafficMetric(
+                        label: "↓ 下载",
+                        speed: store.traffic.downloadSpeed,
+                        samples: store.traffic.downloadHistory,
+                        color: .accentColor
+                    )
+                    trafficMetric(
+                        label: "↑ 上传",
+                        speed: store.traffic.uploadSpeed,
+                        samples: store.traffic.uploadHistory,
+                        color: .green
+                    )
+                }
+            }
+        }
+        .padding(.vertical, 6)
     }
 
     private func trafficMetric(label: String, speed: String, samples: [Double], color: Color) -> some View {
@@ -90,87 +124,10 @@ struct DashboardView: View {
                     .monospacedDigit()
                     .lineLimit(1)
             }
-            .frame(minWidth: 96, alignment: .leading)
+            .frame(minWidth: 92, alignment: .leading)
 
             TrafficSparkline(samples: samples, color: color)
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private var routingModeCard: some View {
-        DitCard {
-            HStack(spacing: 12) {
-                Image(systemName: "arrow.triangle.branch")
-                    .font(.body)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 22)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("分流模式")
-                        .font(.body.weight(.semibold))
-                    Text(store.routingMode.hint)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer()
-
-                Picker("分流模式", selection: Binding(
-                    get: { store.routingMode },
-                    set: { store.setRoutingMode($0) }
-                )) {
-                    ForEach(RoutingMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 200)
-                .disabled(store.busy)
-            }
-        }
-    }
-
-    private var quickTogglesRow: some View {
-        HStack(spacing: 12) {
-            DitCard {
-                HStack(spacing: 10) {
-                    Image(systemName: "globe")
-                        .foregroundStyle(Color.accentColor)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("系统代理")
-                            .font(.body.weight(.semibold))
-                        Text("127.0.0.1:\(store.mixedPort)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Toggle("系统代理", isOn: Binding(
-                        get: { store.systemProxyEnabled },
-                        set: { store.setSystemProxy($0) }
-                    ))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                }
-            }
-
-            DitCard {
-                HStack(spacing: 10) {
-                    Image(systemName: "shield.lefthalf.filled")
-                        .foregroundStyle(Color.accentColor)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("TUN 模式")
-                            .font(.body.weight(.semibold))
-                        Text("全局流量接管")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Toggle("TUN 模式", isOn: $store.tunEnabled)
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                }
-            }
-        }
     }
 }

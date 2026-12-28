@@ -47,35 +47,75 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 	if !active {
 		return nil, nil
 	}
-	type groupInfo interface {
-		Now() string
-		Providers() []any
+	proxies := tunnel.Proxies()
+	type proxyMeta struct {
+		Type    string   `json:"type"`
+		Now     string   `json:"now"`
+		Icon    string   `json:"icon"`
+		All     []string `json:"all"`
+		History []struct {
+			Delay int64 `json:"delay"`
+		} `json:"history"`
 	}
-	var out []model.ProxyGroup
-	for name, p := range tunnel.Proxies() {
-		if name == "GLOBAL" {
-			continue
-		}
-		if p.Type() != constant.Selector && p.Type() != constant.URLTest && p.Type() != constant.Fallback {
-			continue
-		}
+	parsed := make(map[string]proxyMeta, len(proxies))
+	for name, p := range proxies {
 		raw, err := p.MarshalJSON()
 		if err != nil {
 			continue
 		}
-		var info struct {
-			Now string   `json:"now"`
-			All []string `json:"all"`
-		}
-		if err := json.Unmarshal(raw, &info); err != nil || len(info.All) == 0 {
+		var info proxyMeta
+		if err := json.Unmarshal(raw, &info); err != nil {
 			continue
 		}
+		if info.Type == "" {
+			info.Type = p.Type().String()
+		}
+		parsed[name] = info
+	}
+
+	out := make([]model.ProxyGroup, 0, len(parsed))
+	seen := make(map[string]struct{}, len(parsed))
+	appendGroup := func(name string) {
+		if name == "GLOBAL" {
+			return
+		}
+		if _, ok := seen[name]; ok {
+			return
+		}
+		p, ok := parsed[name]
+		if !ok || len(p.All) == 0 {
+			return
+		}
+		seen[name] = struct{}{}
+		memberTypes := make(map[string]string, len(p.All))
+		memberDelays := make(map[string]int64)
+		for _, m := range p.All {
+			if mp, ok := parsed[m]; ok {
+				if mp.Type != "" {
+					memberTypes[m] = mp.Type
+				}
+				if n := len(mp.History); n > 0 && mp.History[n-1].Delay > 0 {
+					memberDelays[m] = mp.History[n-1].Delay
+				}
+			}
+		}
 		out = append(out, model.ProxyGroup{
-			Name:    name,
-			Type:    p.Type().String(),
-			Now:     info.Now,
-			Proxies: info.All,
+			Name:         name,
+			Type:         p.Type,
+			Now:          p.Now,
+			Icon:         p.Icon,
+			Proxies:      p.All,
+			MemberTypes:  memberTypes,
+			MemberDelays: memberDelays,
 		})
+	}
+	if global, ok := parsed["GLOBAL"]; ok {
+		for _, name := range global.All {
+			appendGroup(name)
+		}
+	}
+	for name := range parsed {
+		appendGroup(name)
 	}
 	return out, nil
 }

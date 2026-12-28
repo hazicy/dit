@@ -9,30 +9,68 @@ struct SubscriptionsView: View {
     @State private var pendingDelete: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            headerBar
-                .padding(.horizontal, 24)
-                .padding(.top, 20)
-                .padding(.bottom, 14)
-
-            if store.busy {
-                ProgressView()
-                    .progressViewStyle(.linear)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 8)
-            }
-
+        Group {
             if store.subscriptions.isEmpty {
-                emptyState
+                ContentUnavailableView {
+                    Label("暂无订阅", systemImage: "link")
+                } description: {
+                    Text("支持订阅链接、Clash YAML 和节点链接")
+                } actions: {
+                    Button("添加订阅") {
+                        openEditor(id: "", source: "", editing: false)
+                    }
+                    .ditProminentButton()
+                    .disabled(store.busy || store.isConnected)
+                }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {
+                        if store.busy {
+                            ProgressView()
+                                .progressViewStyle(.linear)
+                        }
                         ForEach(store.subscriptions, id: \.self) { id in
                             subscriptionCard(id)
                         }
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
+                    .padding(20)
+                }
+            }
+        }
+        .navigationTitle("订阅")
+        .toolbar {
+            if !store.subscriptions.isEmpty {
+                ToolbarItemGroup {
+                    Menu {
+                        Picker("自动更新", selection: Binding(
+                            get: { store.autoUpdateHours },
+                            set: { store.setAutoUpdateHours($0) }
+                        )) {
+                            Text("关闭").tag(0)
+                            Text("每 6 小时").tag(6)
+                            Text("每 12 小时").tag(12)
+                            Text("每 24 小时").tag(24)
+                        }
+                    } label: {
+                        Label(
+                            store.autoUpdateHours > 0 ? "每 \(store.autoUpdateHours)h" : "自动更新",
+                            systemImage: "clock.arrow.2.circlepath"
+                        )
+                    }
+
+                    Button {
+                        Task { await store.refreshAllFeeds() }
+                    } label: {
+                        Label("全部更新", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(store.busy || store.isConnected)
+
+                    Button {
+                        openEditor(id: "", source: "", editing: false)
+                    } label: {
+                        Label("添加订阅", systemImage: "plus")
+                    }
+                    .disabled(store.busy || store.isConnected)
                 }
             }
         }
@@ -56,60 +94,6 @@ struct SubscriptionsView: View {
         } message: {
             Text("此订阅下的所有节点也将被删除。")
         }
-    }
-
-    private var headerBar: some View {
-        HStack(spacing: 10) {
-            Text("订阅")
-                .font(.title.bold())
-            Spacer()
-            if !store.subscriptions.isEmpty {
-                Picker("自动更新", selection: Binding(
-                    get: { store.autoUpdateHours },
-                    set: { store.setAutoUpdateHours($0) }
-                )) {
-                    Text("自动更新：关").tag(0)
-                    Text("每 6 小时").tag(6)
-                    Text("每 12 小时").tag(12)
-                    Text("每 24 小时").tag(24)
-                }
-                .labelsHidden()
-                .frame(width: 124)
-
-                Button("全部更新") {
-                    Task { await store.refreshAllFeeds() }
-                }
-                .disabled(store.busy || store.isConnected)
-
-                Button("添加订阅") {
-                    openEditor(id: "", source: "", editing: false)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(store.busy || store.isConnected)
-            }
-        }
-    }
-
-    private var emptyState: some View {
-        VStack(spacing: 10) {
-            Spacer()
-            Image(systemName: "link")
-                .font(.system(size: 32))
-                .foregroundStyle(.secondary)
-            Text("暂无订阅")
-                .font(.headline)
-            Text("支持订阅链接、Clash YAML 和节点链接")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Button("添加订阅") {
-                openEditor(id: "", source: "", editing: false)
-            }
-            .buttonStyle(.borderedProminent)
-            .padding(.top, 6)
-            .disabled(store.busy || store.isConnected)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func subscriptionCard(_ id: String) -> some View {
@@ -223,7 +207,7 @@ struct SubscriptionsView: View {
                         }
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .ditProminentButton()
                 .keyboardShortcut(.defaultAction)
                 .disabled(
                     store.busy

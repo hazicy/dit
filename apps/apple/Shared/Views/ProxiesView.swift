@@ -8,7 +8,7 @@ struct ProxiesView: View {
     @State private var initializedExpansion = false
 
     private let gridColumns = [
-        GridItem(.adaptive(minimum: 200), spacing: 12)
+        GridItem(.adaptive(minimum: 200), spacing: 10)
     ]
 
     private var filteredGroups: [(group: ProxyGroup, proxies: [String])] {
@@ -43,23 +43,52 @@ struct ProxiesView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            headerBar
-                .padding(.horizontal, 24)
-                .padding(.top, 20)
-                .padding(.bottom, 14)
-
+        Group {
             if filteredGroups.isEmpty {
                 emptyState
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 10) {
+                    LazyVStack(spacing: 12) {
                         ForEach(filteredGroups, id: \.group.id) { item in
                             groupCard(item.group, proxies: item.proxies)
                         }
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
+                    .padding(20)
+                }
+            }
+        }
+        .navigationTitle("代理")
+        .searchable(text: $searchText, prompt: "搜索分组或节点")
+        .toolbar {
+            if !store.groups.isEmpty {
+                ToolbarItemGroup {
+                    Button {
+                        sortMode = sortMode.next
+                    } label: {
+                        Label(sortMode.title, systemImage: sortMode.icon)
+                    }
+                    .help("切换排序方式（默认 / 按延迟 / 按名称）")
+
+                    Button {
+                        Task { await store.testAllDelays() }
+                    } label: {
+                        if store.isTestingAll {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Label("全部测速", systemImage: "bolt")
+                        }
+                    }
+                    .disabled(store.isTestingAll)
+
+                    Button {
+                        if allExpanded {
+                            expandedGroups.removeAll()
+                        } else {
+                            expandedGroups = Set(filteredGroups.map(\.group.name))
+                        }
+                    } label: {
+                        Label(allExpanded ? "折叠全部" : "展开全部", systemImage: allExpanded ? "chevron.up" : "chevron.down")
+                    }
                 }
             }
         }
@@ -71,93 +100,19 @@ struct ProxiesView: View {
         }
     }
 
-    private var headerBar: some View {
-        HStack(spacing: 10) {
-            Text("代理")
-                .font(.title.bold())
-
-            if !store.groups.isEmpty {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
-                    TextField("搜索分组或节点", text: $searchText)
-                        .textFieldStyle(.plain)
-                    if !searchText.isEmpty {
-                        Button { searchText = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                )
-                .frame(maxWidth: 220)
-
-                Spacer()
-
-                Button {
-                    sortMode = sortMode.next
-                } label: {
-                    Label(sortMode.title, systemImage: sortMode.icon)
-                        .font(.callout)
-                }
-                .help("切换排序方式（默认 / 按延迟 / 按名称）")
-
-                Button {
-                    Task { await store.testAllDelays() }
-                } label: {
-                    if store.isTestingAll {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Text("全部测速")
-                    }
-                }
-                .disabled(store.isTestingAll)
-
-                Button {
-                    if allExpanded {
-                        expandedGroups.removeAll()
-                    } else {
-                        expandedGroups = Set(filteredGroups.map(\.group.name))
-                    }
-                } label: {
-                    Image(systemName: allExpanded ? "chevron.up" : "chevron.down")
-                }
-                .help(allExpanded ? "折叠全部" : "展开全部")
-            } else {
-                Spacer()
-            }
-        }
-    }
-
     private var emptyState: some View {
-        VStack(spacing: 10) {
-            Spacer()
-            Image(systemName: "globe")
-                .font(.system(size: 32))
-                .foregroundStyle(.secondary)
-            Text(searchText.isEmpty ? "暂无代理分组" : "没有匹配的分组或节点")
-                .font(.headline)
+        ContentUnavailableView {
+            Label(searchText.isEmpty ? "暂无代理分组" : "没有匹配结果", systemImage: "globe")
+        } description: {
             Text(searchText.isEmpty ? "导入订阅后即可在此选择和测速节点" : "尝试修改搜索关键词")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        } actions: {
             if store.groups.isEmpty {
                 Button("添加订阅") {
                     store.selectedTab = .subscriptions
                 }
-                .buttonStyle(.borderedProminent)
-                .padding(.top, 6)
+                .ditProminentButton()
             }
-            Spacer()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func groupCard(_ group: ProxyGroup, proxies: [String]) -> some View {
@@ -278,7 +233,7 @@ struct ProxiesView: View {
             .padding(.vertical, 11)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.10) : Color.primary.opacity(0.03))
+                    .fill(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.03))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
