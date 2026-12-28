@@ -166,8 +166,6 @@ fun MainScreen() {
                     traffic = store.traffic,
                     routingMode = store.routingMode,
                     nodeCount = store.nodes.size,
-                    groupCount = store.groups.size,
-                    mixedPort = store.mixedPort,
                     busy = store.busy,
                     onToggleConnection = {
                         when {
@@ -177,9 +175,7 @@ fun MainScreen() {
                             else -> prepareVpn()
                         }
                     },
-                    onSelectMode = store::updateRoutingMode,
-                    onOpenProxies = { currentTab = NavTab.Proxies },
-                    onCopyPort = { copyText(store.mixedProxyAddress, "已复制 ${store.mixedProxyAddress}") }
+                    onSelectMode = store::updateRoutingMode
                 )
 
                 NavTab.Proxies -> ProxiesScreen(

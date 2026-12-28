@@ -10,9 +10,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object Core {
-    const val LISTEN_PORT = 2080
-    const val MIXED_PROXY_ADDRESS = "http://127.0.0.1:$LISTEN_PORT"
-
     private lateinit var client: Client
 
     fun open(root: String) {

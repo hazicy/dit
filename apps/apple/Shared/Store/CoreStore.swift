@@ -12,7 +12,6 @@ final class CoreStore {
     static let appGroup = "group.app.dit.client"
     static let tunnelBundleID = "app.dit.client.tunnel"
     static let listenPort = 2080
-    static let mixedProxyAddress = "http://127.0.0.1:\(listenPort)"
 
     var selectedTab: NavTab = .dashboard
     var nodes: [Node] = []

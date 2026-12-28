@@ -51,13 +51,9 @@ fun DashboardScreen(
     traffic: TrafficMonitor,
     routingMode: RoutingMode,
     nodeCount: Int,
-    groupCount: Int,
-    mixedPort: Int,
     busy: Boolean,
     onToggleConnection: () -> Unit,
-    onSelectMode: (RoutingMode) -> Unit,
-    onOpenProxies: () -> Unit,
-    onCopyPort: () -> Unit
+    onSelectMode: (RoutingMode) -> Unit
 ) {
     val active = session.node != 0L
     val statusText = when {
@@ -217,36 +213,5 @@ private fun TrafficMetric(
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(speed, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
         TrafficSparkline(samples = samples, color = color)
-    }
-}
-
-@Composable
-private fun StatCard(
-    title: String,
-    value: String,
-    trailingIcon: @Composable () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    OutlinedCard(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.outlinedCardColors(),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                trailingIcon()
-            }
-            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        }
     }
 }
