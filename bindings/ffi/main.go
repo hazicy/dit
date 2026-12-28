@@ -431,9 +431,7 @@ func dit_traffic(upload, download *C.longlong) C.int {
 
 func dispatch(raw string) (any, error) {
 	var req struct {
-		Op, Id, Source, Secret, Mode string
-		Node                         int64
-		Port                         int
+		Op, Id, Source string
 	}
 	if err := json.Unmarshal([]byte(raw), &req); err != nil {
 		return nil, err
@@ -446,12 +444,6 @@ func dispatch(raw string) (any, error) {
 	}
 	var err error
 	switch req.Op {
-	case "connect":
-		return nil, a.Connect(req.Node, kernel.StartOptions{
-			VPN:              false,
-			ControllerPort:   req.Port,
-			ControllerSecret: req.Secret,
-		})
 	case "subscription_details":
 		return a.SubscriptionDetails()
 	case "list":
@@ -463,15 +455,6 @@ func dispatch(raw string) (any, error) {
 		_, err = a.RefreshSubscription(req.Id)
 	case "remove":
 		err = a.RemoveSubscription(req.Id)
-	case "set_mode":
-		if err = a.SetRoutingMode(routing.Mode(req.Mode)); err != nil {
-			return nil, err
-		}
-		return string(a.RoutingMode()), nil
-	case "delay":
-		return a.TestDelay(context.Background(), req.Node)
-	case "traffic":
-		return a.Traffic()
 	default:
 		return nil, errors.New("invalid operation")
 	}

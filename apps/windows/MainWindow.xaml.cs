@@ -59,8 +59,8 @@ public sealed partial class MainWindow : Window
         };
         Nav.SelectionChanged += (_, _) =>
         {
-            var page = Nav.MenuItems.IndexOf(Nav.SelectedItem);
-            ShowPage(page);
+            var idx = Nav.MenuItems.IndexOf(Nav.SelectedItem);
+            if (idx >= 0) ShowPage((NavPage)idx);
         };
         Nav.SelectedItem = Nav.MenuItems[0];
 
@@ -105,25 +105,26 @@ public sealed partial class MainWindow : Window
         if (version == toastVersion) ToastPanel.Opacity = 0;
     }
 
-    private void ShowPage(int page)
+    private void ShowPage(NavPage page)
     {
-        DashboardView.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ProxiesView.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
-        ConnectionsView.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
-        SubscriptionsView.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
-        SettingsView.Visibility = page == 4 ? Visibility.Visible : Visibility.Collapsed;
-        LogsView.Visibility = page == 5 ? Visibility.Visible : Visibility.Collapsed;
+        DashboardView.Visibility = page == NavPage.Dashboard ? Visibility.Visible : Visibility.Collapsed;
+        ProxiesView.Visibility = page == NavPage.Proxies ? Visibility.Visible : Visibility.Collapsed;
+        ConnectionsView.Visibility = page == NavPage.Connections ? Visibility.Visible : Visibility.Collapsed;
+        SubscriptionsView.Visibility = page == NavPage.Subscriptions ? Visibility.Visible : Visibility.Collapsed;
+        SettingsView.Visibility = page == NavPage.Settings ? Visibility.Visible : Visibility.Collapsed;
+        LogsView.Visibility = page == NavPage.Logs ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void NavigateTo(int pageIndex)
+    private void NavigateTo(NavPage page)
     {
-        if (pageIndex == 5)
+        if (page == NavPage.Logs)
         {
-            ShowPage(5);
+            ShowPage(NavPage.Logs);
             return;
         }
-        if (pageIndex >= 0 && pageIndex < Nav.MenuItems.Count)
-            Nav.SelectedItem = Nav.MenuItems[pageIndex];
+        var idx = (int)page;
+        if (idx >= 0 && idx < Nav.MenuItems.Count)
+            Nav.SelectedItem = Nav.MenuItems[idx];
     }
 
     private void ShowMain() => DispatcherQueue.TryEnqueue(() => { AppWindow.Show(); Activate(); });

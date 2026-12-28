@@ -81,6 +81,8 @@ struct ProxyGroup: Identifiable, Hashable, Decodable {
     var id: String { name }
     let name: String
     let type: String
+    let typeLabel: String?
+    let selectable: Bool?
     let now: String
     let resolvedNow: String?
     let fixed: String?
@@ -90,7 +92,8 @@ struct ProxyGroup: Identifiable, Hashable, Decodable {
     let memberDelays: [String: Int64]?
 
     enum CodingKeys: String, CodingKey {
-        case name, type, now, fixed, icon, proxies
+        case name, type, selectable, now, fixed, icon, proxies
+        case typeLabel = "type_label"
         case resolvedNow = "resolved_now"
         case memberTypes = "member_types"
         case memberDelays = "member_delays"
@@ -108,36 +111,11 @@ struct ProxyGroup: Identifiable, Hashable, Decodable {
     }
 
     var isSelectable: Bool {
-        switch type.lowercased() {
-        case "selector", "select", "urltest", "url-test", "fallback": true
-        default: false
-        }
+        selectable ?? false
     }
 
     var metaLabel: String {
-        "\(Self.formatType(type)) · \(proxies.count)"
-    }
-
-    static func formatType(_ raw: String) -> String {
-        switch raw.lowercased() {
-        case "selector", "select": "手动"
-        case "urltest", "url-test": "自动"
-        case "fallback": "故障转移"
-        case "loadbalance", "load-balance": "负载均衡"
-        case "shadowsocks", "ss": "SS"
-        case "shadowsocksr", "ssr": "SSR"
-        case "vmess": "VMess"
-        case "vless": "VLESS"
-        case "trojan": "Trojan"
-        case "hysteria2": "Hy2"
-        case "hysteria": "Hysteria"
-        case "tuic": "TUIC"
-        case "anytls": "AnyTLS"
-        case "wireguard": "WG"
-        case "direct": "直连"
-        case "reject": "拒绝"
-        default: raw
-        }
+        "\(typeLabel ?? type) · \(proxies.count)"
     }
 }
 

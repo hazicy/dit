@@ -7,16 +7,13 @@ import (
 
 // StartOptions configures how the proxy kernel starts a session.
 type StartOptions struct {
-	VPN              bool
-	DesktopTUN       bool
-	MixedPort        int
-	ControllerPort   int
-	ControllerSecret string
-	TunFD            int32
+	VPN        bool
+	DesktopTUN bool
+	MixedPort  int
+	TunFD      int32
 }
 
 // Kernel is the minimal, replaceable proxy kernel interface.
-// Desktop uses an out-of-process runner; mobile uses an in-process embedded runner.
 type Kernel interface {
 	Compile(node model.Node, route routing.Config, opts StartOptions) (string, error)
 	CompileAll(nodes []model.Node, route routing.Config, opts StartOptions) (string, error)
@@ -30,6 +27,10 @@ type Kernel interface {
 	TestGroupDelay(group string) (map[string]int64, error)
 	TestProxyDelay(name string) (int64, error)
 	SelectProxy(group, name string) error
+	UnfixProxy(group string) error
+	Connections() ([]model.Connection, error)
+	CloseConnection(id string) error
+	CloseAllConnections() error
 	SetMode(mode routing.Mode) error
 	SetTUN(enabled bool) error
 }

@@ -20,7 +20,7 @@ public sealed partial class DashboardPage : UserControl
         {
             if (!state.Running && state.Nodes.Length == 0)
             {
-                state.RequestNavigate(3);
+                state.RequestNavigate(NavPage.Subscriptions);
                 return;
             }
             await state.ToggleConnection();
@@ -30,8 +30,8 @@ public sealed partial class DashboardPage : UserControl
         ModeDirect.Click += async (_, _) => await state.SetMode("direct");
         QuickSysProxy.Toggled += (_, _) => { if (!syncing) state.SetSystemProxy(QuickSysProxy.IsOn); };
         QuickTun.Toggled += async (_, _) => { if (!syncing) await state.SetTun(QuickTun.IsOn); };
-        NodesCardButton.Click += (_, _) => state.RequestNavigate(3);
-        GroupsCardButton.Click += (_, _) => state.RequestNavigate(1);
+        NodesCardButton.Click += (_, _) => state.RequestNavigate(NavPage.Subscriptions);
+        GroupsCardButton.Click += (_, _) => state.RequestNavigate(NavPage.Proxies);
         PortCardButton.Click += (_, _) =>
         {
             var addr = $"http://127.0.0.1:{state.MixedPort}";

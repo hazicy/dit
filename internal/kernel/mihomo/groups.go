@@ -50,8 +50,8 @@ func BuildGroups(nodes []model.Node, saved map[string]string) []model.ProxyGroup
 		}
 	}
 	return []model.ProxyGroup{
-		{Name: GroupProxy, Type: "select", Now: now, Proxies: proxyMembers},
-		{Name: GroupAuto, Type: "url-test", Now: allNames[0], Proxies: allNames},
+		{Name: GroupProxy, Type: "select", TypeLabel: model.FormatProxyType("select"), Selectable: true, Now: now, Proxies: proxyMembers},
+		{Name: GroupAuto, Type: "url-test", TypeLabel: model.FormatProxyType("url-test"), Selectable: true, Now: allNames[0], Proxies: allNames},
 	}
 }
 
@@ -109,13 +109,6 @@ func applyRuntime(cfg map[string]any, route routing.Config, opts kernel.StartOpt
 		} else {
 			delete(cfg, "tun")
 		}
-	}
-	if opts.ControllerPort != 0 {
-		if opts.ControllerPort < 1 || opts.ControllerPort > 65535 || opts.ControllerPort == mixedPort || len(opts.ControllerSecret) < 32 {
-			return errors.New("invalid controller")
-		}
-		cfg["external-controller"] = fmt.Sprintf("127.0.0.1:%d", opts.ControllerPort)
-		cfg["secret"] = opts.ControllerSecret
 	}
 	return nil
 }

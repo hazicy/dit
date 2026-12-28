@@ -58,6 +58,8 @@ object Core {
             ProxyGroup(
                 name = o.getString("name"),
                 type = o.getString("type"),
+                typeLabel = o.optString("type_label"),
+                isSelectable = o.optBoolean("selectable", false),
                 now = o.optString("now"),
                 resolvedNow = o.optString("resolved_now"),
                 fixed = o.optString("fixed"),

@@ -37,6 +37,8 @@ data class Node(
 data class ProxyGroup(
     val name: String,
     val type: String,
+    val typeLabel: String = "",
+    val isSelectable: Boolean = false,
     val now: String,
     val resolvedNow: String = "",
     val fixed: String = "",
@@ -49,35 +51,7 @@ data class ProxyGroup(
     val nowDisplay: String
         get() = if (resolvedNow.isNotEmpty() && resolvedNow != now) "$now → $resolvedNow" else now
 
-    val isSelectable: Boolean
-        get() = when (type.lowercase()) {
-            "selector", "select", "urltest", "url-test", "fallback" -> true
-            else -> false
-        }
-
-    val metaLabel: String get() = "${formatType(type)} · ${proxies.size}"
-
-    companion object {
-        fun formatType(raw: String): String = when (raw.lowercase()) {
-            "selector", "select" -> "手动"
-            "urltest", "url-test" -> "自动"
-            "fallback" -> "故障转移"
-            "loadbalance", "load-balance" -> "负载均衡"
-            "shadowsocks", "ss" -> "SS"
-            "shadowsocksr", "ssr" -> "SSR"
-            "vmess" -> "VMess"
-            "vless" -> "VLESS"
-            "trojan" -> "Trojan"
-            "hysteria2" -> "Hy2"
-            "hysteria" -> "Hysteria"
-            "tuic" -> "TUIC"
-            "anytls" -> "AnyTLS"
-            "wireguard" -> "WG"
-            "direct" -> "直连"
-            "reject" -> "拒绝"
-            else -> raw
-        }
-    }
+    val metaLabel: String get() = "${typeLabel.ifEmpty { type }} · ${proxies.size}"
 }
 
 data class SubscriptionDetail(

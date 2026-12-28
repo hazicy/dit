@@ -10,6 +10,16 @@ using System.Threading.Tasks;
 
 namespace Dit.Services;
 
+internal enum NavPage
+{
+    Dashboard = 0,
+    Proxies = 1,
+    Connections = 2,
+    Subscriptions = 3,
+    Settings = 4,
+    Logs = 5
+}
+
 internal static class ThemeHelper
 {
     public static Brush Brush(FrameworkElement? element, string key)
@@ -46,7 +56,7 @@ internal sealed class AppState
     public event Action? GroupsChanged;
     public event Action? ConnectionsChanged;
     public event Action<string>? ErrorOccurred;
-    public event Action<int>? NavigationRequested;
+    public event Action<NavPage>? NavigationRequested;
 
     public Node[] Nodes => Subscriptions.Nodes;
     public ProxyGroup[] Groups { get; private set; } = Array.Empty<ProxyGroup>();
@@ -71,7 +81,7 @@ internal sealed class AppState
         timer.Tick += async (_, _) => await SampleTraffic();
     }
 
-    public void RequestNavigate(int pageIndex) => Dispatch(() => NavigationRequested?.Invoke(pageIndex));
+    public void RequestNavigate(NavPage page) => Dispatch(() => NavigationRequested?.Invoke(page));
 
     public void Initialize(DispatcherQueue uiDispatcher)
     {

@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"crypto/rand"
 	"dit/internal/diagnostics"
 	"dit/internal/kernel"
 	"dit/internal/model"
@@ -10,10 +9,8 @@ import (
 	"dit/internal/routing"
 	"dit/internal/storage"
 	"dit/internal/subscription"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"net"
 	"strconv"
 	"sync"
 )
@@ -163,40 +160,25 @@ func (a *App) Groups() ([]model.ProxyGroup, error) {
 	return a.kernel.Groups()
 }
 
-type connectionManager interface {
-	Connections() ([]model.Connection, error)
-	CloseConnection(id string) error
-	CloseAllConnections() error
-}
-
 func (a *App) Connections() ([]model.Connection, error) {
 	if !a.Active() {
 		return nil, nil
 	}
-	if cm, ok := a.kernel.(connectionManager); ok {
-		return cm.Connections()
-	}
-	return nil, nil
+	return a.kernel.Connections()
 }
 
 func (a *App) CloseConnection(id string) error {
 	if !a.Active() {
 		return nil
 	}
-	if cm, ok := a.kernel.(connectionManager); ok {
-		return cm.CloseConnection(id)
-	}
-	return nil
+	return a.kernel.CloseConnection(id)
 }
 
 func (a *App) CloseAllConnections() error {
 	if !a.Active() {
 		return nil
 	}
-	if cm, ok := a.kernel.(connectionManager); ok {
-		return cm.CloseAllConnections()
-	}
-	return nil
+	return a.kernel.CloseAllConnections()
 }
 
 func (a *App) SelectGroupProxy(group, name string) error {
@@ -224,13 +206,7 @@ func (a *App) UnfixGroupProxy(group string) error {
 	if !a.Active() {
 		return nil
 	}
-	type unfixer interface {
-		UnfixProxy(group string) error
-	}
-	if uf, ok := a.kernel.(unfixer); ok {
-		return uf.UnfixProxy(group)
-	}
-	return nil
+	return a.kernel.UnfixProxy(group)
 }
 
 func (a *App) TestProxyDelay(name string) (int64, error) {
@@ -485,12 +461,6 @@ func (a *App) StartCore(opts kernel.StartOptions) error {
 	if opts.MixedPort == 0 {
 		opts.MixedPort = a.MixedPort()
 	}
-	if !opts.VPN && opts.ControllerPort == 0 {
-		if port, secret, err := allocateController(); err == nil {
-			opts.ControllerPort = port
-			opts.ControllerSecret = secret
-		}
-	}
 	a.mu.Lock()
 	route := a.routing
 	a.mu.Unlock()
@@ -559,12 +529,6 @@ func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {
 	}
 	if opts.MixedPort == 0 {
 		opts.MixedPort = a.MixedPort()
-	}
-	if !opts.VPN && opts.ControllerPort == 0 {
-		if port, secret, err := allocateController(); err == nil {
-			opts.ControllerPort = port
-			opts.ControllerSecret = secret
-		}
 	}
 	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnecting, NodeID: nodeID})
 	cfg, err := a.CompileConfig(nodeID, opts)
@@ -652,18 +616,4 @@ func (a *App) RunProfile(id string) error {
 	}
 	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnected})
 	return nil
-}
-
-func allocateController() (int, string, error) {
-	ln, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		return 0, "", err
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	_ = ln.Close()
-	buf := make([]byte, 16)
-	if _, err := rand.Read(buf); err != nil {
-		return 0, "", err
-	}
-	return port, hex.EncodeToString(buf), nil
 }

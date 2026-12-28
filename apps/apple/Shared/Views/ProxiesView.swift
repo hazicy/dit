@@ -261,8 +261,8 @@ struct ProxiesView: View {
                     LazyVGrid(columns: gridColumns, spacing: 10) {
                         ForEach(proxies, id: \.self) { name in
                             let node = store.node(named: name)
-                            let rawType = node?.protocolName ?? group.memberTypes?[name] ?? (name == "DIRECT" || name == "REJECT" ? name : "")
-                            let typeLabel = rawType.isEmpty ? "策略" : ProxyGroup.formatType(rawType)
+                            let rawType = group.memberTypes?[name] ?? node?.protocolName ?? (name == "DIRECT" ? "直连" : name == "REJECT" ? "拒绝" : "")
+                            let typeLabel = rawType.isEmpty ? "策略" : rawType
                             let delay = store.delay(forProxy: name, in: group)
                             ProxyNodeCard(
                                 name: name,

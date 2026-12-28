@@ -16,6 +16,8 @@ internal sealed record Node(long Id, string Name, string Subscription, string Pr
 internal sealed record ProxyGroup(
     string Name,
     string Type,
+    [property: JsonPropertyName("type_label")] string? TypeLabel,
+    bool Selectable,
     string Now,
     [property: JsonPropertyName("resolved_now")] string? ResolvedNow,
     [property: JsonPropertyName("fixed")] string? Fixed,
@@ -31,7 +33,8 @@ internal sealed record ProxyGroup(
             ? $"{Now} → {ResolvedNow}"
             : Now;
 
-    public bool IsSelectable => Type.ToLowerInvariant() is "selector" or "select" or "urltest" or "url-test" or "fallback";
+    public bool IsSelectable => Selectable;
+    public string DisplayType => string.IsNullOrEmpty(TypeLabel) ? Type : TypeLabel;
 }
 
 internal sealed record ConnectionInfo(

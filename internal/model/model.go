@@ -1,6 +1,9 @@
 package model
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 var validIDPattern = regexp.MustCompile("^[a-z0-9_-]{1,64}$")
 
@@ -91,6 +94,8 @@ type TrafficStats struct {
 type ProxyGroup struct {
 	Name         string            `json:"name"`
 	Type         string            `json:"type"`
+	TypeLabel    string            `json:"type_label,omitempty"`
+	Selectable   bool              `json:"selectable,omitempty"`
 	Now          string            `json:"now"`
 	ResolvedNow  string            `json:"resolved_now,omitempty"`
 	Fixed        string            `json:"fixed,omitempty"`
@@ -98,6 +103,54 @@ type ProxyGroup struct {
 	Proxies      []string          `json:"proxies"`
 	MemberTypes  map[string]string `json:"member_types,omitempty"`
 	MemberDelays map[string]int64  `json:"member_delays,omitempty"`
+}
+
+func IsSelectableGroupType(raw string) bool {
+	switch strings.ToLower(raw) {
+	case "selector", "select", "urltest", "url-test", "fallback":
+		return true
+	default:
+		return false
+	}
+}
+
+func FormatProxyType(raw string) string {
+	switch strings.ToLower(raw) {
+	case "selector", "select":
+		return "手动"
+	case "urltest", "url-test":
+		return "自动"
+	case "fallback":
+		return "故障转移"
+	case "loadbalance", "load-balance":
+		return "负载均衡"
+	case "shadowsocks", "ss":
+		return "SS"
+	case "shadowsocksr", "ssr":
+		return "SSR"
+	case "vmess":
+		return "VMess"
+	case "vless":
+		return "VLESS"
+	case "trojan":
+		return "Trojan"
+	case "hysteria2":
+		return "Hy2"
+	case "hysteria":
+		return "Hysteria"
+	case "tuic":
+		return "TUIC"
+	case "anytls":
+		return "AnyTLS"
+	case "wireguard":
+		return "WG"
+	case "direct":
+		return "直连"
+	case "reject":
+		return "拒绝"
+	default:
+		return raw
+	}
 }
 
 type Connection struct {

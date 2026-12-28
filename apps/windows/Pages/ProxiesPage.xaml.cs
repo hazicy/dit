@@ -168,7 +168,7 @@ internal sealed class ProxyGroupItem : INotifyPropertyChanged
     public ProxyGroupItem(ProxyGroup group, bool expanded, bool canPing, bool isTesting, ProxyCardItem[] cards)
     {
         Name = group.Name;
-        MetaLabel = $"{FormatType(group.Type)} · {cards.Length}";
+        MetaLabel = $"{group.DisplayType} · {cards.Length}";
         CanPing = canPing;
         nowDisplay = group.NowDisplay;
         isFixed = group.IsFixed;
@@ -191,27 +191,6 @@ internal sealed class ProxyGroupItem : INotifyPropertyChanged
     }
 
     private void OnChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-
-    internal static string FormatType(string raw) => raw.ToLowerInvariant() switch
-    {
-        "selector" or "select" => "手动",
-        "urltest" or "url-test" => "自动",
-        "fallback" => "故障转移",
-        "loadbalance" or "load-balance" => "负载均衡",
-        "shadowsocks" or "ss" => "SS",
-        "shadowsocksr" or "ssr" => "SSR",
-        "vmess" => "VMess",
-        "vless" => "VLESS",
-        "trojan" => "Trojan",
-        "hysteria2" => "Hy2",
-        "hysteria" => "Hysteria",
-        "tuic" => "TUIC",
-        "anytls" => "AnyTLS",
-        "wireguard" => "WG",
-        "direct" => "直连",
-        "reject" => "拒绝",
-        _ => raw
-    };
 }
 
 public sealed partial class ProxiesPage : UserControl
@@ -347,10 +326,10 @@ public sealed partial class ProxiesPage : UserControl
                 if (grp.MemberTypes != null && grp.MemberTypes.TryGetValue(member, out var mt))
                     rawType = mt;
                 else if (groupByName.TryGetValue(member, out var subGrp))
-                    rawType = subGrp.Type;
+                    rawType = subGrp.DisplayType;
                 else if (member is "DIRECT" or "REJECT")
-                    rawType = member;
-                var typeLabel = string.IsNullOrEmpty(rawType) ? "节点" : ProxyGroupItem.FormatType(rawType);
+                    rawType = member == "DIRECT" ? "直连" : "拒绝";
+                var typeLabel = string.IsNullOrEmpty(rawType) ? "节点" : rawType;
 
                 var isBuiltIn = member is "DIRECT" or "REJECT";
                 var canTestDelay = !isBuiltIn;

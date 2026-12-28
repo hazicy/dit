@@ -91,6 +91,10 @@ func (s *stubKernel) Groups() ([]model.ProxyGroup, error)             { return n
 func (s *stubKernel) TestGroupDelay(string) (map[string]int64, error) { return nil, nil }
 func (s *stubKernel) TestProxyDelay(string) (int64, error)            { return -1, nil }
 func (s *stubKernel) SelectProxy(string, string) error                { return nil }
+func (s *stubKernel) UnfixProxy(string) error                         { return nil }
+func (s *stubKernel) Connections() ([]model.Connection, error)        { return nil, nil }
+func (s *stubKernel) CloseConnection(string) error                    { return nil }
+func (s *stubKernel) CloseAllConnections() error                      { return nil }
 func (s *stubKernel) SetMode(routing.Mode) error                      { return s.modeErr }
 func (s *stubKernel) SetTUN(bool) error                               { return nil }
 

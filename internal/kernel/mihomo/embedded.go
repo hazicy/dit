@@ -113,7 +113,7 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 		for _, m := range p.All {
 			if mp, ok := parsed[m]; ok {
 				if mp.Type != "" {
-					memberTypes[m] = mp.Type
+					memberTypes[m] = model.FormatProxyType(mp.Type)
 				}
 				if n := len(mp.History); n > 0 && mp.History[n-1].Delay > 0 {
 					memberDelays[m] = mp.History[n-1].Delay
@@ -133,6 +133,8 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 		out = append(out, model.ProxyGroup{
 			Name:         name,
 			Type:         p.Type,
+			TypeLabel:    model.FormatProxyType(p.Type),
+			Selectable:   model.IsSelectableGroupType(p.Type),
 			Now:          p.Now,
 			ResolvedNow:  resolved,
 			Fixed:        p.Fixed,
