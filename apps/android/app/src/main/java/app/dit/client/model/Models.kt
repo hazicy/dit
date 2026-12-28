@@ -1,0 +1,45 @@
+package app.dit.client.model
+
+enum class NavTab(val label: String) {
+    Dashboard("概览"),
+    Proxies("代理"),
+    Subscriptions("订阅"),
+    Settings("设置")
+}
+
+enum class RoutingMode(val key: String, val label: String, val hint: String) {
+    Rule("rule", "规则", "按分流规则自动决定直连或代理"),
+    Global("global", "全局", "所有流量均通过代理节点转发"),
+    Direct("direct", "直连", "所有流量直接连接，不经过代理");
+
+    companion object {
+        fun fromKey(key: String): RoutingMode =
+            entries.find { it.key == key } ?: Rule
+    }
+}
+
+enum class ProxySortMode(val label: String) {
+    Default("默认"),
+    Delay("按延迟"),
+    Name("按名称");
+
+    fun next(): ProxySortMode = entries[(ordinal + 1) % entries.size]
+}
+
+data class Node(
+    val id: Long,
+    val name: String,
+    val feed: String,
+    val protocol: String
+)
+
+data class ProxyGroup(
+    val name: String,
+    val type: String,
+    val now: String,
+    val proxies: List<String>,
+    val memberTypes: Map<String, String> = emptyMap(),
+    val memberDelays: Map<String, Long> = emptyMap()
+) {
+    val metaLabel: String get() = "$type · ${proxies.size}"
+}
