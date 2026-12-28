@@ -13,41 +13,6 @@
         <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="22" Margin="0,0,12,12">
                 <StackPanel Spacing="10">
-                    <TextBlock Text="流量接管" Style="{StaticResource DitSectionTitleStyle}"/>
-                    <Border Style="{StaticResource DitSettingCardStyle}">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE774;" FontSize="16" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="系统代理" Style="{StaticResource DitBodyStrongStyle}"/>
-                                <TextBlock x:Name="SysProxyAddressText" Text="127.0.0.1:2080" Style="{StaticResource DitCaptionStyle}"/>
-                            </StackPanel>
-                            <ToggleSwitch x:Name="SysProxyToggle" AutomationProperties.Name="系统代理" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
-                        </Grid>
-                    </Border>
-
-                    <Border Style="{StaticResource DitSettingCardStyle}">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE968;" FontSize="16" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="TUN 模式" Style="{StaticResource DitBodyStrongStyle}"/>
-                                <TextBlock Text="需要管理员权限" Style="{StaticResource DitCaptionStyle}"/>
-                            </StackPanel>
-                            <ToggleSwitch x:Name="TunToggle" AutomationProperties.Name="TUN 模式" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-
-                <StackPanel Spacing="10">
                     <TextBlock Text="常规" Style="{StaticResource DitSectionTitleStyle}"/>
                     <Border Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
@@ -122,6 +87,25 @@
                                 <Button x:Name="SavePortButton" Content="保存" MinHeight="{StaticResource ControlHeightCompact}"/>
                                 <Button x:Name="CopyPortButton" Content="复制" MinHeight="{StaticResource ControlHeightCompact}"/>
                             </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Spacing="10">
+                    <TextBlock Text="诊断" Style="{StaticResource DitSectionTitleStyle}"/>
+                    <Border Style="{StaticResource DitSettingCardStyle}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE8A5;" FontSize="16" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="运行日志" Style="{StaticResource DitBodyStrongStyle}"/>
+                                <TextBlock Text="查看内核连接与订阅更新诊断日志" Style="{StaticResource DitCaptionStyle}"/>
+                            </StackPanel>
+                            <Button x:Name="OpenLogsButton" Grid.Column="2" Content="查看" MinHeight="{StaticResource ControlHeightCompact}"/>
                         </Grid>
                     </Border>
                 </StackPanel>

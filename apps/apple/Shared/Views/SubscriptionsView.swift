@@ -6,6 +6,7 @@ struct SubscriptionsView: View {
     @State private var editingExisting = false
     @State private var feedName = ""
     @State private var feedInput = ""
+    @State private var pendingDelete: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,23 +39,54 @@ struct SubscriptionsView: View {
         .sheet(isPresented: $showingEditor) {
             editorSheet
         }
+        .alert(
+            "删除订阅「\(pendingDelete ?? "")」？",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            )
+        ) {
+            Button("取消", role: .cancel) { pendingDelete = nil }
+            Button("删除", role: .destructive) {
+                if let id = pendingDelete {
+                    pendingDelete = nil
+                    Task { await store.removeFeed(id) }
+                }
+            }
+        } message: {
+            Text("此订阅下的所有节点也将被删除。")
+        }
     }
 
     private var headerBar: some View {
-        HStack {
+        HStack(spacing: 10) {
             Text("订阅")
                 .font(.title.bold())
             Spacer()
-            Button("全部更新") {
-                Task { await store.refreshAllFeeds() }
-            }
-            .disabled(store.busy || store.isConnected || store.subscriptions.isEmpty)
+            if !store.subscriptions.isEmpty {
+                Picker("自动更新", selection: Binding(
+                    get: { store.autoUpdateHours },
+                    set: { store.setAutoUpdateHours($0) }
+                )) {
+                    Text("自动更新：关").tag(0)
+                    Text("每 6 小时").tag(6)
+                    Text("每 12 小时").tag(12)
+                    Text("每 24 小时").tag(24)
+                }
+                .labelsHidden()
+                .frame(width: 124)
 
-            Button("添加订阅") {
-                openEditor(id: "", source: "", editing: false)
+                Button("全部更新") {
+                    Task { await store.refreshAllFeeds() }
+                }
+                .disabled(store.busy || store.isConnected)
+
+                Button("添加订阅") {
+                    openEditor(id: "", source: "", editing: false)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(store.busy || store.isConnected)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(store.busy || store.isConnected)
         }
     }
 
@@ -137,7 +169,7 @@ struct SubscriptionsView: View {
                     Divider()
 
                     Button("删除订阅", role: .destructive) {
-                        Task { await store.removeFeed(id) }
+                        pendingDelete = id
                     }
                     .disabled(store.busy || store.isConnected)
                 } label: {

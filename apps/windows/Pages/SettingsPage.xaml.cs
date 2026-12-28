@@ -13,8 +13,6 @@ public sealed partial class SettingsPage : UserControl
     public SettingsPage()
     {
         InitializeComponent();
-        SysProxyToggle.Toggled += (_, _) => { if (!syncing) state.SetSystemProxy(SysProxyToggle.IsOn); };
-        TunToggle.Toggled += async (_, _) => { if (!syncing) await state.SetTun(TunToggle.IsOn); };
         CloseToTrayToggle.Toggled += (_, _) => { if (!syncing) state.SetCloseToTray(CloseToTrayToggle.IsOn); };
         LaunchAtLoginToggle.Toggled += (_, _) =>
         {
@@ -73,6 +71,7 @@ public sealed partial class SettingsPage : UserControl
             await Task.Delay(1500);
             CopyPortButton.Content = "复制";
         };
+        OpenLogsButton.Click += (_, _) => state.RequestNavigate(4);
 
         state.StateChanged += Sync;
         Unloaded += (_, _) => state.StateChanged -= Sync;
@@ -82,8 +81,6 @@ public sealed partial class SettingsPage : UserControl
     private void Sync()
     {
         syncing = true;
-        SysProxyToggle.IsOn = state.SystemProxyEnabled;
-        TunToggle.IsOn = state.TunEnabled;
         CloseToTrayToggle.IsOn = state.CloseToTray;
         LaunchAtLoginToggle.IsOn = LaunchAtLogin.IsEnabled();
         var hours = DitCore.GetAutoUpdateHours();
@@ -98,7 +95,6 @@ public sealed partial class SettingsPage : UserControl
         }
         var port = state.MixedPort;
         PortInput.Text = port.ToString();
-        SysProxyAddressText.Text = $"127.0.0.1:{port}";
         MixedAddressText.Text = $"http://127.0.0.1:{port}";
         syncing = false;
     }

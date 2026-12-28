@@ -31,11 +31,10 @@ import app.dit.client.store.Core
 
 @Composable
 fun SettingsScreen(
-    autoUpdateHours: Int,
     mixedPort: Int,
-    onSelectAutoUpdateHours: (Int) -> Unit,
     onSaveMixedPort: (Int) -> Unit,
-    onCopyMixedAddress: () -> Unit
+    onCopyMixedAddress: () -> Unit,
+    onOpenLogs: () -> Unit
 ) {
     var portInput by rememberSaveable { mutableStateOf(mixedPort.toString()) }
     LaunchedEffect(mixedPort) { portInput = mixedPort.toString() }
@@ -61,45 +60,6 @@ fun SettingsScreen(
                     title = "TUN 模式（Android VpnService）",
                     subtitle = "连接后通过系统 VPN 接管除 dit 外的应用流量"
                 )
-            }
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "常规",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedCard(
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("订阅自动更新", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                if (autoUpdateHours > 0) "每 $autoUpdateHours 小时后台更新远程订阅" else "仅手动更新订阅",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(0 to "关闭", 6 to "6 小时", 12 to "12 小时", 24 to "24 小时").forEach { (hours, label) ->
-                                FilterChip(
-                                    selected = autoUpdateHours == hours,
-                                    onClick = { onSelectAutoUpdateHours(hours) },
-                                    label = { Text(label) }
-                                )
-                            }
-                        }
-                    }
-                }
             }
         }
 
@@ -145,6 +105,24 @@ fun SettingsScreen(
                             ) { Text("保存") }
                             OutlinedButton(onClick = onCopyMixedAddress) { Text("复制") }
                         }
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "诊断",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                SettingCard(
+                    title = "运行日志",
+                    subtitle = "查看内核连接与订阅更新诊断日志"
+                ) {
+                    OutlinedButton(onClick = onOpenLogs) {
+                        Text("查看")
                     }
                 }
             }

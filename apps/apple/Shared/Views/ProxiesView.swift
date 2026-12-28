@@ -76,60 +76,64 @@ struct ProxiesView: View {
             Text("代理")
                 .font(.title.bold())
 
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
-                TextField("搜索分组或节点", text: $searchText)
-                    .textFieldStyle(.plain)
-                if !searchText.isEmpty {
-                    Button { searchText = "" } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
+            if !store.groups.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                        .font(.caption)
+                    TextField("搜索分组或节点", text: $searchText)
+                        .textFieldStyle(.plain)
+                    if !searchText.isEmpty {
+                        Button { searchText = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-            )
-            .frame(maxWidth: 220)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                )
+                .frame(maxWidth: 220)
 
-            Spacer()
+                Spacer()
 
-            Button {
-                sortMode = sortMode.next
-            } label: {
-                Label(sortMode.title, systemImage: sortMode.icon)
-                    .font(.callout)
-            }
-            .help("切换排序方式（默认 / 按延迟 / 按名称）")
-
-            Button {
-                Task { await store.testAllDelays() }
-            } label: {
-                if store.isTestingAll {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Text("全部测速")
+                Button {
+                    sortMode = sortMode.next
+                } label: {
+                    Label(sortMode.title, systemImage: sortMode.icon)
+                        .font(.callout)
                 }
-            }
-            .disabled(store.isTestingAll || store.groups.isEmpty)
+                .help("切换排序方式（默认 / 按延迟 / 按名称）")
 
-            Button {
-                if allExpanded {
-                    expandedGroups.removeAll()
-                } else {
-                    expandedGroups = Set(filteredGroups.map(\.group.name))
+                Button {
+                    Task { await store.testAllDelays() }
+                } label: {
+                    if store.isTestingAll {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("全部测速")
+                    }
                 }
-            } label: {
-                Image(systemName: allExpanded ? "chevron.up" : "chevron.down")
+                .disabled(store.isTestingAll)
+
+                Button {
+                    if allExpanded {
+                        expandedGroups.removeAll()
+                    } else {
+                        expandedGroups = Set(filteredGroups.map(\.group.name))
+                    }
+                } label: {
+                    Image(systemName: allExpanded ? "chevron.up" : "chevron.down")
+                }
+                .help(allExpanded ? "折叠全部" : "展开全部")
+            } else {
+                Spacer()
             }
-            .help(allExpanded ? "折叠全部" : "展开全部")
         }
     }
 
@@ -141,9 +145,16 @@ struct ProxiesView: View {
                 .foregroundStyle(.secondary)
             Text(searchText.isEmpty ? "暂无代理分组" : "没有匹配的分组或节点")
                 .font(.headline)
-            Text(searchText.isEmpty ? "请先在「订阅」页添加订阅" : "尝试修改搜索关键词")
+            Text(searchText.isEmpty ? "导入订阅后即可在此选择和测速节点" : "尝试修改搜索关键词")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            if store.groups.isEmpty {
+                Button("添加订阅") {
+                    store.selectedTab = .subscriptions
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.top, 6)
+            }
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

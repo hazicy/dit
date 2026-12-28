@@ -41,7 +41,6 @@
                 <NavigationViewItem Content="概览" Icon="Home"/>
                 <NavigationViewItem Content="代理" Icon="Globe"/>
                 <NavigationViewItem Content="订阅" Icon="Library"/>
-                <NavigationViewItem Content="日志" Icon="Document"/>
                 <NavigationViewItem Content="设置" Icon="Setting"/>
             </NavigationView.MenuItems>
 

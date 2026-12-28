@@ -60,7 +60,6 @@ struct MainView: View {
         case .dashboard: DashboardView(store: store)
         case .proxies: ProxiesView(store: store)
         case .subscriptions: SubscriptionsView(store: store)
-        case .logs: LogsView(store: store)
         case .settings: SettingsView(store: store)
         }
     }

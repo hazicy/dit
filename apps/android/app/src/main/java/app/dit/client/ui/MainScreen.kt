@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -66,6 +65,7 @@ fun MainScreen() {
     val active = session.node != 0L
 
     var currentTab by rememberSaveable { mutableStateOf(NavTab.Dashboard) }
+    var showingLogs by rememberSaveable { mutableStateOf(false) }
     val showToast: (String) -> Unit = { msg ->
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
@@ -101,7 +101,8 @@ fun MainScreen() {
         }
     }
 
-    BackHandler(currentTab != NavTab.Dashboard) { currentTab = NavTab.Dashboard }
+    BackHandler(showingLogs) { showingLogs = false }
+    BackHandler(!showingLogs && currentTab != NavTab.Dashboard) { currentTab = NavTab.Dashboard }
 
     fun startVpn() {
         val targetNode = store.selectedNodeId.takeIf { it > 0L } ?: store.nodes.firstOrNull()?.id ?: 0L
@@ -132,12 +133,14 @@ fun MainScreen() {
                         NavTab.Dashboard -> Icons.Default.Home
                         NavTab.Proxies -> Icons.AutoMirrored.Filled.List
                         NavTab.Subscriptions -> Icons.Default.AddCircle
-                        NavTab.Logs -> Icons.Default.Info
                         NavTab.Settings -> Icons.Default.Settings
                     }
                     NavigationBarItem(
-                        selected = currentTab == tab,
-                        onClick = { currentTab = tab },
+                        selected = !showingLogs && currentTab == tab,
+                        onClick = {
+                            showingLogs = false
+                            currentTab = tab
+                        },
                         icon = { Icon(icon, contentDescription = tab.label) },
                         label = { Text(tab.label) }
                     )
@@ -151,27 +154,44 @@ fun MainScreen() {
                 .padding(inset)
                 .imePadding()
         ) {
-            when (currentTab) {
-                NavTab.Dashboard -> DashboardScreen(
-                    session = session,
-                    traffic = store.traffic,
-                    routingMode = store.routingMode,
-                    nodeCount = store.nodes.size,
-                    groupCount = store.groups.size,
-                    mixedPort = store.mixedPort,
-                    busy = store.busy,
-                    onToggleConnection = {
-                        when {
-                            active -> context.startService(Intent(context, Tunnel::class.java).setAction("STOP"))
-                            store.nodes.isEmpty() -> currentTab = NavTab.Subscriptions
-                            Build.VERSION.SDK_INT >= 33 -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            else -> prepareVpn()
-                        }
-                    },
-                    onSelectMode = store::updateRoutingMode,
-                    onOpenProxies = { currentTab = NavTab.Proxies },
-                    onCopyPort = { copyText(store.mixedProxyAddress, "已复制 ${store.mixedProxyAddress}") }
+            if (showingLogs) {
+                LogsScreen(
+                    logs = store.logs,
+                    onRefresh = store::reloadLogs,
+                    onCopyLogs = { text, count -> copyText(text, "已复制 $count 条日志") }
                 )
+            } else when (currentTab) {
+                NavTab.Dashboard -> {
+                    val primaryGroup = store.groups.firstOrNull()
+                    val currentProxyName = primaryGroup?.now?.takeIf { it.isNotEmpty() }
+                    val currentProxyDelay = if (primaryGroup != null && currentProxyName != null) {
+                        val nodeId = store.nodes.find { it.name == currentProxyName }?.id
+                        if (nodeId != null && store.delays.containsKey(nodeId)) store.delays[nodeId]
+                        else primaryGroup.memberDelays[currentProxyName]
+                    } else null
+                    DashboardScreen(
+                        session = session,
+                        traffic = store.traffic,
+                        routingMode = store.routingMode,
+                        nodeCount = store.nodes.size,
+                        groupCount = store.groups.size,
+                        mixedPort = store.mixedPort,
+                        currentProxyName = currentProxyName,
+                        currentProxyDelay = currentProxyDelay,
+                        busy = store.busy,
+                        onToggleConnection = {
+                            when {
+                                active -> context.startService(Intent(context, Tunnel::class.java).setAction("STOP"))
+                                store.nodes.isEmpty() -> currentTab = NavTab.Subscriptions
+                                Build.VERSION.SDK_INT >= 33 -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                else -> prepareVpn()
+                            }
+                        },
+                        onSelectMode = store::updateRoutingMode,
+                        onOpenProxies = { currentTab = NavTab.Proxies },
+                        onCopyPort = { copyText(store.mixedProxyAddress, "已复制 ${store.mixedProxyAddress}") }
+                    )
+                }
 
                 NavTab.Proxies -> ProxiesScreen(
                     groups = store.groups,
@@ -182,14 +202,17 @@ fun MainScreen() {
                     onSelectProxy = store::selectGroupProxy,
                     onTestAll = store::testAllDelays,
                     onTestGroup = store::testGroupDelays,
-                    onTestNode = store::testNodeDelay
+                    onTestNode = store::testNodeDelay,
+                    onOpenSubscriptions = { currentTab = NavTab.Subscriptions }
                 )
 
                 NavTab.Subscriptions -> SubscriptionsScreen(
                     nodes = store.nodes,
                     details = store.subscriptionDetails,
+                    autoUpdateHours = store.autoUpdateHours,
                     active = active,
                     busy = store.busy,
+                    onSelectAutoUpdateHours = store::updateAutoUpdateHours,
                     onSaveFeed = store::addOrUpdateFeed,
                     onRefreshFeed = store::refreshFeed,
                     onRefreshAll = store::refreshAllFeeds,
@@ -197,18 +220,11 @@ fun MainScreen() {
                     onRemoveFeed = store::removeFeed
                 )
 
-                NavTab.Logs -> LogsScreen(
-                    logs = store.logs,
-                    onRefresh = store::reloadLogs,
-                    onCopyLogs = { text, count -> copyText(text, "已复制 $count 条日志") }
-                )
-
                 NavTab.Settings -> SettingsScreen(
-                    autoUpdateHours = store.autoUpdateHours,
                     mixedPort = store.mixedPort,
-                    onSelectAutoUpdateHours = store::updateAutoUpdateHours,
                     onSaveMixedPort = store::updateMixedPort,
-                    onCopyMixedAddress = { copyText(store.mixedProxyAddress, "已复制 ${store.mixedProxyAddress}") }
+                    onCopyMixedAddress = { copyText(store.mixedProxyAddress, "已复制 ${store.mixedProxyAddress}") },
+                    onOpenLogs = { showingLogs = true }
                 )
             }
         }

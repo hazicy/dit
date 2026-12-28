@@ -12,12 +12,7 @@ struct DashboardView: View {
                 heroCard
                 routingModeCard
                 quickTogglesRow
-
-                Text("配置概况")
-                    .font(.headline)
-                    .padding(.top, 4)
-
-                overviewCardsRow
+                footerStatusBar
             }
             .padding(24)
         }
@@ -39,32 +34,68 @@ struct DashboardView: View {
                     }
                     Spacer()
                     Button {
-                        Task { await store.toggleConnection() }
+                        if !store.isConnected && store.nodes.isEmpty {
+                            store.selectedTab = .subscriptions
+                        } else {
+                            Task { await store.toggleConnection() }
+                        }
                     } label: {
-                        Text(store.isConnected ? "断开" : "连接")
+                        Text(store.isConnected ? "断开" : (store.nodes.isEmpty ? "导入订阅" : "连接"))
                             .fontWeight(.semibold)
                             .frame(minWidth: 100, minHeight: 34)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(store.isConnected ? .red : .accentColor)
-                    .disabled(store.busy || (!store.isConnected && store.nodes.isEmpty))
+                    .disabled(store.busy)
                 }
 
-                Divider()
+                if let group = store.groups.first, !group.now.isEmpty {
+                    Button {
+                        store.selectedTab = .proxies
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text("当前出口")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(group.now)
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Spacer()
+                            if let ms = store.delay(forProxy: group.now, in: group) {
+                                DelayBadge(delay: ms)
+                            }
+                            Image(systemName: "chevron.right")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
 
-                HStack(spacing: 24) {
-                    trafficMetric(
-                        label: "↓ 下载",
-                        speed: store.traffic.downloadSpeed,
-                        samples: store.traffic.downloadHistory,
-                        color: .accentColor
-                    )
-                    trafficMetric(
-                        label: "↑ 上传",
-                        speed: store.traffic.uploadSpeed,
-                        samples: store.traffic.uploadHistory,
-                        color: .green
-                    )
+                if store.isConnected {
+                    Divider()
+
+                    HStack(spacing: 24) {
+                        trafficMetric(
+                            label: "↓ 下载",
+                            speed: store.traffic.downloadSpeed,
+                            samples: store.traffic.downloadHistory,
+                            color: .accentColor
+                        )
+                        trafficMetric(
+                            label: "↑ 上传",
+                            speed: store.traffic.uploadSpeed,
+                            samples: store.traffic.uploadHistory,
+                            color: .green
+                        )
+                    }
                 }
             }
         }
@@ -128,15 +159,20 @@ struct DashboardView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "globe")
                         .foregroundStyle(Color.accentColor)
-                    Text("系统代理")
-                        .font(.body.weight(.semibold))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("系统代理")
+                            .font(.body.weight(.semibold))
+                        Text("127.0.0.1:\(store.mixedPort)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Spacer()
                     Toggle("系统代理", isOn: Binding(
                         get: { store.systemProxyEnabled },
                         set: { store.setSystemProxy($0) }
                     ))
-                        .labelsHidden()
-                        .toggleStyle(.switch)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
                 }
             }
 
@@ -144,8 +180,13 @@ struct DashboardView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "shield.lefthalf.filled")
                         .foregroundStyle(Color.accentColor)
-                    Text("TUN 模式")
-                        .font(.body.weight(.semibold))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("TUN 模式")
+                            .font(.body.weight(.semibold))
+                        Text("全局流量接管")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Spacer()
                     Toggle("TUN 模式", isOn: $store.tunEnabled)
                         .labelsHidden()
@@ -155,42 +196,25 @@ struct DashboardView: View {
         }
     }
 
-    private var overviewCardsRow: some View {
+    private var footerStatusBar: some View {
         HStack(spacing: 12) {
-            statCard(title: "节点", value: "\(store.nodes.count)", icon: "chevron.right") {
-                store.selectedTab = .proxies
-            }
-            statCard(title: "策略分组", value: "\(store.groups.count)", icon: "chevron.right") {
-                store.selectedTab = .proxies
-            }
-            statCard(title: "监听端口", value: "\(store.mixedPort)", icon: "doc.on.doc") {
+            Text("\(store.nodes.count) 个节点 · \(store.groups.count) 个策略分组")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            Button {
                 Clipboard.copy(store.mixedProxyAddress)
                 store.showToast("已复制 \(store.mixedProxyAddress)")
+            } label: {
+                Label(store.mixedProxyAddress, systemImage: "doc.on.doc")
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
             }
+            .buttonStyle(.plain)
         }
-    }
-
-    private func statCard(title: String, value: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            DitCard {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(title)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Image(systemName: icon)
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
-                    Text(value)
-                        .font(.title2.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.primary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 4)
+        .padding(.top, 2)
     }
 }

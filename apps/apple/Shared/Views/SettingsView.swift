@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var store: CoreStore
     @State private var portInput: String = ""
+    @State private var showingLogs = false
 
     var body: some View {
         ScrollView {
@@ -10,39 +11,11 @@ struct SettingsView: View {
                 Text("设置")
                     .font(.title.bold())
 
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("流量接管")
-                        .font(.headline)
-
-                    settingCard(
-                        icon: "globe",
-                        title: "系统代理",
-                        subtitle: "127.0.0.1:\(store.mixedPort)"
-                    ) {
-                        Toggle("系统代理", isOn: Binding(
-                            get: { store.systemProxyEnabled },
-                            set: { store.setSystemProxy($0) }
-                        ))
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                    }
-
-                    settingCard(
-                        icon: "shield.lefthalf.filled",
-                        title: "TUN 模式",
-                        subtitle: "通过 Network Extension 接管全局流量"
-                    ) {
-                        Toggle("TUN 模式", isOn: $store.tunEnabled)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                    }
-                }
-
+                #if os(macOS)
                 VStack(alignment: .leading, spacing: 10) {
                     Text("常规")
                         .font(.headline)
 
-                    #if os(macOS)
                     settingCard(
                         icon: "power",
                         title: "开机自启",
@@ -55,26 +28,8 @@ struct SettingsView: View {
                         .labelsHidden()
                         .toggleStyle(.switch)
                     }
-                    #endif
-
-                    settingCard(
-                        icon: "arrow.clockwise",
-                        title: "订阅自动更新",
-                        subtitle: store.autoUpdateHours > 0 ? "每 \(store.autoUpdateHours) 小时后台更新远程订阅" : "仅手动更新订阅"
-                    ) {
-                        Picker("订阅自动更新", selection: Binding(
-                            get: { store.autoUpdateHours },
-                            set: { store.setAutoUpdateHours($0) }
-                        )) {
-                            Text("关闭").tag(0)
-                            Text("6 小时").tag(6)
-                            Text("12 小时").tag(12)
-                            Text("24 小时").tag(24)
-                        }
-                        .labelsHidden()
-                        .frame(width: 110)
-                    }
                 }
+                #endif
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("网络")
@@ -82,7 +37,7 @@ struct SettingsView: View {
 
                     settingCard(
                         icon: "network",
-                        title: "混合监听地址",
+                        title: "混合监听端口",
                         subtitle: store.mixedProxyAddress
                     ) {
                         HStack(spacing: 8) {
@@ -105,11 +60,38 @@ struct SettingsView: View {
                         }
                     }
                 }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("诊断")
+                        .font(.headline)
+
+                    settingCard(
+                        icon: "doc.text",
+                        title: "运行日志",
+                        subtitle: "查看内核连接与订阅更新诊断日志"
+                    ) {
+                        Button("查看") { showingLogs = true }
+                    }
+                }
             }
             .padding(24)
         }
         .onAppear { portInput = "\(store.mixedPort)" }
         .onChange(of: store.mixedPort) { _, newValue in portInput = "\(newValue)" }
+        .sheet(isPresented: $showingLogs) {
+            VStack(spacing: 0) {
+                LogsView(store: store)
+                Divider()
+                HStack {
+                    Spacer()
+                    Button("关闭") { showingLogs = false }
+                        .keyboardShortcut(.cancelAction)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+            }
+            .frame(minWidth: 640, minHeight: 440)
+        }
     }
 
     private func settingCard<Trailing: View>(

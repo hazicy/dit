@@ -4,7 +4,6 @@ enum class NavTab(val label: String) {
     Dashboard("概览"),
     Proxies("代理"),
     Subscriptions("订阅"),
-    Logs("日志"),
     Settings("设置")
 }
 

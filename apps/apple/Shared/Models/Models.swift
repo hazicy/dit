@@ -4,7 +4,6 @@ enum NavTab: String, CaseIterable, Identifiable {
     case dashboard = "概览"
     case proxies = "代理"
     case subscriptions = "订阅"
-    case logs = "日志"
     case settings = "设置"
 
     var id: String { rawValue }
@@ -14,7 +13,6 @@ enum NavTab: String, CaseIterable, Identifiable {
         case .dashboard: "house"
         case .proxies: "globe"
         case .subscriptions: "books.vertical"
-        case .logs: "doc.text"
         case .settings: "gearshape"
         }
     }

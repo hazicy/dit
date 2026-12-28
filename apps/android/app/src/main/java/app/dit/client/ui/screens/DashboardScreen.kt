@@ -27,17 +27,20 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.dit.client.Session
 import app.dit.client.model.RoutingMode
 import app.dit.client.store.Core
 import app.dit.client.store.TrafficMonitor
+import app.dit.client.ui.components.DelayBadge
 import app.dit.client.ui.components.StatusDot
 import app.dit.client.ui.components.TrafficSparkline
 
@@ -50,6 +53,8 @@ fun DashboardScreen(
     nodeCount: Int,
     groupCount: Int,
     mixedPort: Int,
+    currentProxyName: String?,
+    currentProxyDelay: Long?,
     busy: Boolean,
     onToggleConnection: () -> Unit,
     onSelectMode: (RoutingMode) -> Unit,
@@ -138,26 +143,67 @@ fun DashboardScreen(
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    if (!currentProxyName.isNullOrEmpty()) {
+                        Surface(
+                            onClick = onOpenProxies,
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "当前出口",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    currentProxyName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (currentProxyDelay != null) {
+                                    DelayBadge(delay = currentProxyDelay)
+                                }
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        TrafficMetric(
-                            label = "↓ 下载",
-                            speed = traffic.downloadSpeed,
-                            samples = traffic.downloadHistory,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TrafficMetric(
-                            label = "↑ 上传",
-                            speed = traffic.uploadSpeed,
-                            samples = traffic.uploadHistory,
-                            color = Color(0xFF2E9E6B),
-                            modifier = Modifier.weight(1f)
-                        )
+                    if (session.ready) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            TrafficMetric(
+                                label = "↓ 下载",
+                                speed = traffic.downloadSpeed,
+                                samples = traffic.downloadHistory,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TrafficMetric(
+                                label = "↑ 上传",
+                                speed = traffic.uploadSpeed,
+                                samples = traffic.uploadHistory,
+                                color = Color(0xFF2E9E6B),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -196,58 +242,24 @@ fun DashboardScreen(
         }
 
         item {
-            Text(
-                "配置概况",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-
-        item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                StatCard(
-                    title = "节点",
-                    value = "$nodeCount",
-                    trailingIcon = {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    onClick = onOpenProxies,
-                    modifier = Modifier.weight(1f)
+                Text(
+                    "$nodeCount 个节点 · $groupCount 个策略分组",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                StatCard(
-                    title = "策略分组",
-                    value = "$groupCount",
-                    trailingIcon = {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    onClick = onOpenProxies,
-                    modifier = Modifier.weight(1f)
-                )
-                StatCard(
-                    title = "监听端口",
-                    value = "$mixedPort",
-                    trailingIcon = {
-                        Icon(
-                            Icons.Default.Share,
-                            contentDescription = "复制",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    onClick = onCopyPort,
-                    modifier = Modifier.weight(1f)
-                )
+                androidx.compose.material3.TextButton(onClick = onCopyPort) {
+                    Text(
+                        "127.0.0.1:$mixedPort",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
         }
     }

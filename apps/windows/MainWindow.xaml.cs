@@ -60,11 +60,7 @@ public sealed partial class MainWindow : Window
         Nav.SelectionChanged += (_, _) =>
         {
             var page = Nav.MenuItems.IndexOf(Nav.SelectedItem);
-            DashboardView.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
-            ProxiesView.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
-            SubscriptionsView.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
-            LogsView.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
-            SettingsView.Visibility = page == 4 ? Visibility.Visible : Visibility.Collapsed;
+            ShowPage(page);
         };
         Nav.SelectedItem = Nav.MenuItems[0];
 
@@ -109,8 +105,22 @@ public sealed partial class MainWindow : Window
         if (version == toastVersion) ToastPanel.Opacity = 0;
     }
 
+    private void ShowPage(int page)
+    {
+        DashboardView.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ProxiesView.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
+        SubscriptionsView.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
+        SettingsView.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
+        LogsView.Visibility = page == 4 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void NavigateTo(int pageIndex)
     {
+        if (pageIndex == 4)
+        {
+            ShowPage(4);
+            return;
+        }
         if (pageIndex >= 0 && pageIndex < Nav.MenuItems.Count)
             Nav.SelectedItem = Nav.MenuItems[pageIndex];
     }

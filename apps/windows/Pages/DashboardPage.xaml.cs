@@ -16,7 +16,15 @@ public sealed partial class DashboardPage : UserControl
     public DashboardPage()
     {
         InitializeComponent();
-        ToggleButton.Click += async (_, _) => await state.ToggleConnection();
+        ToggleButton.Click += async (_, _) =>
+        {
+            if (!state.Running && state.Nodes.Length == 0)
+            {
+                state.RequestNavigate(2);
+                return;
+            }
+            await state.ToggleConnection();
+        };
         ModeRule.Click += async (_, _) => await state.SetMode("rule");
         ModeGlobal.Click += async (_, _) => await state.SetMode("global");
         ModeDirect.Click += async (_, _) => await state.SetMode("direct");
@@ -123,11 +131,11 @@ public sealed partial class DashboardPage : UserControl
             "连接中" or "运行中" => "DitStatusWarningBrush",
             _ => "DitStatusMutedBrush"
         });
-        ToggleButton.Content = state.Running ? "断开连接" : state.StatusText == "连接中" ? "连接中…" : "连接";
+        ToggleButton.Content = state.Running ? "断开连接" : state.StatusText == "连接中" ? "连接中…" : state.Nodes.Length == 0 ? "导入订阅" : "连接";
         ToggleButton.Style = state.Running
             ? null
             : (Style)Application.Current.Resources["AccentButtonStyle"];
-        ToggleButton.IsEnabled = !state.Busy && !state.SwitchingMode && (state.Running || state.Nodes.Length > 0);
+        ToggleButton.IsEnabled = !state.Busy && !state.SwitchingMode;
 
         ModeRule.IsEnabled = ModeGlobal.IsEnabled = ModeDirect.IsEnabled = !state.Busy && !state.SwitchingMode;
         ModeRule.IsChecked = state.Mode == "rule";

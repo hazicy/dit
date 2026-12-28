@@ -60,7 +60,8 @@ fun ProxiesScreen(
     onSelectProxy: (group: String, proxy: String) -> Unit,
     onTestAll: () -> Unit,
     onTestGroup: (ProxyGroup) -> Unit,
-    onTestNode: (Long) -> Unit
+    onTestNode: (Long) -> Unit,
+    onOpenSubscriptions: () -> Unit
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     var sortMode by rememberSaveable { mutableStateOf(ProxySortMode.Default) }
@@ -120,68 +121,77 @@ fun ProxiesScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("代理", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { sortMode = sortMode.next() },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                if (groups.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(sortMode.label, style = MaterialTheme.typography.labelLarge)
-                    }
-                    FilledTonalButton(
-                        onClick = onTestAll,
-                        enabled = !isTestingAll && groups.isNotEmpty(),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-                    ) {
-                        if (isTestingAll) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            Text("全部测速", style = MaterialTheme.typography.labelLarge)
+                        OutlinedButton(
+                            onClick = { sortMode = sortMode.next() },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                        ) {
+                            Text(sortMode.label, style = MaterialTheme.typography.labelLarge)
                         }
-                    }
-                    IconButton(onClick = {
-                        expandedGroups = if (allExpanded) emptySet() else filtered.map { it.first.name }.toSet()
-                    }) {
-                        Icon(
-                            if (allExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (allExpanded) "折叠全部" else "展开全部"
-                        )
+                        FilledTonalButton(
+                            onClick = onTestAll,
+                            enabled = !isTestingAll,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                        ) {
+                            if (isTestingAll) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text("全部测速", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                        IconButton(onClick = {
+                            expandedGroups = if (allExpanded) emptySet() else filtered.map { it.first.name }.toSet()
+                        }) {
+                            Icon(
+                                if (allExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = if (allExpanded) "折叠全部" else "展开全部"
+                            )
+                        }
                     }
                 }
             }
 
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                placeholder = { Text("搜索分组或节点") },
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (search.isNotEmpty()) {
-                        IconButton(onClick = { search = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "清除")
+            if (groups.isNotEmpty()) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = { Text("搜索分组或节点") },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (search.isNotEmpty()) {
+                            IconButton(onClick = { search = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "清除")
+                            }
                         }
-                    }
-                },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         if (search.isEmpty()) "暂无代理分组" else "没有匹配的分组或节点",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        if (search.isEmpty()) "请先在「订阅」页添加订阅" else "尝试修改搜索关键词",
+                        if (search.isEmpty()) "导入订阅后即可在此选择和测速节点" else "尝试修改搜索关键词",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (groups.isEmpty()) {
+                        androidx.compose.material3.Button(onClick = onOpenSubscriptions, modifier = Modifier.padding(top = 4.dp)) {
+                            Text("添加订阅")
+                        }
+                    }
                 }
             }
         } else {
