@@ -71,6 +71,9 @@ func TestRoutingModePersistenceAndDelay(t *testing.T) {
 type stubKernel struct {
 	stats            model.TrafficStats
 	modeErr, stopErr error
+	proxyDelay       int64
+	updatedPort      int
+	logHandler       func(level, message string)
 }
 
 func (s *stubKernel) Compile(model.Node, routing.Config, kernel.StartOptions) (string, error) {
@@ -89,7 +92,12 @@ func (s *stubKernel) Done() <-chan error                              { return n
 func (s *stubKernel) Traffic() (model.TrafficStats, error)            { return s.stats, nil }
 func (s *stubKernel) Groups() ([]model.ProxyGroup, error)             { return nil, nil }
 func (s *stubKernel) TestGroupDelay(string) (map[string]int64, error) { return nil, nil }
-func (s *stubKernel) TestProxyDelay(string) (int64, error)            { return -1, nil }
+func (s *stubKernel) TestProxyDelay(string) (int64, error) {
+	if s.proxyDelay > 0 {
+		return s.proxyDelay, nil
+	}
+	return -1, nil
+}
 func (s *stubKernel) SelectProxy(string, string) error                { return nil }
 func (s *stubKernel) UnfixProxy(string) error                         { return nil }
 func (s *stubKernel) Connections() ([]model.Connection, error)        { return nil, nil }
@@ -97,6 +105,13 @@ func (s *stubKernel) CloseConnection(string) error                    { return n
 func (s *stubKernel) CloseAllConnections() error                      { return nil }
 func (s *stubKernel) SetMode(routing.Mode) error                      { return s.modeErr }
 func (s *stubKernel) SetTUN(bool) error                               { return nil }
+func (s *stubKernel) SetMixedPort(port int) error {
+	s.updatedPort = port
+	return nil
+}
+func (s *stubKernel) SetLogHandler(fn func(level, message string)) {
+	s.logHandler = fn
+}
 
 func TestAppTrafficDelegation(t *testing.T) {
 	a, err := app.New(t.TempDir(), &stubKernel{stats: model.TrafficStats{Upload: 1234, Download: 5678}})
@@ -156,5 +171,42 @@ func TestSubscriptionSavedWhenReloadFails(t *testing.T) {
 	}
 	if err = a.RemoveSubscription("demo"); !errors.Is(err, app.ErrReload) {
 		t.Fatalf("removal: %v", err)
+	}
+}
+
+func TestKernelCapabilities(t *testing.T) {
+	k := &stubKernel{stopErr: errors.New("should not reload"), proxyDelay: 42}
+	a, err := app.New(t.TempDir(), k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+
+	// 1. LogSink forwards kernel logs into App.Logs().
+	if k.logHandler == nil {
+		t.Fatal("expected LogSink handler to be registered")
+	}
+	k.logHandler("warn", "[mihomo] test warning")
+	logs := a.Logs()
+	if len(logs) == 0 || logs[len(logs)-1].Message != "[mihomo] test warning" || logs[len(logs)-1].Level != "warn" {
+		t.Fatalf("unexpected logs: %+v", logs)
+	}
+
+	// 2. PortUpdater hot-reloads mixed port without restarting kernel.
+	if err := a.SetMixedPort(2090); err != nil {
+		t.Fatalf("SetMixedPort failed: %v", err)
+	}
+	if k.updatedPort != 2090 || a.MixedPort() != 2090 {
+		t.Fatalf("expected port 2090, got kernel=%d app=%d", k.updatedPort, a.MixedPort())
+	}
+
+	// 3. TestDelay delegates to kernel.TestProxyDelay when active.
+	k.stopErr = nil
+	if _, err := a.ImportSubscription("demo", "ss://YWVzLTEyOC1nY206dGVzdA==@127.0.0.1:24443#node1"); err != nil {
+		t.Fatal(err)
+	}
+	delay, err := a.TestDelay(context.Background(), 1)
+	if err != nil || delay != 42 {
+		t.Fatalf("expected kernel delay 42, got %d (%v)", delay, err)
 	}
 }
