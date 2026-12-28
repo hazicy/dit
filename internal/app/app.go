@@ -467,6 +467,21 @@ func (a *App) SetMixedPort(port int) error {
 	return nil
 }
 
+func (a *App) AllowLAN() bool {
+	val, ok := a.Pref("allow_lan")
+	return ok && val == "true"
+}
+
+func (a *App) SetAllowLAN(enabled bool) error {
+	if err := a.SetPref("allow_lan", strconv.FormatBool(enabled)); err != nil {
+		return err
+	}
+	if a.Active() {
+		return a.kernel.SetAllowLAN(enabled)
+	}
+	return nil
+}
+
 func (a *App) CompileConfig(nodeID int64, opts kernel.StartOptions) (string, error) {
 	if opts.MixedPort == 0 {
 		opts.MixedPort = a.MixedPort()
@@ -562,6 +577,7 @@ func (a *App) ConnectAll(opts kernel.StartOptions) error {
 func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {
 	if !opts.VPN {
 		opts.DesktopTUN = a.TUNEnabled()
+		opts.AllowLAN = a.AllowLAN()
 	}
 	if opts.MixedPort == 0 {
 		opts.MixedPort = a.MixedPort()

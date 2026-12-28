@@ -109,6 +109,7 @@ func (s *stubKernel) CloseConnection(string) error                    { return n
 func (s *stubKernel) CloseAllConnections() error                      { return nil }
 func (s *stubKernel) SetMode(routing.Mode) error                      { return s.modeErr }
 func (s *stubKernel) SetTUN(bool) error                               { return nil }
+func (s *stubKernel) SetAllowLAN(bool) error                          { return nil }
 func (s *stubKernel) SetMixedPort(port int) error {
 	s.updatedPort = port
 	return nil

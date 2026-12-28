@@ -128,6 +128,12 @@ internal static class DitCore
     internal static extern int dit_set_tun(int enabled);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_get_allow_lan();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int dit_set_allow_lan(int enabled);
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_set_mode([MarshalAs(UnmanagedType.LPUTF8Str)] string mode);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
@@ -294,6 +300,14 @@ internal static class DitCore
     });
 
     internal static int GetMixedPort() => dit_get_mixed_port();
+
+    internal static bool GetAllowLan() => dit_get_allow_lan() != 0;
+
+    internal static Task SetAllowLan(bool enabled) => Task.Run(() =>
+    {
+        if (dit_set_allow_lan(enabled ? 1 : 0) != 0)
+            throw new InvalidOperationException("更新局域网共享失败");
+    });
 
     internal static Task SetMixedPort(int port) => Task.Run(() =>
     {

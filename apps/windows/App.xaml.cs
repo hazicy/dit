@@ -1,4 +1,6 @@
 using Microsoft.UI.Xaml;
+using Microsoft.Windows.AppLifecycle;
+using System;
 
 namespace Dit;
 
@@ -16,8 +18,17 @@ public partial class App : Application
         };
     }
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var mainInstance = AppInstance.FindOrRegisterForKey("dit_main_instance");
+        if (!mainInstance.IsCurrent)
+        {
+            await mainInstance.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs());
+            Exit();
+            return;
+        }
+        mainInstance.Activated += (_, _) => window?.ShowMain();
+
         window = new MainWindow();
         window.Activate();
         window.DispatcherQueue.TryEnqueue(async () =>

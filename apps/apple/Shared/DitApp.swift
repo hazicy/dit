@@ -20,12 +20,19 @@ struct DitApp: App {
 
         #if os(macOS)
         MenuBarExtra {
-            Text("dit · \(store.statusText)")
+            Text(store.isConnected
+                 ? "dit · ↓ \(store.traffic.downloadSpeed)  ↑ \(store.traffic.uploadSpeed)"
+                 : "dit · \(store.statusText)")
             Divider()
             Button(store.isConnected ? "断开连接" : "连接") {
                 Task { await store.toggleConnection() }
             }
             .disabled(store.busy || (!store.isConnected && store.nodes.isEmpty))
+
+            Toggle("系统代理", isOn: Binding(
+                get: { store.systemProxyEnabled },
+                set: { store.setSystemProxy($0) }
+            ))
 
             Picker("分流模式", selection: Binding(
                 get: { store.routingMode },

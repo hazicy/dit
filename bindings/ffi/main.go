@@ -318,6 +318,22 @@ func dit_set_mixed_port(port C.int) C.int {
 	return 0
 }
 
+//export dit_get_allow_lan
+func dit_get_allow_lan() C.int {
+	if a := currentApp(); a != nil && a.AllowLAN() {
+		return 1
+	}
+	return 0
+}
+
+//export dit_set_allow_lan
+func dit_set_allow_lan(enabled C.int) C.int {
+	if a := currentApp(); a == nil || a.SetAllowLAN(enabled != 0) != nil {
+		return -1
+	}
+	return 0
+}
+
 //export dit_get_setting
 func dit_get_setting(key *C.char) *C.char {
 	a := currentApp()

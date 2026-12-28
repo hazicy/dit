@@ -82,8 +82,12 @@ func applyRuntime(cfg map[string]any, route routing.Config, opts kernel.StartOpt
 		mode = "global"
 	}
 	cfg["mode"] = mode
-	cfg["allow-lan"] = false
-	cfg["bind-address"] = "127.0.0.1"
+	cfg["allow-lan"] = opts.AllowLAN
+	if opts.AllowLAN {
+		cfg["bind-address"] = "*"
+	} else {
+		cfg["bind-address"] = "127.0.0.1"
+	}
 	if opts.VPN {
 		delete(cfg, "mixed-port")
 		tun := map[string]any{

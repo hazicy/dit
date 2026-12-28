@@ -38,10 +38,22 @@ public sealed partial class MainWindow : Window
         var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         var winW = Math.Min(area.Width, Math.Clamp(area.Width / 2, (int)(920 * scale), (int)(1180 * scale)));
         var winH = Math.Min(area.Height, Math.Clamp((int)(area.Height * 0.62), (int)(640 * scale), (int)(780 * scale)));
+        var winX = area.X + (area.Width - winW) / 2;
+        var winY = area.Y + (area.Height - winH) / 2;
+        var savedBounds = DitCore.GetSetting("win_bounds", "").Split(',');
+        if (savedBounds.Length == 4 &&
+            int.TryParse(savedBounds[0], out var sx) &&
+            int.TryParse(savedBounds[1], out var sy) &&
+            int.TryParse(savedBounds[2], out var sw) &&
+            int.TryParse(savedBounds[3], out var sh) &&
+            sw >= (int)(640 * scale) && sh >= (int)(440 * scale) &&
+            sx >= area.X - 100 && sy >= area.Y - 100 &&
+            sx < area.X + area.Width - 100 && sy < area.Y + area.Height - 100)
+        {
+            winX = sx; winY = sy; winW = sw; winH = sh;
+        }
         AppWindow.Resize(new Windows.Graphics.SizeInt32(winW, winH));
-        AppWindow.Move(new Windows.Graphics.PointInt32(
-            area.X + (area.Width - winW) / 2,
-            area.Y + (area.Height - winH) / 2));
+        AppWindow.Move(new Windows.Graphics.PointInt32(winX, winY));
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -74,6 +86,10 @@ public sealed partial class MainWindow : Window
 
         AppWindow.Closing += (_, args) =>
         {
+            var pos = AppWindow.Position;
+            var size = AppWindow.Size;
+            if (size.Width > 0 && size.Height > 0)
+                DitCore.SetSetting("win_bounds", $"{pos.X},{pos.Y},{size.Width},{size.Height}");
             if (!allowClose && state.CloseToTray)
             {
                 args.Cancel = true;
@@ -129,7 +145,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void ShowMain() => DispatcherQueue.TryEnqueue(() => { AppWindow.Show(); Activate(); });
+    public void ShowMain() => DispatcherQueue.TryEnqueue(() => { AppWindow.Show(); Activate(); });
 
     private void SyncTitle()
     {

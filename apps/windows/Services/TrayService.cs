@@ -23,6 +23,7 @@ internal sealed class TrayService : IDisposable
     private readonly System.Drawing.Icon? drawingIcon;
     private static readonly Microsoft.UI.Xaml.Media.FontFamily LucideFont = new("ms-appx:///Assets/Fonts/lucide.ttf#lucide");
     private readonly MenuFlyoutItem trayToggle = new() { Icon = new FontIcon { FontFamily = LucideFont, Glyph = "\uE0E8" } };
+    private readonly ToggleMenuFlyoutItem traySysProxy = new() { Text = "系统代理" };
     private readonly RadioMenuFlyoutItem[] trayModes =
     {
         new() { Text = "规则", Tag = "rule" },
@@ -46,6 +47,7 @@ internal sealed class TrayService : IDisposable
         var modes = new MenuFlyoutSubItem { Text = "分流模式" };
         show.Click += (_, _) => showWindow();
         trayToggle.Click += TrayToggle_Click;
+        traySysProxy.Click += (_, _) => state.SetSystemProxy(traySysProxy.IsChecked);
         exit.Click += (_, _) => exitApp();
         foreach (var item in trayModes)
         {
@@ -54,6 +56,7 @@ internal sealed class TrayService : IDisposable
         }
         menu.Items.Add(show);
         menu.Items.Add(trayToggle);
+        menu.Items.Add(traySysProxy);
         menu.Items.Add(modes);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(exit);
@@ -79,6 +82,7 @@ internal sealed class TrayService : IDisposable
         }
         trayToggle.Text = state.Running ? "断开" : "连接";
         trayToggle.IsEnabled = !state.SwitchingMode && !state.Busy && (state.Running || state.Nodes.Length > 0);
+        traySysProxy.IsChecked = state.SystemProxyEnabled;
         icon.ToolTipText = $"dit · {state.StatusText}";
     }
 

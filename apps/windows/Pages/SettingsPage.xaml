@@ -68,6 +68,22 @@
                             </StackPanel>
                         </Grid>
                     </Border>
+
+                    <Border Style="{StaticResource DitSettingCardStyle}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE125;" FontSize="16" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="允许局域网连接" Style="{StaticResource DitBodyStrongStyle}"/>
+                                <TextBlock Text="允许同一局域网内的其他设备连接本地代理端口" Style="{StaticResource DitCaptionStyle}"/>
+                            </StackPanel>
+                            <ToggleSwitch x:Name="AllowLanToggle" AutomationProperties.Name="允许局域网连接" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
+                        </Grid>
+                    </Border>
                 </StackPanel>
 
                 <StackPanel Spacing="10">

@@ -82,6 +82,23 @@ struct SettingsView: View {
                         Text("代理地址")
                     }
                 }
+
+                Toggle(isOn: Binding(
+                    get: { store.allowLAN },
+                    set: { store.setAllowLAN($0) }
+                )) {
+                    HStack(spacing: 10) {
+                        Image("lucide-network")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("允许局域网连接")
+                            Text("允许同一局域网内的其他设备连接本地代理端口")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
 
             Section("内核") {

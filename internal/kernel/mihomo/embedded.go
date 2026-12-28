@@ -560,6 +560,14 @@ func (e *EmbeddedEngine) SetTUN(enabled bool) error {
 	return nil
 }
 
+func (e *EmbeddedEngine) SetAllowLAN(enabled bool) error {
+	if !e.Active() {
+		return nil
+	}
+	listener.SetAllowLan(enabled)
+	return nil
+}
+
 func (e *EmbeddedEngine) SetMixedPort(port int) error {
 	e.mu.Lock()
 	active := e.active

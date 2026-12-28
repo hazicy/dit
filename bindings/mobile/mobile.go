@@ -238,6 +238,14 @@ func (c *Client) SetMixedPort(port int32) error {
 	return c.app.SetMixedPort(int(port))
 }
 
+func (c *Client) AllowLAN() bool {
+	return c.app.AllowLAN()
+}
+
+func (c *Client) SetAllowLAN(enabled bool) error {
+	return c.app.SetAllowLAN(enabled)
+}
+
 func (c *Client) Stop() {
 	_ = c.app.Disconnect()
 }

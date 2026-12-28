@@ -28,6 +28,7 @@ final class CoreStore {
     }
     var routingMode: RoutingMode = .rule
     var mixedPort: Int = listenPort
+    var allowLAN: Bool = false
     var autoUpdateHours: Int = 0
     var launchAtLogin: Bool = false
     var tunEnabled: Bool = false
@@ -559,6 +560,18 @@ final class CoreStore {
 
     func reloadKernelMemory() {
         kernelMemory = client?.kernelMemory() ?? 0
+        allowLAN = client?.allowLAN() ?? false
+    }
+
+    func setAllowLAN(_ enabled: Bool) {
+        allowLAN = enabled
+        do {
+            try client?.setAllowLAN(enabled)
+            showToast(enabled ? "已开启局域网共享" : "已关闭局域网共享")
+        } catch {
+            allowLAN = client?.allowLAN() ?? false
+            errorMessage = error.localizedDescription
+        }
     }
 
     func flushDNS() {

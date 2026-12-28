@@ -9,6 +9,7 @@ import (
 type StartOptions struct {
 	VPN        bool
 	DesktopTUN bool
+	AllowLAN   bool
 	MixedPort  int
 	TunFD      int32
 }
@@ -33,6 +34,7 @@ type Kernel interface {
 	CloseAllConnections() error
 	SetMode(mode routing.Mode) error
 	SetTUN(enabled bool) error
+	SetAllowLAN(enabled bool) error
 	SetMixedPort(port int) error
 	SetLogHandler(fn func(level, message string))
 	Rules() ([]model.Rule, error)

@@ -58,6 +58,20 @@ public sealed partial class SettingsPage : UserControl
             await Task.Delay(1500);
             CopyPortButton.Content = "复制";
         };
+        AllowLanToggle.Toggled += async (_, _) =>
+        {
+            if (syncing) return;
+            try
+            {
+                await DitCore.SetAllowLan(AllowLanToggle.IsOn);
+                state.Toast(AllowLanToggle.IsOn ? "已开启局域网共享" : "已关闭局域网共享");
+            }
+            catch (Exception ex)
+            {
+                Sync();
+                state.Toast(ex.Message);
+            }
+        };
         FlushDnsButton.Click += async (_, _) =>
         {
             FlushDnsButton.IsEnabled = false;
@@ -83,6 +97,7 @@ public sealed partial class SettingsPage : UserControl
         var port = state.MixedPort;
         PortInput.Text = port.ToString();
         MixedAddressText.Text = $"http://127.0.0.1:{port}";
+        AllowLanToggle.IsOn = DitCore.GetAllowLan();
         var mem = DitCore.KernelMemory();
         KernelMemoryText.Text = mem > 0 ? $"内核内存占用：{TrafficMonitor.FormatBytes(mem)}" : "内核未运行";
         FlushDnsButton.IsEnabled = mem > 0 || state.Running;
