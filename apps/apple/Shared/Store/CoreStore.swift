@@ -31,6 +31,7 @@ final class CoreStore {
     var tunEnabled: Bool = false
     var systemProxyEnabled: Bool = false
     var localRunning: Bool = false
+    var localConnecting: Bool = false
     var delays: [Int64: Int64] = [:]
     var testingGroups: Set<String> = []
     var isTestingAll: Bool = false
@@ -51,10 +52,11 @@ final class CoreStore {
 
     var isConnected: Bool { vpnStatus == .connected || localRunning }
     var isTransitioning: Bool {
-        vpnStatus == .connecting || vpnStatus == .disconnecting || vpnStatus == .reasserting
+        localConnecting || vpnStatus == .connecting || vpnStatus == .disconnecting || vpnStatus == .reasserting
     }
 
     var statusText: String {
+        if localConnecting { return "正在连接…" }
         if localRunning { return "已连接" }
         switch vpnStatus {
         case .connected: return "已连接"
@@ -126,6 +128,13 @@ final class CoreStore {
             }
             try reloadNodes()
             try? await loadTunnelManager()
+            #if os(macOS)
+            if !nodes.isEmpty, let client = self.client {
+                Task.detached(priority: .utility) {
+                    try? client.startCore()
+                }
+            }
+            #endif
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -328,7 +337,7 @@ final class CoreStore {
             try client?.setMixedPort(Int32(port))
             mixedPort = port
             #if os(macOS)
-            if systemProxyEnabled {
+            if isConnected && systemProxyEnabled {
                 Task { try? await SystemProxyService.apply(enabled: true, port: port) }
             }
             #endif
@@ -342,6 +351,10 @@ final class CoreStore {
         #if os(macOS)
         guard enabled != systemProxyEnabled else { return }
         systemProxyEnabled = enabled
+        guard isConnected else {
+            showToast(enabled ? "连接后将自动开启系统代理" : "已关闭系统代理")
+            return
+        }
         let port = mixedPort
         Task {
             do {
@@ -373,7 +386,12 @@ final class CoreStore {
     func toggleConnection() async {
         await perform {
             if self.localRunning {
-                self.client?.stop()
+                #if os(macOS)
+                if self.systemProxyEnabled {
+                    try? await SystemProxyService.apply(enabled: false)
+                }
+                #endif
+                try? self.client?.pause()
                 self.localRunning = false
                 self.stopTrafficPolling()
                 return
@@ -388,9 +406,14 @@ final class CoreStore {
             if !self.tunEnabled {
                 guard let client = self.client else { return }
                 let nodeID = self.selectedNodeID ?? 0
+                self.localConnecting = true
+                defer { self.localConnecting = false }
                 try await Task.detached {
                     try client.start(-1, node: nodeID)
                 }.value
+                if self.systemProxyEnabled {
+                    try await SystemProxyService.apply(enabled: true, port: self.mixedPort)
+                }
                 self.localRunning = true
                 self.traffic.reset()
                 self.startTrafficPolling()

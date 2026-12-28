@@ -114,6 +114,14 @@ func (c *Client) Start(fd int32, node int64) error {
 	return c.app.ConnectAll(kernel.StartOptions{VPN: fd >= 0, TunFD: fd})
 }
 
+func (c *Client) StartCore() error {
+	return c.app.StartCore(kernel.StartOptions{VPN: false})
+}
+
+func (c *Client) Pause() error {
+	return c.app.Pause()
+}
+
 func (c *Client) GroupsJSON() (string, error) {
 	groups, err := c.app.Groups()
 	if err != nil {

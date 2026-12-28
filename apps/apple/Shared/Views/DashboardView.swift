@@ -40,9 +40,18 @@ struct DashboardView: View {
                             Task { await store.toggleConnection() }
                         }
                     } label: {
-                        Text(store.isConnected ? "断开" : (store.nodes.isEmpty ? "导入订阅" : "连接"))
+                        HStack(spacing: 6) {
+                            if store.isTransitioning {
+                                ProgressView().controlSize(.small)
+                            }
+                            Text(
+                                store.isTransitioning ? "连接中…" :
+                                store.isConnected ? "断开" :
+                                (store.nodes.isEmpty ? "导入订阅" : "连接")
+                            )
                             .fontWeight(.semibold)
-                            .frame(minWidth: 100, minHeight: 34)
+                        }
+                        .frame(minWidth: 100, minHeight: 34)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(store.isConnected ? .red : .accentColor)
