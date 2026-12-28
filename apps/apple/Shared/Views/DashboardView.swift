@@ -12,7 +12,6 @@ struct DashboardView: View {
                 heroCard
                 routingModeCard
                 quickTogglesRow
-                footerStatusBar
             }
             .padding(24)
         }
@@ -56,36 +55,6 @@ struct DashboardView: View {
                     .buttonStyle(.borderedProminent)
                     .tint(store.isConnected ? .red : .accentColor)
                     .disabled(store.busy)
-                }
-
-                if let group = store.groups.first, !group.now.isEmpty {
-                    Button {
-                        store.selectedTab = .proxies
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text("当前出口")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text(group.now)
-                                .font(.callout.weight(.medium))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Spacer()
-                            if let ms = store.delay(forProxy: group.now, in: group) {
-                                DelayBadge(delay: ms)
-                            }
-                            Image(systemName: "chevron.right")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
                 }
 
                 if store.isConnected {
@@ -203,27 +172,5 @@ struct DashboardView: View {
                 }
             }
         }
-    }
-
-    private var footerStatusBar: some View {
-        HStack(spacing: 12) {
-            Text("\(store.nodes.count) 个节点 · \(store.groups.count) 个策略分组")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-
-            Spacer()
-
-            Button {
-                Clipboard.copy(store.mixedProxyAddress)
-                store.showToast("已复制 \(store.mixedProxyAddress)")
-            } label: {
-                Label(store.mixedProxyAddress, systemImage: "doc.on.doc")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 4)
-        .padding(.top, 2)
     }
 }

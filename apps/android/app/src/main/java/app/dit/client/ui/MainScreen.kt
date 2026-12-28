@@ -161,37 +161,26 @@ fun MainScreen() {
                     onCopyLogs = { text, count -> copyText(text, "已复制 $count 条日志") }
                 )
             } else when (currentTab) {
-                NavTab.Dashboard -> {
-                    val primaryGroup = store.groups.firstOrNull()
-                    val currentProxyName = primaryGroup?.now?.takeIf { it.isNotEmpty() }
-                    val currentProxyDelay = if (primaryGroup != null && currentProxyName != null) {
-                        val nodeId = store.nodes.find { it.name == currentProxyName }?.id
-                        if (nodeId != null && store.delays.containsKey(nodeId)) store.delays[nodeId]
-                        else primaryGroup.memberDelays[currentProxyName]
-                    } else null
-                    DashboardScreen(
-                        session = session,
-                        traffic = store.traffic,
-                        routingMode = store.routingMode,
-                        nodeCount = store.nodes.size,
-                        groupCount = store.groups.size,
-                        mixedPort = store.mixedPort,
-                        currentProxyName = currentProxyName,
-                        currentProxyDelay = currentProxyDelay,
-                        busy = store.busy,
-                        onToggleConnection = {
-                            when {
-                                active -> context.startService(Intent(context, Tunnel::class.java).setAction("STOP"))
-                                store.nodes.isEmpty() -> currentTab = NavTab.Subscriptions
-                                Build.VERSION.SDK_INT >= 33 -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                else -> prepareVpn()
-                            }
-                        },
-                        onSelectMode = store::updateRoutingMode,
-                        onOpenProxies = { currentTab = NavTab.Proxies },
-                        onCopyPort = { copyText(store.mixedProxyAddress, "已复制 ${store.mixedProxyAddress}") }
-                    )
-                }
+                NavTab.Dashboard -> DashboardScreen(
+                    session = session,
+                    traffic = store.traffic,
+                    routingMode = store.routingMode,
+                    nodeCount = store.nodes.size,
+                    groupCount = store.groups.size,
+                    mixedPort = store.mixedPort,
+                    busy = store.busy,
+                    onToggleConnection = {
+                        when {
+                            active -> context.startService(Intent(context, Tunnel::class.java).setAction("STOP"))
+                            store.nodes.isEmpty() -> currentTab = NavTab.Subscriptions
+                            Build.VERSION.SDK_INT >= 33 -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            else -> prepareVpn()
+                        }
+                    },
+                    onSelectMode = store::updateRoutingMode,
+                    onOpenProxies = { currentTab = NavTab.Proxies },
+                    onCopyPort = { copyText(store.mixedProxyAddress, "已复制 ${store.mixedProxyAddress}") }
+                )
 
                 NavTab.Proxies -> ProxiesScreen(
                     groups = store.groups,

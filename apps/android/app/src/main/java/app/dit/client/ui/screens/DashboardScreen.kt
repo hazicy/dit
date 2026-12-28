@@ -53,8 +53,6 @@ fun DashboardScreen(
     nodeCount: Int,
     groupCount: Int,
     mixedPort: Int,
-    currentProxyName: String?,
-    currentProxyDelay: Long?,
     busy: Boolean,
     onToggleConnection: () -> Unit,
     onSelectMode: (RoutingMode) -> Unit,
@@ -143,45 +141,6 @@ fun DashboardScreen(
                         }
                     }
 
-                    if (!currentProxyName.isNullOrEmpty()) {
-                        Surface(
-                            onClick = onOpenProxies,
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    "当前出口",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    currentProxyName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (currentProxyDelay != null) {
-                                    DelayBadge(delay = currentProxyDelay)
-                                }
-                                Icon(
-                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
                     if (session.ready) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
@@ -237,28 +196,6 @@ fun DashboardScreen(
                             )
                         }
                     }
-                }
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "$nodeCount 个节点 · $groupCount 个策略分组",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                androidx.compose.material3.TextButton(onClick = onCopyPort) {
-                    Text(
-                        "127.0.0.1:$mixedPort",
-                        style = MaterialTheme.typography.labelMedium
-                    )
                 }
             }
         }
