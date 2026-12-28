@@ -1,4 +1,4 @@
-using Dit.Services;
+﻿using Dit.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -335,7 +335,7 @@ public sealed partial class ProxiesPage : UserControl
                 var isBuiltIn = member is "DIRECT" or "REJECT";
                 var canTestDelay = !isBuiltIn;
                 string delayText = "测速";
-                Brush delayBrush = mutedBrush;
+                Brush delayBrush = ThemeHelper.Brush(this, "DitGroupBadgeFgBrush");
                 if (canTestDelay)
                 {
                     if (groupTesting || state.DelayTests.TestingProxy(member))

@@ -211,6 +211,12 @@ public sealed partial class SettingsPage : UserControl
 
     private void ApplyRuntimeState(RtRuntime r)
     {
+        if (r.MTU <= 0 || string.IsNullOrEmpty(r.Stack) || r.Stack == "mips")
+        {
+            TunSummaryText.Text = "启动内核后可调整";
+            DnsSummaryText.Text = "启动内核后可配置";
+            return;
+        }
         syncing = true;
         TcpConcurrentToggle.IsOn = r.TCP;
         UnifiedDelayToggle.IsOn = r.Unified;

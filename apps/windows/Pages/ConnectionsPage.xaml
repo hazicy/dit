@@ -40,7 +40,7 @@
 
             <CommandBar x:Name="ActiveActions" Grid.Column="2" Background="Transparent" DefaultLabelPosition="Right" IsOpen="False" VerticalAlignment="Center">
                 <AppBarToggleButton x:Name="PauseButton" Label="暂停" ToolTipService.ToolTip="暂停 / 恢复实时刷新">
-                    <AppBarToggleButton.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE132;"/></AppBarToggleButton.Icon>
+                    <AppBarToggleButton.Icon><SymbolIcon Symbol="Pause"/></AppBarToggleButton.Icon>
                 </AppBarToggleButton>
                 <AppBarButton x:Name="CloseAllButton" Label="断开全部" Click="CloseAll_Click" ToolTipService.ToolTip="断开全部活跃连接" Visibility="Collapsed">
                     <AppBarButton.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE18E;"/></AppBarButton.Icon>
