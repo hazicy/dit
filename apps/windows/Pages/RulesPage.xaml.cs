@@ -18,23 +18,11 @@ public sealed partial class RulesPage : UserControl
         InitializeComponent();
         SearchBox.TextChanged += _ => Render();
         RefreshButton.Click += async (_, _) => await ReloadAsync();
-        MatchButton.Click += async (_, _) =>
+        MatchInput.KeyDown += async (_, e) =>
         {
-            var target = MatchInput.Text.Trim();
-            if (string.IsNullOrEmpty(target)) return;
-            MatchButton.IsEnabled = false;
-            MatchResultText.Visibility = Visibility.Visible;
-            MatchResultText.Text = "匹配中…";
-            try
-            {
-                var m = await RuntimeApi.MatchRule(target);
-                var rule = string.IsNullOrEmpty(m.RulePayload) ? m.RuleType : $"{m.RuleType}, {m.RulePayload}";
-                var chain = string.IsNullOrEmpty(m.Resolved) || m.Resolved == m.Proxy ? m.Proxy : $"{m.Proxy} → {m.Resolved}";
-                MatchResultText.Text = $"命中规则：{rule}   →   {chain}";
-            }
-            catch (Exception ex) { MatchResultText.Text = ex.Message; }
-            finally { MatchButton.IsEnabled = true; }
+            if (e.Key == Windows.System.VirtualKey.Enter) await RunMatchAsync();
         };
+        MatchButton.Click += async (_, _) => await RunMatchAsync();
         state.StateChanged += async () =>
         {
             if (Visibility == Visibility.Visible) await ReloadAsync();
@@ -99,5 +87,27 @@ public sealed partial class RulesPage : UserControl
         EmptyState.Visibility = filtered.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Text = string.IsNullOrEmpty(q) ? "暂无分流规则" : "没有匹配规则";
         EmptySubText.Text = string.IsNullOrEmpty(q) ? "连接代理后即可查看生效规则" : "尝试修改搜索关键词";
+    }
+
+    private async Task RunMatchAsync()
+    {
+        var target = MatchInput.Text.Trim();
+        if (string.IsNullOrEmpty(target)) return;
+        MatchButton.IsEnabled = false;
+        MatchResultBar.Visibility = Visibility.Collapsed;
+        MatchResultText.Visibility = Visibility.Visible;
+        MatchResultText.Text = "匹配中…";
+        try
+        {
+            var m = await RuntimeApi.MatchRule(target);
+            MatchResultText.Visibility = Visibility.Collapsed;
+            MatchRuleBadge.Text = m.RuleType;
+            MatchPayloadText.Text = m.RulePayload;
+            MatchPayloadText.Visibility = string.IsNullOrEmpty(m.RulePayload) ? Visibility.Collapsed : Visibility.Visible;
+            MatchProxyBadge.Text = string.IsNullOrEmpty(m.Resolved) || m.Resolved == m.Proxy ? m.Proxy : $"{m.Proxy} → {m.Resolved}";
+            MatchResultBar.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) { MatchResultText.Text = ex.Message; }
+        finally { MatchButton.IsEnabled = true; }
     }
 }

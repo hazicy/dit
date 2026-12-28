@@ -38,13 +38,15 @@ internal sealed class UsageRowItem
     public string Name { get; }
     public string UploadText { get; }
     public string DownloadText { get; }
+    public double SharePercent { get; }
 
-    public UsageRowItem(RtUsage u)
+    public UsageRowItem(RtUsage u, long maxBytes)
     {
         Kind = u.Dimension switch { "total" => "合计", "node" => "节点", "group" => "策略组", _ => "进程" };
         Name = string.IsNullOrEmpty(u.Name) ? "全部流量" : u.Name;
         UploadText = $"↑ {TrafficMonitor.FormatBytes(u.Upload)}";
         DownloadText = $"↓ {TrafficMonitor.FormatBytes(u.Download)}";
+        SharePercent = maxBytes > 0 ? Math.Min(100, 100.0 * (u.Upload + u.Download) / maxBytes) : 0;
     }
 }
 
@@ -57,14 +59,23 @@ public sealed partial class ConnectionsPage : UserControl
     private bool showingTraffic;
     private bool liveTraffic = true;
     private int trafficVersion;
+    private string selectedDimension = "";
+    private RtUsage[] lastEntries = Array.Empty<RtUsage>();
 
     public ConnectionsPage()
     {
         InitializeComponent();
         PeriodInput.Text = DateTime.Today.ToString("yyyy-MM-dd");
 
-        TabActive.Click += (_, _) => SwitchTab(false);
-        TabTraffic.Click += (_, _) => SwitchTab(true);
+        ConnSelector.SelectionChanged += (_, _) => SwitchTab(ConnSelector.SelectedItem == TabTraffic);
+        DimSelector.SelectionChanged += (_, _) =>
+        {
+            selectedDimension = DimSelector.SelectedItem == DimProcess ? "process"
+                : DimSelector.SelectedItem == DimNode ? "node"
+                : DimSelector.SelectedItem == DimGroup ? "group"
+                : "";
+            RenderTrafficRows();
+        };
         TrafficLiveBtn.Click += (_, _) => SetTrafficMode(true, null);
         TrafficTodayBtn.Click += (_, _) => SetTrafficMode(false, DateTime.Today.ToString("yyyy-MM-dd"));
         TrafficMonthBtn.Click += (_, _) => SetTrafficMode(false, DateTime.Today.ToString("yyyy-MM"));
@@ -101,8 +112,6 @@ public sealed partial class ConnectionsPage : UserControl
 
     private void SwitchTab(bool traffic)
     {
-        TabActive.IsChecked = !traffic;
-        TabTraffic.IsChecked = traffic;
         if (showingTraffic == traffic) return;
         showingTraffic = traffic;
         ActiveView.Visibility = traffic ? Visibility.Collapsed : Visibility.Visible;
@@ -119,6 +128,18 @@ public sealed partial class ConnectionsPage : UserControl
             trafficVersion++;
             Render();
         }
+    }
+
+    private void RenderTrafficRows()
+    {
+        var filtered = string.IsNullOrEmpty(selectedDimension)
+            ? lastEntries
+            : lastEntries.Where(u => u.Dimension == selectedDimension).ToArray();
+        var sorted = filtered.OrderByDescending(u => u.Upload + u.Download).ToArray();
+        var maxBytes = sorted.Length > 0 ? sorted.Max(u => u.Upload + u.Download) : 0;
+        var rows = sorted.Select(u => new UsageRowItem(u, maxBytes)).ToArray();
+        TrafficRepeater.ItemsSource = rows;
+        EmptyTrafficText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SetTrafficMode(bool live, string? period)
@@ -144,9 +165,8 @@ public sealed partial class ConnectionsPage : UserControl
                     var live = await RuntimeApi.Live();
                     if (token != trafficVersion) return;
                     TrafficSummaryText.Text = $"实时速率  ↑ {TrafficMonitor.FormatBytes(live.Rates.UploadRate)}/s    ↓ {TrafficMonitor.FormatBytes(live.Rates.DownloadRate)}/s";
-                    var rows = live.Entries.Select(u => new UsageRowItem(u)).ToArray();
-                    TrafficRepeater.ItemsSource = rows;
-                    EmptyTrafficText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                    lastEntries = live.Entries;
+                    RenderTrafficRows();
                 }
             }
             catch (Exception ex)
@@ -167,9 +187,8 @@ public sealed partial class ConnectionsPage : UserControl
         {
             var history = await RuntimeApi.History(query);
             if (token != trafficVersion) return;
-            var rows = history.Select(u => new UsageRowItem(u)).ToArray();
-            TrafficRepeater.ItemsSource = rows;
-            EmptyTrafficText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            lastEntries = history;
+            RenderTrafficRows();
         }
         catch (Exception ex)
         {

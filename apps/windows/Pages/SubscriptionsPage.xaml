@@ -11,10 +11,10 @@
         <Grid Margin="0,0,12,0">
             <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
                 <TextBlock Text="订阅" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
-                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <ToggleButton x:Name="TabSubs" Content="订阅源" IsChecked="True" MinHeight="{StaticResource ControlHeightCompact}"/>
-                    <ToggleButton x:Name="TabProviders" Content="外部提供者" MinHeight="{StaticResource ControlHeightCompact}"/>
-                </StackPanel>
+                <SelectorBar x:Name="SubSelector" VerticalAlignment="Center">
+                    <SelectorBarItem x:Name="TabSubs" Text="订阅源" IsSelected="True"/>
+                    <SelectorBarItem x:Name="TabProviders" Text="外部提供者"/>
+                </SelectorBar>
             </StackPanel>
             <StackPanel x:Name="SubActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                 <Button x:Name="AutoUpdateButton" MinHeight="{StaticResource ControlHeightStandard}" ToolTipService.ToolTip="设置远程订阅自动更新频率">

@@ -116,22 +116,11 @@ public sealed partial class SettingsPage : UserControl
             await ApplyOverride(new RtOverrides(Servers: servers), "上游 DNS 已更新");
         };
 
-        DnsLookupButton.Click += async (_, _) =>
+        DnsLookupInput.KeyDown += async (_, e) =>
         {
-            var query = DnsLookupInput.Text.Trim();
-            if (string.IsNullOrEmpty(query)) return;
-            DnsLookupButton.IsEnabled = false;
-            DnsLookupResult.Visibility = Visibility.Visible;
-            DnsLookupResult.Text = "查询中…";
-            try
-            {
-                DnsLookupResult.Text = IPAddress.TryParse(query, out _)
-                    ? await RuntimeApi.Reverse(query)
-                    : string.Join("\n", (await RuntimeApi.Resolve(query)).Select(a => $"{a.Kind}  {a.Result} · {a.Millis} ms"));
-            }
-            catch (Exception ex) { DnsLookupResult.Text = ex.Message; }
-            finally { DnsLookupButton.IsEnabled = true; }
+            if (e.Key == Windows.System.VirtualKey.Enter) await RunDnsLookupAsync();
         };
+        DnsLookupButton.Click += async (_, _) => await RunDnsLookupAsync();
 
         FlushDnsButton.Click += async (_, _) => await RunAction(FlushDnsButton, () => RuntimeApi.ClearDNS(), "已清空 DNS 缓存");
         ClearFakeIpButton.Click += async (_, _) => await RunAction(ClearFakeIpButton, () => RuntimeApi.ClearFakeIP(), "已清空 FakeIP 映射");
@@ -204,6 +193,7 @@ public sealed partial class SettingsPage : UserControl
             TestUrlInput.IsEnabled = SaveTestUrlButton.IsEnabled = online;
         TunStackBox.IsEnabled = TunMtuBox.IsEnabled = SaveMtuButton.IsEnabled = online;
         DnsExpander.IsEnabled = online;
+        OfflineInfoBar.Visibility = online ? Visibility.Collapsed : Visibility.Visible;
         if (!online)
         {
             TunSummaryText.Text = "启动内核后可调整";
@@ -241,5 +231,22 @@ public sealed partial class SettingsPage : UserControl
         SnifferToggle.IsOn = r.Sniffer;
         OverrideDestToggle.IsOn = r.Override;
         syncing = false;
+    }
+
+    private async Task RunDnsLookupAsync()
+    {
+        var query = DnsLookupInput.Text.Trim();
+        if (string.IsNullOrEmpty(query)) return;
+        DnsLookupButton.IsEnabled = false;
+        DnsLookupResult.Visibility = Visibility.Visible;
+        DnsLookupResult.Text = "查询中…";
+        try
+        {
+            DnsLookupResult.Text = IPAddress.TryParse(query, out _)
+                ? await RuntimeApi.Reverse(query)
+                : string.Join("\n", (await RuntimeApi.Resolve(query)).Select(a => $"{a.Kind}  {a.Result} · {a.Millis} ms"));
+        }
+        catch (Exception ex) { DnsLookupResult.Text = ex.Message; }
+        finally { DnsLookupButton.IsEnabled = true; }
     }
 }

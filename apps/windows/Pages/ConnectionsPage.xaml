@@ -17,10 +17,10 @@
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                 <TextBlock Text="连接" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
-                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                    <ToggleButton x:Name="TabActive" Content="活跃连接" IsChecked="True" MinHeight="{StaticResource ControlHeightCompact}"/>
-                    <ToggleButton x:Name="TabTraffic" Content="流量统计" MinHeight="{StaticResource ControlHeightCompact}"/>
-                </StackPanel>
+                <SelectorBar x:Name="ConnSelector" VerticalAlignment="Center">
+                    <SelectorBarItem x:Name="TabActive" Text="活跃连接" IsSelected="True"/>
+                    <SelectorBarItem x:Name="TabTraffic" Text="流量统计"/>
+                </SelectorBar>
                 <Border x:Name="CountBadge" Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" MinHeight="22" Padding="7,3" VerticalAlignment="Center" Visibility="Collapsed">
                     <TextBlock x:Name="CountText" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center" TextLineBounds="Tight"/>
                 </Border>
@@ -111,12 +111,20 @@
         </ScrollViewer>
 
         <!-- 流量统计视图 -->
-        <Grid x:Name="TrafficView" Grid.Row="1" RowSpacing="12" Visibility="Collapsed">
+        <Grid x:Name="TrafficView" Grid.Row="1" RowSpacing="10" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <TextBlock x:Name="TrafficSummaryText" Style="{StaticResource DitCaptionStyle}" Margin="0,0,12,0"/>
+            <Grid Margin="0,0,12,0">
+                <TextBlock x:Name="TrafficSummaryText" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center"/>
+                <SelectorBar x:Name="DimSelector" HorizontalAlignment="Right">
+                    <SelectorBarItem x:Name="DimAll" Text="全部" IsSelected="True"/>
+                    <SelectorBarItem x:Name="DimProcess" Text="进程"/>
+                    <SelectorBarItem x:Name="DimNode" Text="节点"/>
+                    <SelectorBarItem x:Name="DimGroup" Text="策略组"/>
+                </SelectorBar>
+            </Grid>
             <ScrollViewer Grid.Row="1">
                 <Grid>
                     <TextBlock x:Name="EmptyTrafficText" Text="暂无流量记录" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center" Margin="0,48,0,0" Visibility="Collapsed"/>
@@ -132,21 +140,24 @@
                                     Background="{ThemeResource DitSurfaceCardBrush}"
                                     BorderBrush="{ThemeResource DitBorderSubtleBrush}"
                                     BorderThickness="1">
-                                    <Grid ColumnSpacing="12">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Kind}" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource DitBodyStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding UploadText}" Style="{StaticResource DitCaptionStyle}" Typography.NumeralAlignment="Tabular"/>
-                                            <TextBlock Text="{Binding DownloadText}" Style="{StaticResource DitBodyStyle}" Typography.NumeralAlignment="Tabular"/>
-                                        </StackPanel>
-                                    </Grid>
+                                    <StackPanel Spacing="6">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Kind}" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource DitBodyStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding UploadText}" Style="{StaticResource DitCaptionStyle}" Typography.NumeralAlignment="Tabular"/>
+                                                <TextBlock Text="{Binding DownloadText}" Style="{StaticResource DitBodyStyle}" Typography.NumeralAlignment="Tabular"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <ProgressBar Value="{Binding SharePercent}" Maximum="100" MinHeight="3"/>
+                                    </StackPanel>
                                 </Border>
                             </DataTemplate>
                         </ItemsRepeater.ItemTemplate>

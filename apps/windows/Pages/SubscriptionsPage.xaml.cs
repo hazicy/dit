@@ -76,8 +76,7 @@ public sealed partial class SubscriptionsPage : UserControl
     public SubscriptionsPage()
     {
         InitializeComponent();
-        TabSubs.Click += (_, _) => SwitchTab(false);
-        TabProviders.Click += (_, _) => SwitchTab(true);
+        SubSelector.SelectionChanged += (_, _) => SwitchTab(SubSelector.SelectedItem == TabProviders);
         RefreshProvidersButton.Click += async (_, _) => await RefreshProviders();
         UpdateAllProvidersButton.Click += async (_, _) =>
         {
@@ -115,8 +114,6 @@ public sealed partial class SubscriptionsPage : UserControl
 
     private void SwitchTab(bool providers)
     {
-        TabSubs.IsChecked = !providers;
-        TabProviders.IsChecked = providers;
         if (showingProviders == providers) return;
         showingProviders = providers;
         SubscriptionList.Visibility = providers ? Visibility.Collapsed : Visibility.Visible;

@@ -484,7 +484,7 @@ public sealed partial class ProxiesPage : UserControl
         menu.ShowAt(button);
     }
 
-    private sealed record HealthRowItem(string Name, string Status, string SamplesText)
+    private sealed record HealthRowItem(string Name, string Status, Microsoft.UI.Xaml.Media.Brush StatusBrush, string SamplesText)
     {
         public Visibility SamplesVisibility => string.IsNullOrEmpty(SamplesText) ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -498,9 +498,13 @@ public sealed partial class ProxiesPage : UserControl
         try
         {
             var nodes = await RuntimeApi.Health();
+            var okBrush = ThemeHelper.Brush(this, "DitStatusSuccessBrush");
+            var errBrush = ThemeHelper.Brush(this, "DitStatusErrorBrush");
+            var mutedBrush = ThemeHelper.Brush(this, "DitStatusMutedBrush");
             var rows = nodes.Select(n => new HealthRowItem(
                 n.Name,
                 n.Samples.Length == 0 ? "未测速" : n.Alive ? "可用" : "不可用",
+                n.Samples.Length == 0 ? mutedBrush : n.Alive ? okBrush : errBrush,
                 n.Samples.Length == 0 ? "" : string.Join("   ", n.Samples.Select(h =>
                     $"{DateTimeOffset.FromUnixTimeSeconds(h.At).LocalDateTime:T} {(h.Delay > 0 ? h.Delay + " ms" : "失败")}"))
             )).ToArray();

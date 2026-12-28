@@ -32,9 +32,19 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="MatchInput" PlaceholderText="路由模拟测试：输入域名或 IP（如 openai.com、1.1.1.1）"/>
+                    <TextBox x:Name="MatchInput" PlaceholderText="路由模拟测试：输入域名或 IP:端口（如 openai.com、1.1.1.1:53），按 Enter 测试"/>
                     <Button x:Name="MatchButton" Grid.Column="1" Content="测试匹配" MinHeight="{StaticResource ControlHeightCompact}"/>
                 </Grid>
+                <StackPanel x:Name="MatchResultBar" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                    <Border Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                        <TextBlock x:Name="MatchRuleBadge" Style="{StaticResource DitCaptionStyle}" FontFamily="Consolas" FontWeight="SemiBold"/>
+                    </Border>
+                    <TextBlock x:Name="MatchPayloadText" Style="{StaticResource DitCaptionStyle}" FontFamily="Consolas" VerticalAlignment="Center"/>
+                    <TextBlock Text="→" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center"/>
+                    <Border Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                        <TextBlock x:Name="MatchProxyBadge" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Style="{StaticResource DitCaptionStyle}" FontWeight="SemiBold"/>
+                    </Border>
+                </StackPanel>
                 <TextBlock x:Name="MatchResultText" Visibility="Collapsed" Style="{StaticResource DitCaptionStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
             </StackPanel>
         </Border>

@@ -53,14 +53,16 @@
                 <NavigationViewItem Content="日志" Tag="Logs">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0CC;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItemSeparator/>
                 <NavigationViewItem Content="订阅" Tag="Subscriptions">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE100;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <NavigationView.FooterMenuItems>
                 <NavigationViewItem Content="设置" Tag="Settings">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE154;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
-            </NavigationView.MenuItems>
+            </NavigationView.FooterMenuItems>
 
             <Grid Padding="26,22,14,0">
                 <Grid.RowDefinitions>

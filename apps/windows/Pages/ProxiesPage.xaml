@@ -197,8 +197,11 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Name}" Style="{StaticResource DitBodyStrongStyle}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Status}" Style="{StaticResource DitCaptionStyle}"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource DitBodyStrongStyle}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Status}" Foreground="{Binding StatusBrush}" Style="{StaticResource DitCaptionStyle}" FontWeight="SemiBold"/>
                                     </Grid>
                                     <TextBlock Text="{Binding SamplesText}" Visibility="{Binding SamplesVisibility}" Style="{StaticResource DitCaptionStyle}" TextWrapping="Wrap" Typography.NumeralAlignment="Tabular"/>
                                 </StackPanel>

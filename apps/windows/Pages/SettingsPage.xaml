@@ -111,6 +111,7 @@
                 <!-- 3. 内核与性能 -->
                 <StackPanel Spacing="10">
                     <TextBlock Text="内核与性能" Style="{StaticResource DitSectionTitleStyle}"/>
+                    <InfoBar x:Name="OfflineInfoBar" Severity="Informational" IsClosable="False" IsOpen="True" Message="连接代理或启动内核后可调整运行时参数与维护选项" Visibility="Collapsed"/>
                     <Border Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>

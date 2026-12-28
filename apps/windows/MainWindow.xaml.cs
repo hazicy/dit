@@ -143,6 +143,14 @@ public sealed partial class MainWindow : Window
                 return;
             }
         }
+        foreach (var item in Nav.FooterMenuItems)
+        {
+            if (item is NavigationViewItem nvi && nvi.Tag as string == tag)
+            {
+                Nav.SelectedItem = nvi;
+                return;
+            }
+        }
     }
 
     public void ShowMain() => DispatcherQueue.TryEnqueue(() => { AppWindow.Show(); Activate(); });
