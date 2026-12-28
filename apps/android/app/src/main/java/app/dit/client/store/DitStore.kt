@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.dit.client.model.LogEntry
 import app.dit.client.model.Node
 import app.dit.client.model.ProxyGroup
 import app.dit.client.model.RoutingMode
@@ -23,6 +24,8 @@ class DitStore(
     var groups by mutableStateOf(emptyList<ProxyGroup>())
         private set
     var subscriptionDetails by mutableStateOf(emptyMap<String, SubscriptionDetail>())
+        private set
+    var logs by mutableStateOf(emptyList<LogEntry>())
         private set
     var selectedNodeId by mutableLongStateOf(Core.selectedNode())
         private set
@@ -165,5 +168,11 @@ class DitStore(
             action = { Core.remove(id) },
             onDone = { onToast("已删除「$id」") }
         )
+    }
+
+    fun reloadLogs() {
+        scope.launch {
+            logs = withContext(Dispatchers.IO) { Core.logs() }
+        }
     }
 }

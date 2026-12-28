@@ -15,6 +15,7 @@ final class CoreStore {
     var nodes: [Node] = []
     var groups: [ProxyGroup] = []
     var subscriptionDetails: [String: SubscriptionDetail] = [:]
+    var logs: [LogEntry] = []
     var selectedNodeID: Int64? {
         didSet {
             if let id = selectedNodeID { try? client?.setSelectedNode(id) }
@@ -135,6 +136,17 @@ final class CoreStore {
            let data = json.data(using: .utf8),
            let decoded = try? JSONDecoder().decode([String: SubscriptionDetail].self, from: data) {
             subscriptionDetails = decoded
+        }
+    }
+
+    func reloadLogs() {
+        guard let client else { return }
+        var err: NSError?
+        let json = client.logsJSON(&err)
+        if err == nil,
+           let data = json.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([LogEntry].self, from: data) {
+            logs = decoded.reversed()
         }
     }
 

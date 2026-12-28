@@ -4,6 +4,7 @@ enum class NavTab(val label: String) {
     Dashboard("概览"),
     Proxies("代理"),
     Subscriptions("订阅"),
+    Logs("日志"),
     Settings("设置")
 }
 
@@ -63,5 +64,17 @@ data class SubscriptionDetail(
             val t = total ?: return null
             if (t <= 0L) return null
             return (used / t.toDouble()).toFloat().coerceIn(0f, 1f)
+        }
+}
+
+data class LogEntry(
+    val time: String,
+    val level: String,
+    val message: String
+) {
+    val shortTime: String
+        get() {
+            val t = time.indexOf('T')
+            return if (t >= 0 && t + 9 <= time.length) time.substring(t + 1, t + 9) else time
         }
 }

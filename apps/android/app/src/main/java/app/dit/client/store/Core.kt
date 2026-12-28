@@ -1,5 +1,6 @@
 package app.dit.client.store
 
+import app.dit.client.model.LogEntry
 import app.dit.client.model.Node
 import app.dit.client.model.ProxyGroup
 import app.dit.client.model.SubscriptionDetail
@@ -101,6 +102,18 @@ object Core {
         val snap = client.traffic()
         snap.upload to snap.download
     }.getOrNull()
+
+    fun logs(): List<LogEntry> = runCatching {
+        val arr = JSONArray(client.logsJSON())
+        List(arr.length()) { i ->
+            val o = arr.getJSONObject(i)
+            LogEntry(
+                time = o.optString("time"),
+                level = o.optString("level", "info"),
+                message = o.optString("message")
+            )
+        }.asReversed()
+    }.getOrDefault(emptyList())
 
     fun addFeed(id: String, input: String) {
         val trimmed = input.trim()

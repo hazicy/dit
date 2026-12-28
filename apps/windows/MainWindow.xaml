@@ -41,6 +41,7 @@
                 <NavigationViewItem Content="概览" Icon="Home"/>
                 <NavigationViewItem Content="代理" Icon="Globe"/>
                 <NavigationViewItem Content="订阅" Icon="Library"/>
+                <NavigationViewItem Content="日志" Icon="Document"/>
                 <NavigationViewItem Content="设置" Icon="Setting"/>
             </NavigationView.MenuItems>
 
@@ -55,6 +56,7 @@
                 <pages:DashboardPage x:Name="DashboardView" Grid.Row="1"/>
                 <pages:ProxiesPage x:Name="ProxiesView" Grid.Row="1" Visibility="Collapsed"/>
                 <pages:SubscriptionsPage x:Name="SubscriptionsView" Grid.Row="1" Visibility="Collapsed"/>
+                <pages:LogsPage x:Name="LogsView" Grid.Row="1" Visibility="Collapsed"/>
                 <pages:SettingsPage x:Name="SettingsView" Grid.Row="1" Visibility="Collapsed"/>
             </Grid>
         </NavigationView>

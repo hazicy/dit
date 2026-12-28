@@ -220,6 +220,21 @@ func dit_get_mode() *C.char {
 	return C.CString(string(a.RoutingMode()))
 }
 
+//export dit_logs
+func dit_logs() *C.char {
+	mu.Lock()
+	a := instance
+	mu.Unlock()
+	if a == nil {
+		return C.CString("[]")
+	}
+	raw, err := json.Marshal(a.Logs())
+	if err != nil {
+		return C.CString("[]")
+	}
+	return C.CString(string(raw))
+}
+
 //export dit_get_setting
 func dit_get_setting(key *C.char) *C.char {
 	mu.Lock()

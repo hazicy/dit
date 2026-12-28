@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -46,6 +47,7 @@ import app.dit.client.model.NavTab
 import app.dit.client.store.Core
 import app.dit.client.store.DitStore
 import app.dit.client.ui.screens.DashboardScreen
+import app.dit.client.ui.screens.LogsScreen
 import app.dit.client.ui.screens.ProxiesScreen
 import app.dit.client.ui.screens.SettingsScreen
 import app.dit.client.ui.screens.SubscriptionsScreen
@@ -130,6 +132,7 @@ fun MainScreen() {
                         NavTab.Dashboard -> Icons.Default.Home
                         NavTab.Proxies -> Icons.AutoMirrored.Filled.List
                         NavTab.Subscriptions -> Icons.Default.AddCircle
+                        NavTab.Logs -> Icons.Default.Info
                         NavTab.Settings -> Icons.Default.Settings
                     }
                     NavigationBarItem(
@@ -191,6 +194,12 @@ fun MainScreen() {
                     onRefreshAll = store::refreshAllFeeds,
                     onCopyUrl = { url -> copyText(url, "已复制订阅地址") },
                     onRemoveFeed = store::removeFeed
+                )
+
+                NavTab.Logs -> LogsScreen(
+                    logs = store.logs,
+                    onRefresh = store::reloadLogs,
+                    onCopyLogs = { text, count -> copyText(text, "已复制 $count 条日志") }
                 )
 
                 NavTab.Settings -> SettingsScreen(

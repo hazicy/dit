@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 namespace Dit.Services;
 
 internal sealed record SubscriptionDetail(string Source, long? Upload, long? Download, long? Total, long? Expire);
+internal sealed record LogEntry(string Time, string Level, string Message);
 internal sealed class SubscriptionReloadException(string message) : Exception(message);
 internal sealed record Node(long Id, string Name, string Subscription, string Protocol);
 
@@ -71,6 +72,9 @@ internal static class DitCore
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr dit_get_mode();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr dit_logs();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_traffic(out long upload, out long download);
@@ -179,6 +183,17 @@ internal static class DitCore
     });
 
     internal static Task<long> TestProxyDelay(string name) => Task.Run(() => dit_test_proxy_delay(name));
+
+    internal static Task<LogEntry[]> Logs() => Task.Run(() =>
+    {
+        var ptr = dit_logs();
+        try
+        {
+            var json = Marshal.PtrToStringUTF8(ptr) ?? "[]";
+            return JsonSerializer.Deserialize<LogEntry[]>(json, JsonOpts) ?? Array.Empty<LogEntry>();
+        }
+        finally { dit_free(ptr); }
+    });
 
     internal static Task<Node[]> Request(object request) => RequestData<Node[]>(request);
     internal static Task<T> RequestData<T>(object request) => Task.Run(() =>

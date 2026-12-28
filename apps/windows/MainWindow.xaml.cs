@@ -63,7 +63,8 @@ public sealed partial class MainWindow : Window
             DashboardView.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
             ProxiesView.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
             SubscriptionsView.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
-            SettingsView.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
+            LogsView.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
+            SettingsView.Visibility = page == 4 ? Visibility.Visible : Visibility.Collapsed;
         };
         Nav.SelectedItem = Nav.MenuItems[0];
 

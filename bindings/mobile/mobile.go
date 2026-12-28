@@ -158,6 +158,14 @@ func (c *Client) SubscriptionDetailsJSON() (string, error) {
 	return string(raw), err
 }
 
+func (c *Client) LogsJSON() (string, error) {
+	raw, err := json.Marshal(c.app.Logs())
+	if err != nil {
+		return "[]", err
+	}
+	return string(raw), nil
+}
+
 func (c *Client) Stop() {
 	_ = c.app.Disconnect()
 }

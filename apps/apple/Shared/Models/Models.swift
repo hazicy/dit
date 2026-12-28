@@ -4,6 +4,7 @@ enum NavTab: String, CaseIterable, Identifiable {
     case dashboard = "概览"
     case proxies = "代理"
     case subscriptions = "订阅"
+    case logs = "日志"
     case settings = "设置"
 
     var id: String { rawValue }
@@ -13,6 +14,7 @@ enum NavTab: String, CaseIterable, Identifiable {
         case .dashboard: "house"
         case .proxies: "globe"
         case .subscriptions: "books.vertical"
+        case .logs: "doc.text"
         case .settings: "gearshape"
         }
     }
@@ -134,5 +136,21 @@ struct SubscriptionDetail: Hashable, Decodable {
             parts.append("到期 \(Self.expireFormatter.string(from: date))")
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+struct LogEntry: Identifiable, Hashable, Decodable {
+    let time: String
+    let level: String
+    let message: String
+
+    var id: String { "\(time)-\(level)-\(message)" }
+
+    var shortTime: String {
+        if let tIdx = time.firstIndex(of: "T") {
+            let afterT = time[time.index(after: tIdx)...]
+            return String(afterT.prefix(8))
+        }
+        return time
     }
 }
