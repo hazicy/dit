@@ -32,7 +32,7 @@ struct MainView: View {
             }
             #else
             TabView(selection: $store.selectedTab) {
-                ForEach(NavTab.allCases) { tab in
+                ForEach(NavTab.mobileTabs) { tab in
                     NavigationStack {
                         pageView(for: tab)
                     }

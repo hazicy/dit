@@ -101,6 +101,50 @@ struct SettingsView: View {
                 }
             }
 
+            #if os(iOS)
+            Section("诊断与内核") {
+                NavigationLink {
+                    RulesView(store: store)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image("lucide-route")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        Text("分流规则")
+                    }
+                }
+
+                NavigationLink {
+                    LogsView(store: store)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image("lucide-file-text")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        Text("运行日志")
+                    }
+                }
+
+                LabeledContent {
+                    Button("清空 DNS") { store.flushDNS() }
+                        .disabled(!store.isConnected && store.kernelMemory == 0)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image("lucide-activity")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("内核维护")
+                            Text(store.kernelMemory > 0
+                                 ? "内核内存占用：\(TrafficMonitor.formatBytes(Double(store.kernelMemory)))"
+                                 : "内核未运行")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            #else
             Section("内核") {
                 LabeledContent {
                     Button("清空 DNS") { store.flushDNS() }
@@ -121,6 +165,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            #endif
         }
         .formStyle(.grouped)
         .navigationTitle("设置")

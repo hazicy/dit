@@ -11,6 +11,7 @@ enum NavTab: String, CaseIterable, Identifiable {
 
     static let runtimeTabs: [NavTab] = [.dashboard, .proxies, .connections, .rules, .logs]
     static let configTabs: [NavTab] = [.subscriptions, .settings]
+    static let mobileTabs: [NavTab] = [.dashboard, .proxies, .connections, .subscriptions, .settings]
 
     var id: String { rawValue }
 
