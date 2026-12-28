@@ -253,6 +253,7 @@ final class CoreStore {
         do {
             try client?.setRoutingMode(mode.rawValue)
             routingMode = mode
+            reloadGroups()
         } catch {
             errorMessage = error.localizedDescription
         }

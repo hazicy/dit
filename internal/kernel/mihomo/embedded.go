@@ -73,10 +73,28 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 		parsed[name] = info
 	}
 
+	resolveLeaf := func(start string) string {
+		cur := start
+		visited := make(map[string]struct{}, 8)
+		for cur != "" {
+			if _, ok := visited[cur]; ok {
+				break
+			}
+			visited[cur] = struct{}{}
+			next, ok := parsed[cur]
+			if !ok || next.Now == "" || next.Now == cur {
+				break
+			}
+			cur = next.Now
+		}
+		return cur
+	}
+
+	includeGlobal := tunnel.Mode() == tunnel.Global
 	out := make([]model.ProxyGroup, 0, len(parsed))
 	seen := make(map[string]struct{}, len(parsed))
 	appendGroup := func(name string) {
-		if name == "GLOBAL" {
+		if name == "GLOBAL" && !includeGlobal {
 			return
 		}
 		if _, ok := seen[name]; ok {
@@ -96,18 +114,32 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 				}
 				if n := len(mp.History); n > 0 && mp.History[n-1].Delay > 0 {
 					memberDelays[m] = mp.History[n-1].Delay
+				} else if leaf := resolveLeaf(m); leaf != m {
+					if lp, ok := parsed[leaf]; ok {
+						if n := len(lp.History); n > 0 && lp.History[n-1].Delay > 0 {
+							memberDelays[m] = lp.History[n-1].Delay
+						}
+					}
 				}
 			}
+		}
+		resolved := resolveLeaf(p.Now)
+		if resolved == p.Now {
+			resolved = ""
 		}
 		out = append(out, model.ProxyGroup{
 			Name:         name,
 			Type:         p.Type,
 			Now:          p.Now,
+			ResolvedNow:  resolved,
 			Icon:         p.Icon,
 			Proxies:      p.All,
 			MemberTypes:  memberTypes,
 			MemberDelays: memberDelays,
 		})
+	}
+	if includeGlobal {
+		appendGroup("GLOBAL")
 	}
 	if global, ok := parsed["GLOBAL"]; ok {
 		for _, name := range global.All {
@@ -196,14 +228,42 @@ func (e *EmbeddedEngine) SelectProxy(group, name string) error {
 		return errors.New("proxy group not found")
 	}
 	type selectable interface {
-		ForceSet(name string) error
+		Set(name string) error
+	}
+	type forceSelectable interface {
+		ForceSet(name string)
 	}
 	if ap, ok := p.(*adapter.Proxy); ok {
 		if sel, ok := ap.ProxyAdapter.(selectable); ok {
-			return sel.ForceSet(name)
+			if err := sel.Set(name); err != nil {
+				return err
+			}
+			closeGroupConnections(group)
+			return nil
+		}
+		if sel, ok := ap.ProxyAdapter.(forceSelectable); ok {
+			sel.ForceSet(name)
+			closeGroupConnections(group)
+			return nil
 		}
 	}
 	return errors.New("proxy group is not selectable")
+}
+
+func closeGroupConnections(group string) {
+	statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
+		info := c.Info()
+		if info == nil {
+			return true
+		}
+		for _, chain := range info.Chain {
+			if chain == group {
+				_ = c.Close()
+				break
+			}
+		}
+		return true
+	})
 }
 
 func (e *EmbeddedEngine) SetMode(mode routing.Mode) error {

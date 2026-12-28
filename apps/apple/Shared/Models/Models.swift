@@ -80,6 +80,7 @@ struct ProxyGroup: Identifiable, Hashable, Decodable {
     let name: String
     let type: String
     let now: String
+    let resolvedNow: String?
     let icon: String?
     let proxies: [String]
     let memberTypes: [String: String]?
@@ -87,8 +88,21 @@ struct ProxyGroup: Identifiable, Hashable, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case name, type, now, icon, proxies
+        case resolvedNow = "resolved_now"
         case memberTypes = "member_types"
         case memberDelays = "member_delays"
+    }
+
+    var nowDisplay: String {
+        if let resolvedNow, !resolvedNow.isEmpty, resolvedNow != now {
+            return "\(now) → \(resolvedNow)"
+        }
+        return now
+    }
+
+    var isSelectable: Bool {
+        let lower = type.lowercased()
+        return lower == "selector" || lower == "select"
     }
 
     var metaLabel: String {

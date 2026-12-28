@@ -237,7 +237,7 @@ struct ProxiesView: View {
                     .help("测试该组延迟")
 
                     if !group.now.isEmpty {
-                        Text(group.now)
+                        Text(group.nowDisplay)
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.tint)
                             .lineLimit(1)
@@ -259,7 +259,7 @@ struct ProxiesView: View {
                                 typeLabel: typeLabel,
                                 isSelected: group.now == name,
                                 delay: delay,
-                                onSelect: { store.selectGroupProxy(group.name, name: name) },
+                                onSelect: group.isSelectable ? { store.selectGroupProxy(group.name, name: name) } : nil,
                                 onTestDelay: node.map { n in { Task { await store.testDelay(for: n.id) } } }
                             )
                         }
@@ -277,7 +277,7 @@ private struct ProxyNodeCard: View {
     let typeLabel: String
     let isSelected: Bool
     let delay: Int64?
-    let onSelect: () -> Void
+    let onSelect: (() -> Void)?
     let onTestDelay: (() -> Void)?
 
     @State private var isHovered = false
@@ -327,7 +327,7 @@ private struct ProxyNodeCard: View {
                 )
         )
         .contentShape(.rect(cornerRadius: 8))
-        .onTapGesture(perform: onSelect)
-        .onHover { isHovered = $0 }
+        .onTapGesture { onSelect?() }
+        .onHover { isHovered = onSelect != nil && $0 }
     }
 }
