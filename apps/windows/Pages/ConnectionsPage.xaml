@@ -14,13 +14,15 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock Text="连接" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
             <Border x:Name="CountBadge" Grid.Column="1" Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" MinHeight="22" Padding="7,3" VerticalAlignment="Center" Visibility="Collapsed">
                 <TextBlock x:Name="CountText" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center" TextLineBounds="Tight"/>
             </Border>
             <AutoSuggestBox x:Name="SearchBox" Grid.Column="2" PlaceholderText="搜索域名、规则或节点" QueryIcon="Find" Margin="12,0,0,0" MaxWidth="260" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
-            <Button x:Name="CloseAllButton" Grid.Column="3" Click="CloseAll_Click" FontSize="12" MinHeight="32" ToolTipService.ToolTip="断开全部活跃连接" Visibility="Collapsed">
+            <ToggleButton x:Name="PauseButton" Grid.Column="3" Content="暂停" FontSize="12" MinHeight="32" ToolTipService.ToolTip="暂停 / 恢复实时刷新"/>
+            <Button x:Name="CloseAllButton" Grid.Column="4" Click="CloseAll_Click" FontSize="12" MinHeight="32" ToolTipService.ToolTip="断开全部活跃连接" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE18E;" FontSize="13"/>
                     <TextBlock Text="断开全部" VerticalAlignment="Center" TextLineBounds="Tight"/>

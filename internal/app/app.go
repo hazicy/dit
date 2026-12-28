@@ -48,8 +48,20 @@ func New(root string, k kernel.Kernel) (*App, error) {
 		profiles: profile.NewManager(root),
 		kernel:   k,
 		routing:  route,
-		logger:   diagnostics.NewLogger(200),
+		logger:   diagnostics.NewLogger(1000),
 		state:    model.StateDisconnected,
+	}
+	if sink, ok := k.(kernel.LogSink); ok {
+		sink.SetLogHandler(func(level, message string) {
+			switch level {
+			case "error":
+				a.logger.Error(message)
+			case "warn":
+				a.logger.Warn(message)
+			default:
+				a.logger.Info(message)
+			}
+		})
 	}
 	a.initAutoUpdate()
 	return a, nil
@@ -318,6 +330,11 @@ func (a *App) TestDelay(ctx context.Context, nodeID int64) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	if a.Active() {
+		if delay, err := a.kernel.TestProxyDelay(node.Name); err == nil && delay > 0 {
+			return delay, nil
+		}
+	}
 	return diagnostics.TCPDelay(ctx, node.Server, node.Port)
 }
 
@@ -426,6 +443,9 @@ func (a *App) SetMixedPort(port int) error {
 	}
 	a.logger.Info(fmt.Sprintf("已更新混合监听端口为 %d", port))
 	if a.Active() {
+		if updater, ok := a.kernel.(kernel.PortUpdater); ok {
+			return updater.SetMixedPort(port)
+		}
 		return a.ReloadCore()
 	}
 	return nil

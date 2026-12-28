@@ -15,6 +15,7 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <TextBlock Text="日志" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
@@ -47,6 +48,7 @@
 
             <Button x:Name="RefreshButton" Grid.Column="3" Content="刷新" MinHeight="{StaticResource ControlHeightStandard}" FontSize="12"/>
             <Button x:Name="CopyButton" Grid.Column="4" Content="复制" MinHeight="{StaticResource ControlHeightStandard}" FontSize="12"/>
+            <Button x:Name="ClearButton" Grid.Column="5" Content="清空" MinHeight="{StaticResource ControlHeightStandard}" FontSize="12"/>
         </Grid>
 
         <ScrollViewer Grid.Row="1">

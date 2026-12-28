@@ -20,6 +20,7 @@ public sealed partial class LogsPage : UserControl
     private LogEntry[] rawLogs = Array.Empty<LogEntry>();
     private string levelFilter = "all";
     private string searchQuery = "";
+    private string? clearedAt;
     private bool refreshing;
     private long visibilityToken;
 
@@ -39,6 +40,11 @@ public sealed partial class LogsPage : UserControl
         LevelError.Click += (_, _) => SetLevel("error");
         RefreshButton.Click += async (_, _) => await RefreshAsync();
         CopyButton.Click += (_, _) => CopyVisible();
+        ClearButton.Click += (_, _) =>
+        {
+            clearedAt = rawLogs.Length > 0 ? rawLogs[0].Time : DateTimeOffset.UtcNow.ToString("O");
+            Render();
+        };
 
         timer.Tick += async (_, _) =>
         {
@@ -92,6 +98,7 @@ public sealed partial class LogsPage : UserControl
     private IEnumerable<LogEntry> Filtered()
     {
         return rawLogs.Where(e =>
+            (string.IsNullOrEmpty(clearedAt) || string.CompareOrdinal(e.Time, clearedAt) > 0) &&
             (levelFilter == "all" || string.Equals(e.Level, levelFilter, StringComparison.OrdinalIgnoreCase)) &&
             (string.IsNullOrEmpty(searchQuery) || e.Message.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)));
     }
@@ -107,7 +114,7 @@ public sealed partial class LogsPage : UserControl
 
         LogsRepeater.ItemsSource = items;
         EmptyState.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        CopyButton.IsEnabled = items.Count > 0;
+        CopyButton.IsEnabled = ClearButton.IsEnabled = items.Count > 0;
     }
 
     private void CopyVisible()

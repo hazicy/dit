@@ -36,14 +36,22 @@ public sealed partial class ConnectionsPage : UserControl
     private readonly AppState state = AppState.Current;
     private readonly DispatcherTimer pollTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly long visibilityToken;
+    private bool paused;
 
     public ConnectionsPage()
     {
         InitializeComponent();
         SearchBox.TextChanged += (_, _) => Render();
+        PauseButton.Click += async (_, _) =>
+        {
+            paused = PauseButton.IsChecked == true;
+            PauseButton.Content = paused ? "继续" : "暂停";
+            if (!paused && Visibility == Visibility.Visible)
+                await state.ReloadConnections();
+        };
         pollTimer.Tick += async (_, _) =>
         {
-            if (Visibility == Visibility.Visible)
+            if (Visibility == Visibility.Visible && !paused)
                 await state.ReloadConnections();
         };
 

@@ -3,6 +3,7 @@ import SwiftUI
 struct ConnectionsView: View {
     @Bindable var store: CoreStore
     @State private var searchText = ""
+    @State private var isPaused = false
 
     private var filtered: [Connection] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -38,8 +39,18 @@ struct ConnectionsView: View {
         .navigationTitle("连接")
         .searchable(text: $searchText, prompt: "搜索域名、规则或节点")
         .toolbar {
-            if !store.connections.isEmpty {
-                ToolbarItem {
+            ToolbarItemGroup {
+                Button {
+                    isPaused.toggle()
+                    if !isPaused {
+                        Task { await store.reloadConnections() }
+                    }
+                } label: {
+                    Text(isPaused ? "继续" : "暂停")
+                }
+                .help("暂停 / 恢复实时刷新")
+
+                if !store.connections.isEmpty {
                     Button(role: .destructive) {
                         store.closeAllConnections()
                     } label: {
@@ -51,7 +62,9 @@ struct ConnectionsView: View {
         }
         .task {
             while !Task.isCancelled {
-                await store.reloadConnections()
+                if !isPaused {
+                    await store.reloadConnections()
+                }
                 try? await Task.sleep(for: .seconds(1))
             }
         }

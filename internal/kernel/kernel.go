@@ -40,3 +40,13 @@ type ProfileRunner interface {
 	ValidateFile(path string) error
 	StartFile(path string) error
 }
+
+// LogSink is an optional capability for kernels that emit runtime diagnostic logs.
+type LogSink interface {
+	SetLogHandler(fn func(level, message string))
+}
+
+// PortUpdater is an optional capability for kernels that can hot-reload the mixed inbound port.
+type PortUpdater interface {
+	SetMixedPort(port int) error
+}

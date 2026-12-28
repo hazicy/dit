@@ -4,13 +4,15 @@ struct LogsView: View {
     @Bindable var store: CoreStore
     @State private var levelFilter: String = "all"
     @State private var searchText = ""
+    @State private var clearedAt: String?
 
     private var filteredLogs: [LogEntry] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return store.logs.filter { entry in
+            let afterClear = clearedAt.map { entry.time > $0 } ?? true
             let levelMatch = levelFilter == "all" || entry.level.lowercased() == levelFilter
             let queryMatch = q.isEmpty || entry.message.lowercased().contains(q)
-            return levelMatch && queryMatch
+            return afterClear && levelMatch && queryMatch
         }
     }
 
@@ -96,6 +98,11 @@ struct LogsView: View {
                     .joined(separator: "\n")
                 Clipboard.copy(text)
                 store.showToast("已复制 \(filteredLogs.count) 条日志")
+            }
+            .disabled(filteredLogs.isEmpty)
+
+            Button("清空") {
+                clearedAt = store.logs.first?.time ?? ISO8601DateFormatter().string(from: Date())
             }
             .disabled(filteredLogs.isEmpty)
         }

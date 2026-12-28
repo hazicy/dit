@@ -1,6 +1,7 @@
 package mihomo
 
 import (
+	"context"
 	"dit/internal/kernel"
 	"dit/internal/model"
 	"dit/internal/routing"
@@ -8,26 +9,42 @@ import (
 	"errors"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/metacubex/mihomo/adapter"
+	"github.com/metacubex/mihomo/common/observable"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/hub"
 	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/listener"
+	mlog "github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
+const (
+	defaultDelayTestURL = "https://www.gstatic.com/generate_204"
+	defaultDelayTimeout = 5 * time.Second
+)
+
 // EmbeddedEngine runs mihomo in-process across all platforms.
 type EmbeddedEngine struct {
-	Root   string
-	mu     sync.Mutex
-	active bool
-	done   chan error
+	Root       string
+	mu         sync.Mutex
+	active     bool
+	done       chan error
+	logHandler func(level, message string)
+	logSub     observable.Subscription[mlog.Event]
 }
 
 func NewEmbeddedEngine(root string) *EmbeddedEngine {
 	return &EmbeddedEngine{Root: root}
+}
+
+func (e *EmbeddedEngine) SetLogHandler(fn func(level, message string)) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.logHandler = fn
 }
 
 func (e *EmbeddedEngine) Compile(node model.Node, route routing.Config, opts kernel.StartOptions) (string, error) {
@@ -42,6 +59,51 @@ func (e *EmbeddedEngine) InjectRuntime(rawConfig string, route routing.Config, o
 	return InjectRuntime(rawConfig, route, opts)
 }
 
+type groupMeta struct {
+	Type    string   `json:"type"`
+	Now     string   `json:"now"`
+	Fixed   string   `json:"fixed"`
+	Icon    string   `json:"icon"`
+	TestURL string   `json:"testUrl"`
+	All     []string `json:"all"`
+}
+
+func isGroupType(t constant.AdapterType) bool {
+	switch t {
+	case constant.Selector, constant.URLTest, constant.Fallback, constant.LoadBalance, constant.Relay:
+		return true
+	default:
+		return false
+	}
+}
+
+func parseGroupMeta(p constant.Proxy) (groupMeta, bool) {
+	if !isGroupType(p.Type()) {
+		return groupMeta{}, false
+	}
+	raw, err := p.MarshalJSON()
+	if err != nil {
+		return groupMeta{}, false
+	}
+	var info groupMeta
+	if err := json.Unmarshal(raw, &info); err != nil || len(info.All) == 0 {
+		return groupMeta{}, false
+	}
+	if info.Type == "" {
+		info.Type = p.Type().String()
+	}
+	return info, true
+}
+
+func isBuiltinProxy(t constant.AdapterType) bool {
+	switch t {
+	case constant.Direct, constant.Reject, constant.RejectDrop, constant.Pass, constant.Compatible:
+		return true
+	default:
+		return false
+	}
+}
+
 func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 	e.mu.Lock()
 	active := e.active
@@ -50,30 +112,24 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 		return nil, nil
 	}
 	proxies := tunnel.Proxies()
-	type proxyMeta struct {
-		Type    string   `json:"type"`
-		Now     string   `json:"now"`
-		Fixed   string   `json:"fixed"`
-		Icon    string   `json:"icon"`
-		All     []string `json:"all"`
-		History []struct {
-			Delay int64 `json:"delay"`
-		} `json:"history"`
-	}
-	parsed := make(map[string]proxyMeta, len(proxies))
+	groups := make(map[string]groupMeta)
 	for name, p := range proxies {
-		raw, err := p.MarshalJSON()
-		if err != nil {
-			continue
+		if info, ok := parseGroupMeta(p); ok {
+			groups[name] = info
 		}
-		var info proxyMeta
-		if err := json.Unmarshal(raw, &info); err != nil {
-			continue
+	}
+
+	lastDelay := func(name string) int64 {
+		p, ok := proxies[name]
+		if !ok {
+			return 0
 		}
-		if info.Type == "" {
-			info.Type = p.Type().String()
+		if hist := p.DelayHistory(); len(hist) > 0 {
+			if d := hist[len(hist)-1].Delay; d > 0 {
+				return int64(d)
+			}
 		}
-		parsed[name] = info
+		return 0
 	}
 
 	resolveLeaf := func(start string) string {
@@ -84,7 +140,7 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 				break
 			}
 			visited[cur] = struct{}{}
-			next, ok := parsed[cur]
+			next, ok := groups[cur]
 			if !ok || next.Now == "" || next.Now == cur {
 				break
 			}
@@ -94,8 +150,8 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 	}
 
 	includeGlobal := tunnel.Mode() == tunnel.Global
-	out := make([]model.ProxyGroup, 0, len(parsed))
-	seen := make(map[string]struct{}, len(parsed))
+	out := make([]model.ProxyGroup, 0, len(groups))
+	seen := make(map[string]struct{}, len(groups))
 	appendGroup := func(name string) {
 		if name == "GLOBAL" && !includeGlobal {
 			return
@@ -103,43 +159,41 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 		if _, ok := seen[name]; ok {
 			return
 		}
-		p, ok := parsed[name]
-		if !ok || len(p.All) == 0 {
+		g, ok := groups[name]
+		if !ok || len(g.All) == 0 {
 			return
 		}
 		seen[name] = struct{}{}
-		memberTypes := make(map[string]string, len(p.All))
+		memberTypes := make(map[string]string, len(g.All))
 		memberDelays := make(map[string]int64)
-		for _, m := range p.All {
-			if mp, ok := parsed[m]; ok {
-				if mp.Type != "" {
-					memberTypes[m] = model.FormatProxyType(mp.Type)
+		for _, m := range g.All {
+			if mp, ok := proxies[m]; ok {
+				if t := mp.Type().String(); t != "" {
+					memberTypes[m] = model.FormatProxyType(t)
 				}
-				if n := len(mp.History); n > 0 && mp.History[n-1].Delay > 0 {
-					memberDelays[m] = mp.History[n-1].Delay
+				if d := lastDelay(m); d > 0 {
+					memberDelays[m] = d
 				} else if leaf := resolveLeaf(m); leaf != m {
-					if lp, ok := parsed[leaf]; ok {
-						if n := len(lp.History); n > 0 && lp.History[n-1].Delay > 0 {
-							memberDelays[m] = lp.History[n-1].Delay
-						}
+					if d := lastDelay(leaf); d > 0 {
+						memberDelays[m] = d
 					}
 				}
 			}
 		}
-		resolved := resolveLeaf(p.Now)
-		if resolved == p.Now {
+		resolved := resolveLeaf(g.Now)
+		if resolved == g.Now {
 			resolved = ""
 		}
 		out = append(out, model.ProxyGroup{
 			Name:         name,
-			Type:         p.Type,
-			TypeLabel:    model.FormatProxyType(p.Type),
-			Selectable:   model.IsSelectableGroupType(p.Type),
-			Now:          p.Now,
+			Type:         g.Type,
+			TypeLabel:    model.FormatProxyType(g.Type),
+			Selectable:   model.IsSelectableGroupType(g.Type),
+			Now:          g.Now,
 			ResolvedNow:  resolved,
-			Fixed:        p.Fixed,
-			Icon:         p.Icon,
-			Proxies:      p.All,
+			Fixed:        g.Fixed,
+			Icon:         g.Icon,
+			Proxies:      g.All,
 			MemberTypes:  memberTypes,
 			MemberDelays: memberDelays,
 		})
@@ -147,12 +201,12 @@ func (e *EmbeddedEngine) Groups() ([]model.ProxyGroup, error) {
 	if includeGlobal {
 		appendGroup("GLOBAL")
 	}
-	if global, ok := parsed["GLOBAL"]; ok {
+	if global, ok := groups["GLOBAL"]; ok {
 		for _, name := range global.All {
 			appendGroup(name)
 		}
 	}
-	for name := range parsed {
+	for name := range groups {
 		appendGroup(name)
 	}
 	return out, nil
@@ -170,7 +224,34 @@ func (e *EmbeddedEngine) Start(config string, opts kernel.StartOptions) error {
 	}
 	e.active = true
 	e.done = make(chan error, 1)
+	if e.logSub == nil {
+		sub := mlog.Subscribe()
+		e.logSub = sub
+		go e.forwardLogs(sub)
+	}
 	return nil
+}
+
+func (e *EmbeddedEngine) forwardLogs(sub observable.Subscription[mlog.Event]) {
+	for ev := range sub {
+		if ev.LogLevel == mlog.DEBUG || ev.LogLevel == mlog.SILENT {
+			continue
+		}
+		e.mu.Lock()
+		fn := e.logHandler
+		e.mu.Unlock()
+		if fn == nil {
+			continue
+		}
+		level := "info"
+		switch ev.LogLevel {
+		case mlog.ERROR:
+			level = "error"
+		case mlog.WARNING:
+			level = "warn"
+		}
+		fn(level, "[mihomo] "+ev.Payload)
+	}
 }
 
 func (e *EmbeddedEngine) Stop() error {
@@ -178,6 +259,10 @@ func (e *EmbeddedEngine) Stop() error {
 	defer e.mu.Unlock()
 	if !e.active {
 		return nil
+	}
+	if e.logSub != nil {
+		mlog.UnSubscribe(e.logSub)
+		e.logSub = nil
 	}
 	executor.Shutdown()
 	e.active = false
@@ -207,19 +292,83 @@ func (e *EmbeddedEngine) Traffic() (model.TrafficStats, error) {
 	if !active {
 		return model.TrafficStats{}, nil
 	}
-	snap := statistic.DefaultManager.Snapshot()
+	up, down := statistic.DefaultManager.Total()
 	return model.TrafficStats{
-		Upload:   snap.UploadTotal,
-		Download: snap.DownloadTotal,
+		Upload:   up,
+		Download: down,
 	}, nil
 }
 
 func (e *EmbeddedEngine) TestGroupDelay(group string) (map[string]int64, error) {
-	return nil, nil
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return nil, errors.New("kernel is not active")
+	}
+	proxies := tunnel.Proxies()
+	p, ok := proxies[group]
+	if !ok {
+		return nil, errors.New("proxy group not found")
+	}
+	meta, ok := parseGroupMeta(p)
+	if !ok || len(meta.All) == 0 {
+		return map[string]int64{}, nil
+	}
+	testURL := meta.TestURL
+	if testURL == "" {
+		testURL = defaultDelayTestURL
+	}
+
+	results := make(map[string]int64, len(meta.All))
+	var resMu sync.Mutex
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 8)
+
+	for _, name := range meta.All {
+		member, exists := proxies[name]
+		if !exists || isBuiltinProxy(member.Type()) {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(n string, pr constant.Proxy) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			ctx, cancel := context.WithTimeout(context.Background(), defaultDelayTimeout)
+			defer cancel()
+			delay, err := pr.URLTest(ctx, testURL, nil)
+			resMu.Lock()
+			if err == nil && delay > 0 {
+				results[n] = int64(delay)
+			} else {
+				results[n] = -1
+			}
+			resMu.Unlock()
+		}(name, member)
+	}
+	wg.Wait()
+	return results, nil
 }
 
 func (e *EmbeddedEngine) TestProxyDelay(name string) (int64, error) {
-	return -1, nil
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return -1, errors.New("kernel is not active")
+	}
+	p, ok := tunnel.Proxies()[name]
+	if !ok {
+		return -1, errors.New("proxy not found")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), defaultDelayTimeout)
+	defer cancel()
+	delay, err := p.URLTest(ctx, defaultDelayTestURL, nil)
+	if err != nil {
+		return -1, err
+	}
+	return int64(delay), nil
 }
 
 func (e *EmbeddedEngine) SelectProxy(group, name string) error {
@@ -406,5 +555,16 @@ func (e *EmbeddedEngine) SetTUN(enabled bool) error {
 		}
 	}
 	listener.ReCreateTun(tunConf, tunnel.Tunnel)
+	return nil
+}
+
+func (e *EmbeddedEngine) SetMixedPort(port int) error {
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return nil
+	}
+	listener.ReCreateMixed(port, tunnel.Tunnel)
 	return nil
 }
