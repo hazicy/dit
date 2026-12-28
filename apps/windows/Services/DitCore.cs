@@ -101,10 +101,10 @@ internal static class DitCore
             g.Name, g.Type, g.TypeLabel, g.Selectable ?? false, g.Now, g.ResolvedNow,
             g.Fixed, g.Icon, g.Proxies, g.MemberTypes, g.MemberDelays)).ToArray();
 
-    internal static Task SelectGroupProxy(string group, string name) =>
-        RuntimeApi.SelectGroupProxy(new RtGroupProxy(group, name));
+    internal static Task SelectGroupProxy(string group, string name, ulong revision) =>
+        RuntimeApi.SelectGroupProxy(new RtGroupProxy(group, name, revision));
 
-    internal static Task UnfixGroupProxy(string group) => RuntimeApi.UnfixGroupProxy(group);
+    internal static Task UnfixGroupProxy(string group, ulong revision) => RuntimeApi.UnfixGroupProxy(new RtProfileGroup(group, revision));
 
     internal static async Task<ConnectionInfo[]> Connections() =>
         (await RuntimeApi.Connections()).Select(c => new ConnectionInfo(

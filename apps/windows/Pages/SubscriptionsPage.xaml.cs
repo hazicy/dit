@@ -178,13 +178,14 @@ public sealed partial class SubscriptionsPage : UserControl
         syncingProfiles = true;
         try
         {
-            var profiles = new[] { "" }.Concat(list.Select(x => x.Id)).ToArray();
-            ProfilePicker.ItemsSource = profiles.Select(id => new ComboBoxItem
+            var profiles = new[] { new RtProfile("", "自动（兼容）", "") }
+                .Concat(state.Subscriptions.ProfileState.Profiles).ToArray();
+            ProfilePicker.ItemsSource = profiles.Select(profile => new ComboBoxItem
             {
-                Content = id.Length == 0 ? "自动（兼容）" : id,
-                Tag = id,
+                Content = profile.Name,
+                Tag = profile.ID,
             }).ToArray();
-            ProfilePicker.SelectedIndex = Math.Max(0, Array.IndexOf(profiles, state.Subscriptions.ActiveProfile));
+            ProfilePicker.SelectedIndex = Math.Max(0, Array.FindIndex(profiles, p => p.ID == state.Subscriptions.ActiveProfile));
         }
         finally { syncingProfiles = false; }
         SubsRepeater.ItemsSource = list;

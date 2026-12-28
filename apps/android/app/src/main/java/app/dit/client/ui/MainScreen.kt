@@ -219,6 +219,7 @@ fun MainScreen() {
                     nodes = store.nodes,
                     details = store.subscriptionDetails,
                     activeProfile = store.activeProfile,
+                    profiles = store.profiles,
                     onSelectProfile = store::selectProfile,
                     autoUpdateHours = store.autoUpdateHours,
                     active = active,

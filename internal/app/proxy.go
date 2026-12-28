@@ -28,12 +28,22 @@ func (a *ProxyService) Groups() ([]model.ProxyGroup, error) {
 }
 
 func (a *ProxyService) SelectGroupProxy(group, name string) error {
+	return a.SelectGroupProxyScoped(group, name, nil)
+}
+func (a *ProxyService) profileScope(revision *uint64) (model.ProfileState, error) {
+	state, err := a.store.ProfileState()
+	if err == nil && revision != nil && *revision != state.Revision {
+		return state, errors.New("profile changed; reload and try again")
+	}
+	return state, err
+}
+func (a *ProxyService) SelectGroupProxyScoped(group, name string, revision *uint64) error {
 	if group == "" || name == "" {
 		return errors.New("invalid proxy selection")
 	}
 	a.sessionMu.Lock()
 	defer a.sessionMu.Unlock()
-	profile, _, err := a.store.GetSetting(activeProfileKey)
+	state, err := a.profileScope(revision)
 	if err != nil {
 		return err
 	}
@@ -42,7 +52,7 @@ func (a *ProxyService) SelectGroupProxy(group, name string) error {
 			return err
 		}
 	}
-	return a.store.SetSetting(selectionPrefix(profile)+group, name)
+	return a.store.SetSetting(selectionPrefix(state.ActiveID)+group, name)
 }
 
 func (a *ProxyService) SelectProxy(name string) error {
@@ -50,12 +60,15 @@ func (a *ProxyService) SelectProxy(name string) error {
 }
 
 func (a *ProxyService) UnfixGroupProxy(group string) error {
+	return a.UnfixGroupProxyScoped(group, nil)
+}
+func (a *ProxyService) UnfixGroupProxyScoped(group string, revision *uint64) error {
 	if group == "" {
 		return nil
 	}
 	a.sessionMu.Lock()
 	defer a.sessionMu.Unlock()
-	profile, _, err := a.store.GetSetting(activeProfileKey)
+	state, err := a.profileScope(revision)
 	if err != nil {
 		return err
 	}
@@ -64,7 +77,7 @@ func (a *ProxyService) UnfixGroupProxy(group string) error {
 			return err
 		}
 	}
-	return a.store.SetSetting(selectionPrefix(profile)+group, "")
+	return a.store.SetSetting(selectionPrefix(state.ActiveID)+group, "")
 }
 
 func (a *ProxyService) TestProxyDelay(name string) (int64, error) {
@@ -122,15 +135,15 @@ func (a *ProxyService) TestAllDelays(ctx context.Context) (map[string]int64, err
 }
 
 func (a *ProxyService) SelectedNode() int64 {
-	profile, _, err := a.store.GetSetting(activeProfileKey)
+	state, err := a.store.ProfileState()
 	if err != nil {
 		return 0
 	}
-	raw, ok, err := a.store.GetSetting(profileNodeKey(profile))
+	raw, ok, err := a.store.GetSetting(profileNodeKey(state.ActiveID))
 	if err != nil || !ok {
 		return 0
 	}
-	if profile == "" {
+	if state.ActiveID == "" {
 		id, _ := strconv.ParseInt(raw, 10, 64)
 		return id
 	}
@@ -141,7 +154,7 @@ func (a *ProxyService) SelectedNode() int64 {
 		return 0
 	}
 	for _, n := range nodes {
-		if n.Subscription == profile && n.Name == raw {
+		if n.Subscription == state.ActiveSubscription && n.Name == raw {
 			return n.Id
 		}
 	}
@@ -149,26 +162,29 @@ func (a *ProxyService) SelectedNode() int64 {
 }
 
 func (a *ProxyService) SetSelectedNode(nodeID int64) error {
+	return a.SetSelectedNodeScoped(nodeID, nil)
+}
+func (a *ProxyService) SetSelectedNodeScoped(nodeID int64, revision *uint64) error {
 	a.sessionMu.Lock()
 	defer a.sessionMu.Unlock()
-	profile, _, err := a.store.GetSetting(activeProfileKey)
+	state, err := a.profileScope(revision)
 	if err != nil {
 		return err
 	}
-	if profile == "" {
-		return a.store.SetSetting(profileNodeKey(profile), strconv.FormatInt(nodeID, 10))
+	if state.ActiveID == "" {
+		return a.store.SetSetting(profileNodeKey(state.ActiveID), strconv.FormatInt(nodeID, 10))
 	}
 	if nodeID == 0 {
-		return a.store.DeleteSetting(profileNodeKey(profile))
+		return a.store.DeleteSetting(profileNodeKey(state.ActiveID))
 	}
 	n, err := a.store.GetNode(nodeID)
 	if err != nil {
 		return err
 	}
-	if n.Subscription != profile {
+	if n.Subscription != state.ActiveSubscription {
 		return errors.New("node is outside the active profile")
 	}
-	return a.store.SetSetting(profileNodeKey(profile), n.Name)
+	return a.store.SetSetting(profileNodeKey(state.ActiveID), n.Name)
 }
 
 func (a *ProxyService) TestDelay(ctx context.Context, nodeID int64) (int64, error) {

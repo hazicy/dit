@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"strings"
@@ -48,6 +50,21 @@ func (k *profileKernel) Reload(cfg string, selections map[string]string) error {
 	return nil
 }
 
+func profileID(t *testing.T, a *app.App, source string) string {
+	t.Helper()
+	state, err := a.Profiles.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range state.Profiles {
+		if p.Subscription == source {
+			return p.ID
+		}
+	}
+	t.Fatalf("missing profile for %q", source)
+	return ""
+}
+
 func TestProfilesSwitchPersistAndRollback(t *testing.T) {
 	root := t.TempDir()
 	k := &profileKernel{}
@@ -70,7 +87,7 @@ func TestProfilesSwitchPersistAndRollback(t *testing.T) {
 	if k.current != "Alpha,Beta" {
 		t.Fatalf("legacy config = %q", k.current)
 	}
-	if err := a.SelectProfile("one"); err != nil {
+	if err := a.SelectProfile(profileID(t, a, "one")); err != nil {
 		t.Fatal(err)
 	}
 	if k.current != "Alpha" {
@@ -92,8 +109,18 @@ func TestProfilesSwitchPersistAndRollback(t *testing.T) {
 	if err := a.Subscriptions.RemoveSubscription("one"); err == nil {
 		t.Fatal("removed active profile")
 	}
-	if err := a.SelectProfile("two"); err != nil {
+	oldState, err := a.Profiles.State()
+	if err != nil {
 		t.Fatal(err)
+	}
+	if err := a.SelectProfile(profileID(t, a, "two")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Proxies.SelectGroupProxyScoped("PROXY", "Alpha", &oldState.Revision); err == nil {
+		t.Fatal("accepted stale group selection")
+	}
+	if err := a.Proxies.SetSelectedNodeScoped(nodes[0].Id, &oldState.Revision); err == nil {
+		t.Fatal("accepted stale node selection")
 	}
 	if k.current != "Beta" || len(k.selections) != 0 {
 		t.Fatalf("two inherited one: %q %+v", k.current, k.selections)
@@ -105,17 +132,17 @@ func TestProfilesSwitchPersistAndRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	k.reject = "Alpha"
-	if err := a.SelectProfile("one"); err == nil {
+	if err := a.SelectProfile(profileID(t, a, "one")); err == nil {
 		t.Fatal("accepted rejected config")
 	}
-	if id, err := a.ActiveProfile(); err != nil || id != "two" || k.current != "Beta" {
+	if id, err := a.ActiveProfile(); err != nil || id != profileID(t, a, "two") || k.current != "Beta" {
 		t.Fatalf("rollback: %q %v %q", id, err, k.current)
 	}
 	k.reject = ""
 	if err := a.SelectProfile("missing"); err == nil {
 		t.Fatal("accepted unknown profile")
 	}
-	if err := a.SelectProfile("one"); err != nil {
+	if err := a.SelectProfile(profileID(t, a, "one")); err != nil {
 		t.Fatal(err)
 	}
 	if k.current != "Alpha" || k.selections["PROXY"] != "Alpha" {
@@ -137,7 +164,7 @@ func TestProfilesSwitchPersistAndRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id, err := a.ActiveProfile(); err != nil || id != "one" {
+	if id, err := a.ActiveProfile(); err != nil || id != profileID(t, a, "one") {
 		t.Fatalf("persisted profile: %q %v", id, err)
 	}
 	if err := a.StartCore(kernel.StartOptions{}); err != nil {
@@ -167,7 +194,7 @@ func TestProfilesSelectOfflineClashYAML(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := a.SelectProfile("b"); err != nil {
+	if err := a.SelectProfile(profileID(t, a, "b")); err != nil {
 		t.Fatal(err)
 	}
 	if k.active {
@@ -204,8 +231,17 @@ func TestProfilesEmbeddedKernel(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := a.SelectProfile("first"); err != nil {
+	if err := a.SelectProfile(profileID(t, a, "first")); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := a.Subscriptions.ImportSubscription("invalid", strings.ReplaceAll(yaml, "type: select", "type: invalid")); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SelectProfile(profileID(t, a, "invalid")); err == nil {
+		t.Fatal("offline switch accepted invalid group")
+	}
+	if id, err := a.ActiveProfile(); err != nil || id != profileID(t, a, "first") {
+		t.Fatalf("offline validate changed active profile: %q %v", id, err)
 	}
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -236,22 +272,90 @@ func TestProfilesEmbeddedKernel(t *testing.T) {
 		t.Fatal(err)
 	}
 	selected("REJECT")
-	if err := a.SelectProfile("second"); err != nil {
+	if err := a.SelectProfile(profileID(t, a, "second")); err != nil {
 		t.Fatal(err)
 	}
 	selected("DIRECT")
-	if err := a.SelectProfile("first"); err != nil {
+	if err := a.SelectProfile(profileID(t, a, "first")); err != nil {
 		t.Fatal(err)
 	}
 	selected("REJECT")
 	if _, err := a.Subscriptions.ImportSubscription("invalid", strings.ReplaceAll(yaml, "type: select", "type: invalid")); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.SelectProfile("invalid"); err == nil {
+	if err := a.SelectProfile(profileID(t, a, "invalid")); err == nil {
 		t.Fatal("accepted invalid kernel configuration")
 	}
-	if active, err := a.ActiveProfile(); err != nil || active != "first" {
+	if active, err := a.ActiveProfile(); err != nil || active != profileID(t, a, "first") {
 		t.Fatalf("active profile: %q %v", active, err)
 	}
 	selected("REJECT")
+}
+
+func TestProfilesProviderCacheIsolation(t *testing.T) {
+	root := os.Getenv("DIT_TEST_PROFILES_PROVIDER_ROOT")
+	if root == "" {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestProfilesProviderCacheIsolation$")
+		cmd.Env = append(os.Environ(), "DIT_TEST_PROFILES_PROVIDER_ROOT="+t.TempDir())
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		return
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := "Alpha"
+		if r.URL.Path == "/b" {
+			name = "Beta"
+		}
+		fmt.Fprintf(w, "proxies:\n  - {name: %s, type: ss, server: 127.0.0.1, port: 24443, cipher: aes-128-gcm, password: test}\n", name)
+	}))
+	defer server.Close()
+	a, err := app.New(root, mihomo.NewEmbeddedEngine(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	for _, id := range []string{"a", "b"} {
+		yaml := fmt.Sprintf("proxies:\n  - {name: static, type: ss, server: 127.0.0.1, port: 24443, cipher: aes-128-gcm, password: test}\nproxy-providers:\n  remote: {type: http, url: '%s/%s', path: './providers/shared.yaml', interval: 3600}\nproxy-groups:\n  - {name: pick, type: select, use: [remote]}\nrules: ['MATCH,pick']\n", server.URL, id)
+		if _, err := a.Subscriptions.ImportSubscription(id, yaml); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.SelectProfile(profileID(t, a, "a")); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	ln.Close()
+	if err := a.StartCore(kernel.StartOptions{MixedPort: port}); err != nil {
+		t.Fatal(err)
+	}
+	check := func(name string) {
+		t.Helper()
+		groups, err := a.Proxies.Groups()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, g := range groups {
+			if g.Name == "pick" {
+				if len(g.Proxies) != 1 || g.Proxies[0] != name {
+					t.Fatalf("want %s, got %+v", name, g.Proxies)
+				}
+				return
+			}
+		}
+		t.Fatal("missing provider group")
+	}
+	check("Alpha")
+	if err := a.SelectProfile(profileID(t, a, "b")); err != nil {
+		t.Fatal(err)
+	}
+	check("Beta")
+	if err := a.SelectProfile(profileID(t, a, "a")); err != nil {
+		t.Fatal(err)
+	}
+	check("Alpha")
 }

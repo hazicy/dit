@@ -54,6 +54,7 @@ fun SubscriptionsScreen(
     nodes: List<Node>,
     details: Map<String, SubscriptionDetail>,
     activeProfile: String,
+    profiles: List<Pair<String, String>>,
     onSelectProfile: (String) -> Unit,
     autoUpdateHours: Int,
     active: Boolean,
@@ -117,17 +118,17 @@ fun SubscriptionsScreen(
                 Text("生效配置档案", style = MaterialTheme.typography.titleSmall)
                 Box {
                     OutlinedButton(onClick = { profileMenu = true }, enabled = !busy) {
-                        Text(activeProfile.ifEmpty { "自动（兼容）" }, maxLines = 1)
+                        Text(profiles.firstOrNull { it.first == activeProfile }?.second ?: "自动（兼容）", maxLines = 1)
                     }
                     DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
                         DropdownMenuItem(text = { Text("自动（兼容）") }, onClick = {
                             profileMenu = false
                             onSelectProfile("")
                         })
-                        feeds.forEach { feed ->
+                        profiles.forEach { (id, name) ->
                             DropdownMenuItem(
-                                text = { Text(feed.key + if (feed.key == activeProfile) " ✓" else "") },
-                                onClick = { profileMenu = false; onSelectProfile(feed.key) }
+                                text = { Text(name + if (id == activeProfile) " ✓" else "") },
+                                onClick = { profileMenu = false; onSelectProfile(id) }
                             )
                         }
                     }

@@ -74,9 +74,11 @@ struct RtFeed: Codable, Sendable {
 struct RtGroupProxy: Codable, Sendable {
     let group: String
     let name: String
+    let revision: UInt64
     enum CodingKeys: String, CodingKey {
         case group = "Group"
         case name = "Name"
+        case revision = "revision"
     }
 }
 
@@ -159,6 +161,48 @@ struct RtProbe: Codable, Sendable {
     enum CodingKeys: String, CodingKey {
         case at = "At"
         case delay = "Delay"
+    }
+}
+
+struct RtProfile: Codable, Sendable {
+    let id: String
+    let name: String
+    let subscription: String
+    enum CodingKeys: String, CodingKey {
+        case id = "id"
+        case name = "name"
+        case subscription = "subscription"
+    }
+}
+
+struct RtProfileGroup: Codable, Sendable {
+    let group: String
+    let revision: UInt64
+    enum CodingKeys: String, CodingKey {
+        case group = "Group"
+        case revision = "Revision"
+    }
+}
+
+struct RtProfileNode: Codable, Sendable {
+    let node: Int64
+    let revision: UInt64
+    enum CodingKeys: String, CodingKey {
+        case node = "Node"
+        case revision = "Revision"
+    }
+}
+
+struct RtProfileState: Codable, Sendable {
+    let activeID: String
+    let activeSubscription: String
+    let revision: UInt64
+    let profiles: [RtProfile]
+    enum CodingKeys: String, CodingKey {
+        case activeID = "activeId"
+        case activeSubscription = "activeSubscription"
+        case revision = "revision"
+        case profiles = "profiles"
     }
 }
 
@@ -356,7 +400,7 @@ struct RtUsage: Codable, Sendable {
 }
 
 extension CoreStore {
-    func apiActiveProfile() async throws -> String { try await runtimeCall("ActiveProfile") }
+    func apiProfiles() async throws -> RtProfileState { try await runtimeCall("Profiles") }
     func apiSelectProfile(_ value: String) async throws -> Bool { try await runtimeCall("SelectProfile", value) }
     func apiInspect() async throws -> RtRuntime { try await runtimeCall("Inspect") }
     func apiApply(_ value: RtOverrides) async throws -> RtRuntime { try await runtimeCall("Apply", value) }
@@ -391,14 +435,13 @@ extension CoreStore {
     func apiConnectAll() async throws -> Bool { try await runtimeCall("ConnectAll") }
     func apiGroups() async throws -> [RtProxyGroup] { try await runtimeCall("Groups") }
     func apiSelectGroupProxy(_ value: RtGroupProxy) async throws -> Bool { try await runtimeCall("SelectGroupProxy", value) }
-    func apiUnfixGroupProxy(_ value: String) async throws -> Bool { try await runtimeCall("UnfixGroupProxy", value) }
-    func apiSelectProxy(_ value: String) async throws -> Bool { try await runtimeCall("SelectProxy", value) }
+    func apiUnfixGroupProxy(_ value: RtProfileGroup) async throws -> Bool { try await runtimeCall("UnfixGroupProxy", value) }
     func apiTestAllDelays() async throws -> [String: Int64] { try await runtimeCall("TestAllDelays") }
     func apiTestProxyDelay(_ value: String) async throws -> Int64 { try await runtimeCall("TestProxyDelay", value) }
     func apiTestGroupDelay(_ value: String) async throws -> [String: Int64] { try await runtimeCall("TestGroupDelay", value) }
     func apiTestDelay(_ value: Int64) async throws -> Int64 { try await runtimeCall("TestDelay", value) }
     func apiSelectedNode() async throws -> Int64 { try await runtimeCall("SelectedNode") }
-    func apiSetSelectedNode(_ value: Int64) async throws -> Bool { try await runtimeCall("SetSelectedNode", value) }
+    func apiSetSelectedNode(_ value: RtProfileNode) async throws -> Bool { try await runtimeCall("SetSelectedNode", value) }
     func apiConnections() async throws -> [RtConnection] { try await runtimeCall("Connections") }
     func apiCloseConnection(_ value: String) async throws -> Bool { try await runtimeCall("CloseConnection", value) }
     func apiCloseAllConnections() async throws -> Bool { try await runtimeCall("CloseAllConnections") }

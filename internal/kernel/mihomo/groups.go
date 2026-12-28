@@ -1,11 +1,13 @@
 package mihomo
 
 import (
+	"crypto/sha256"
 	"dit/internal/kernel"
 	"dit/internal/model"
 	"dit/internal/routing"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -70,7 +72,7 @@ func InjectRuntime(rawYAML string, route routing.Config, opts kernel.StartOption
 }
 
 func applyRuntime(cfg map[string]any, route routing.Config, opts kernel.StartOptions) error {
-	if opts.IsolatedProfile {
+	if opts.ProfileID != "" {
 		// Mihomo's global store-selected cache is keyed by group name, not by
 		// subscription. Explicit profiles use Dit's scoped selection records.
 		profile, _ := cfg["profile"].(map[string]any)
@@ -79,6 +81,21 @@ func applyRuntime(cfg map[string]any, route routing.Config, opts kernel.StartOpt
 		}
 		profile["store-selected"] = false
 		cfg["profile"] = profile
+		// The same path in two remote provider configs must never read the
+		// other profile's downloaded content. File providers remain explicit
+		// local input, not writable HTTP caches.
+		for _, kind := range []string{"proxy-providers", "rule-providers"} {
+			providers, _ := cfg[kind].(map[string]any)
+			for name, value := range providers {
+				p, _ := value.(map[string]any)
+				if p == nil || p["type"] != "http" {
+					continue
+				}
+				url, _ := p["url"].(string)
+				key := sha256.Sum256([]byte(name + "\x00" + url))
+				p["path"] = filepath.ToSlash(filepath.Join("profiles", opts.ProfileID, kind, fmt.Sprintf("%x", key)))
+			}
+		}
 	}
 	mixedPort := opts.MixedPort
 	if mixedPort == 0 {

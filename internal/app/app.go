@@ -13,18 +13,20 @@ import (
 
 // App is the single cross-platform business facade shared by CLI, desktop FFI, and mobile bindings.
 type App struct {
-	Subscriptions *SubscriptionService
-	Proxies       *ProxyService
-	Monitor       kernel.Monitor
-	Traffic       *TrafficService
-	Settings      *SettingsService
-	Runtime       *RuntimeService
-	sessionMu     sync.Mutex
-	closed        bool
-	closeOnce     sync.Once
-	closeErr      error
-	store         *storage.Store
-	kernel        interface {
+	Subscriptions   *SubscriptionService
+	Profiles        *ProfileService
+	Proxies         *ProxyService
+	Monitor         kernel.Monitor
+	Traffic         *TrafficService
+	Settings        *SettingsService
+	Runtime         *RuntimeService
+	configurationMu sync.Mutex // serialize source changes and profile transitions before sessionMu
+	sessionMu       sync.Mutex
+	closed          bool
+	closeOnce       sync.Once
+	closeErr        error
+	store           *storage.Store
+	kernel          interface {
 		kernel.Lifecycle
 		kernel.Compiler
 		kernel.Network
@@ -57,9 +59,10 @@ func New(root string, k kernel.Kernel) (*App, error) {
 		state:   model.StateDisconnected,
 	}
 	a.Monitor = k
+	a.Profiles = &ProfileService{store: store}
 	a.Proxies = &ProxyService{kernel: k, store: store, sessionMu: &a.sessionMu}
 	a.Settings = &SettingsService{store: store, engine: k}
-	a.Subscriptions = &SubscriptionService{store: store, logger: a.logger, reload: a.reloadIfActive, prefs: a.Settings}
+	a.Subscriptions = &SubscriptionService{store: store, logger: a.logger, reload: a.reloadIfActive, prefs: a.Settings, configurationMu: &a.configurationMu}
 	k.SetLogHandler(func(level, message string) {
 		switch level {
 		case "debug":
@@ -241,13 +244,13 @@ func (a *App) CompileConfig(nodeID int64, opts kernel.StartOptions) (string, err
 	if err != nil {
 		return "", err
 	}
-	if id, err := a.ActiveProfile(); err != nil {
+	if state, err := a.Profiles.State(); err != nil {
 		return "", err
-	} else if id != "" {
-		if node.Subscription != id {
+	} else if state.ActiveID != "" {
+		if node.Subscription != state.ActiveSubscription {
 			return "", errors.New("node is outside the active profile")
 		}
-		opts.IsolatedProfile = true
+		opts.ProfileID = state.ActiveID
 	}
 	a.mu.Lock()
 	route := a.routing
@@ -274,11 +277,11 @@ func (a *App) applyCore(opts kernel.StartOptions, reload bool) error {
 	if opts.MixedPort == 0 {
 		opts.MixedPort = a.MixedPort()
 	}
-	id, err := a.ActiveProfile()
+	state, err := a.Profiles.State()
 	if err != nil {
 		return err
 	}
-	cfg, saved, err := a.profileConfig(id, opts)
+	cfg, saved, err := a.Profiles.prepare(state, state.ActiveID, a.routeConfig(), opts, a.kernel)
 	if err != nil {
 		a.logger.Error("compile config failed: " + err.Error())
 		return err

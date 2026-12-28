@@ -7,12 +7,12 @@ import (
 
 // StartOptions configures how the proxy kernel starts a session.
 type StartOptions struct {
-	VPN             bool
-	DesktopTUN      bool
-	AllowLAN        bool
-	MixedPort       int
-	TunFD           int32
-	IsolatedProfile bool // Dit persists group choices per profile, not the kernel-wide cache
+	VPN        bool
+	DesktopTUN bool
+	AllowLAN   bool
+	MixedPort  int
+	TunFD      int32
+	ProfileID  string // empty preserves automatic mode; explicit profiles isolate caches
 }
 
 type Kernel interface {
@@ -26,6 +26,7 @@ type Kernel interface {
 }
 
 type Compiler interface {
+	Validate(string, StartOptions) error
 	Compile(node model.Node, route routing.Config, opts StartOptions) (string, error)
 	CompileAll(nodes []model.Node, route routing.Config, opts StartOptions) (string, error)
 	InjectRuntime(rawConfig string, route routing.Config, opts StartOptions) (string, error)

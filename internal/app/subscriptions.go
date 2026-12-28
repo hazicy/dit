@@ -8,7 +8,6 @@ import (
 	"dit/internal/subscription"
 	"errors"
 	"fmt"
-	"slices"
 	"sync"
 )
 
@@ -18,30 +17,13 @@ type SubscriptionService struct {
 		Pref(string) (string, bool)
 		SetPref(string, string) error
 	}
-	reload         func() error
-	logger         *diagnostics.Logger
-	profileMu      sync.Mutex
-	autoUpdateMu   sync.Mutex
-	autoUpdateStop context.CancelFunc
-	workers        sync.WaitGroup
-	stopped        bool
-}
-
-func (a *SubscriptionService) activeClashYAML() string {
-	yamls, err := a.store.ListSettingsByPrefix("clash_yaml:")
-	if err != nil || len(yamls) == 0 {
-		return ""
-	}
-	keys := make([]string, 0, len(yamls))
-	for id, body := range yamls {
-		if body != "" {
-			keys = append(keys, id)
-		}
-	}
-	if len(keys) > 0 {
-		return yamls[slices.Min(keys)]
-	}
-	return ""
+	reload          func() error
+	logger          *diagnostics.Logger
+	configurationMu *sync.Mutex
+	autoUpdateMu    sync.Mutex
+	autoUpdateStop  context.CancelFunc
+	workers         sync.WaitGroup
+	stopped         bool
 }
 
 func (a *SubscriptionService) ListNodes() ([]model.NodeSummary, error) {
@@ -70,8 +52,8 @@ func (a *SubscriptionService) ImportSubscription(id, body string) (int, error) {
 }
 
 func (a *SubscriptionService) saveSubscription(id, source, body, info string) (int, error) {
-	a.profileMu.Lock()
-	defer a.profileMu.Unlock()
+	a.configurationMu.Lock()
+	defer a.configurationMu.Unlock()
 	nodes, err := subscription.Parse(body)
 	if err != nil {
 		return 0, err
@@ -84,11 +66,11 @@ func (a *SubscriptionService) saveSubscription(id, source, body, info string) (i
 	if err != nil {
 		return 0, err
 	}
-	active, _, err := a.store.GetSetting(activeProfileKey)
+	state, err := a.store.ProfileState()
 	if err != nil {
 		return count, err
 	}
-	if active != "" && active != id {
+	if state.ActiveID != "" && state.ActiveSubscription != id {
 		return count, nil
 	}
 	return count, a.applySubscriptionChange()
@@ -124,19 +106,19 @@ func (a *SubscriptionService) RefreshSubscription(id string) (int, error) {
 }
 
 func (a *SubscriptionService) RemoveSubscription(id string) error {
-	a.profileMu.Lock()
-	defer a.profileMu.Unlock()
-	active, _, err := a.store.GetSetting(activeProfileKey)
+	a.configurationMu.Lock()
+	defer a.configurationMu.Unlock()
+	state, err := a.store.ProfileState()
 	if err != nil {
 		return err
 	}
-	if active != "" && active == id {
+	if state.ActiveID != "" && state.ActiveSubscription == id {
 		return errors.New("switch to another profile before deleting the active profile")
 	}
 	if err := a.store.RemoveSubscription(id); err != nil {
 		return err
 	}
-	if active != "" {
+	if state.ActiveID != "" {
 		return nil
 	}
 	return a.applySubscriptionChange()

@@ -3,7 +3,6 @@ package storage
 import (
 	"database/sql"
 	"dit/internal/model"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -37,7 +36,12 @@ func Open(root string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db}, nil
+	store := &Store{db: db}
+	if err := store.initProfiles(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return store, nil
 }
 
 func (s *Store) Close() error {
@@ -92,6 +96,9 @@ func (s *Store) ReplaceWithInfo(id, source string, nodes []model.Node, info, yam
 	if err != nil {
 		return 0, err
 	}
+	if err = ensureDefaultProfile(tx, id); err != nil {
+		return 0, err
+	}
 	if _, err = tx.Exec("DELETE FROM nodes WHERE subscription=?", id); err != nil {
 		return 0, err
 	}
@@ -131,6 +138,11 @@ func (s *Store) RemoveSubscription(id string) error {
 		return err
 	}
 	defer tx.Rollback()
+	// Remove scoped state before the FK cascades the profile rows.
+	if _, err := tx.Exec(`DELETE FROM settings WHERE EXISTS (SELECT 1 FROM profiles p WHERE p.subscription_id=? AND
+		(settings.key='profile-node:'||lower(hex(p.id)) OR settings.key LIKE 'profile-group:'||lower(hex(p.id))||':%'))`, id); err != nil {
+		return err
+	}
 	r, err := tx.Exec("DELETE FROM subscriptions WHERE id=?", id)
 	if err != nil {
 		return err
@@ -139,10 +151,6 @@ func (s *Store) RemoveSubscription(id string) error {
 		return errors.New("unknown subscription")
 	}
 	if _, err := tx.Exec("DELETE FROM settings WHERE key IN (?,?,?)", "usage:"+id, "clash_yaml:"+id, "pref:sub_updated:"+id); err != nil {
-		return err
-	}
-	prefix := hex.EncodeToString([]byte(id))
-	if _, err := tx.Exec("DELETE FROM settings WHERE key=? OR key LIKE ?", "profile-node:"+prefix, "profile-group:"+prefix+":%"); err != nil {
 		return err
 	}
 	return tx.Commit()

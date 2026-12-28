@@ -81,6 +81,7 @@ type stubKernel struct {
 	updatedProviders bool
 }
 
+func (s *stubKernel) Validate(string, kernel.StartOptions) error { return nil }
 func (s *stubKernel) Compile(model.Node, routing.Config, kernel.StartOptions) (string, error) {
 	return "", nil
 }

@@ -37,8 +37,8 @@ struct SubscriptionsView: View {
                             set: { id in Task { await store.selectProfile(id) } }
                         )) {
                             Text("自动（兼容）").tag("")
-                            ForEach(store.subscriptions, id: \.self) { id in
-                                Text(id).tag(id)
+                            ForEach(store.profiles, id: \.id) { profile in
+                                Text(profile.name).tag(profile.id)
                             }
                         }
                         .disabled(store.busy || store.isTransitioning)
