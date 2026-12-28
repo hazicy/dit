@@ -1,2 +1,26 @@
 [tools]
 go = "1.26.2"
+
+[tasks.gen]
+description = "Regenerate C#/Kotlin/Swift bridge bindings"
+run = "go generate ./internal/bridge"
+
+[tasks.test]
+description = "Run Go test suite"
+run = "go test ./..."
+
+[tasks.check]
+description = "Verify generated bindings and compile all Go packages"
+run = "go test ./cmd/genbindings && go build ./..."
+
+[tasks."build:windows"]
+description = "Build Windows FFI DLL and WinUI app"
+run = "powershell -ExecutionPolicy Bypass -File scripts/windows.ps1"
+
+[tasks."build:android"]
+description = "Build Android Go library and APK"
+run = "powershell -ExecutionPolicy Bypass -File scripts/android.ps1"
+
+[tasks."build:apple"]
+description = "Build Apple XCFramework"
+run = "bash scripts/apple.sh"

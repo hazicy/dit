@@ -238,7 +238,7 @@ func generate(l lang) string {
 	return b.String()
 }
 
-var targets = []string{"../../apps/windows/Services/RuntimeApi.g.cs", "../../apps/android/app/src/main/java/app/dit/client/store/RuntimeApi.kt", "../../apps/apple/Shared/Store/RuntimeApi.swift"}
+var targets = []string{"../../apps/windows/Services/RuntimeApi.g.cs", "../../apps/android/app/src/main/java/app/dit/client/store/RuntimeApi.g.kt", "../../apps/apple/Shared/Store/RuntimeApi.g.swift"}
 
 func main() {
 	for l, path := range targets {
