@@ -79,9 +79,10 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: android-actions/setup-android@v3
-      - name: Install Android NDK & Build dit.aar
+        with:
+          packages: ndk;27.1.12297006
+      - name: Build dit.aar
         run: |
-          sdkmanager --install "ndk;27.1.12297006"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006"
           export GOBIN="$PWD/target/tools"
           mkdir -p "$GOBIN" apps/android/app/libs dist
