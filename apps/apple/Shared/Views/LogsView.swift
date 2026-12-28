@@ -23,27 +23,26 @@ struct LogsView: View {
         }
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            headerBar
-                .padding(.horizontal, 24)
-                .padding(.top, 20)
-                .padding(.bottom, 14)
+    private var levelSummary: String {
+        var selected: [String] = []
+        if showInfo { selected.append("Info") }
+        if showWarn { selected.append("Warn") }
+        if showError { selected.append("Error") }
+        switch selected.count {
+        case 3: return "全部级别"
+        case 0: return "未选级别"
+        default: return selected.joined(separator: ", ")
+        }
+    }
 
+    var body: some View {
+        Group {
             if filteredLogs.isEmpty {
-                VStack(spacing: 10) {
-                    Spacer()
-                    Image("lucide-file-text")
-                        .font(.system(size: 32))
-                        .foregroundStyle(.secondary)
-                    Text("暂无日志")
-                        .font(.headline)
-                    Text("连接或操作后的内核诊断日志会显示在这里")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
+                ContentUnavailableView {
+                    Label(searchText.isEmpty ? "暂无日志" : "没有匹配日志", image: searchText.isEmpty ? "lucide-file-text" : "lucide-search")
+                } description: {
+                    Text(searchText.isEmpty ? "连接或操作后的内核诊断日志会显示在这里" : "尝试修改搜索关键词或级别筛选")
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -59,9 +58,41 @@ struct LogsView: View {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
                     )
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 24)
+                    .padding(20)
                 }
+            }
+        }
+        .navigationTitle("日志")
+        .searchable(text: $searchText, prompt: "过滤日志")
+        .toolbar {
+            ToolbarItemGroup {
+                Menu {
+                    Toggle("Info", isOn: $showInfo)
+                    Toggle("Warn", isOn: $showWarn)
+                    Toggle("Error", isOn: $showError)
+                } label: {
+                    Text(levelSummary)
+                }
+                .menuIndicator(.visible)
+
+                Button(isPaused ? "继续" : "暂停") {
+                    isPaused.toggle()
+                    if !isPaused { store.reloadLogs() }
+                }
+
+                Button("复制") {
+                    let text = filteredLogs
+                        .map { "[\($0.shortTime)] [\($0.level.uppercased())] \($0.message)" }
+                        .joined(separator: "\n")
+                    Clipboard.copy(text)
+                    store.showToast("已复制 \(filteredLogs.count) 条日志")
+                }
+                .disabled(filteredLogs.isEmpty)
+
+                Button("清空") {
+                    clearedAt = store.logs.first?.time ?? ISO8601DateFormatter().string(from: Date())
+                }
+                .disabled(filteredLogs.isEmpty)
             }
         }
         .task {
@@ -71,71 +102,6 @@ struct LogsView: View {
                 }
                 try? await Task.sleep(for: .seconds(2))
             }
-        }
-    }
-
-    private var levelSummary: String {
-        var selected: [String] = []
-        if showInfo { selected.append("Info") }
-        if showWarn { selected.append("Warn") }
-        if showError { selected.append("Error") }
-        switch selected.count {
-        case 3: return "全部级别"
-        case 0: return "未选级别"
-        default: return selected.joined(separator: ", ")
-        }
-    }
-
-    private var headerBar: some View {
-        HStack(spacing: 10) {
-            Text("日志")
-                .font(.title.bold())
-
-            HStack(spacing: 6) {
-                Image("lucide-search")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
-                TextField("过滤日志", text: $searchText)
-                    .textFieldStyle(.plain)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-            )
-            .frame(maxWidth: 200)
-
-            Menu {
-                Toggle("Info", isOn: $showInfo)
-                Toggle("Warn", isOn: $showWarn)
-                Toggle("Error", isOn: $showError)
-            } label: {
-                Text(levelSummary)
-            }
-            .menuIndicator(.visible)
-
-            Spacer()
-
-            Button(isPaused ? "继续" : "暂停") {
-                isPaused.toggle()
-                if !isPaused { store.reloadLogs() }
-            }
-
-            Button("复制") {
-                let text = filteredLogs
-                    .map { "[\($0.shortTime)] [\($0.level.uppercased())] \($0.message)" }
-                    .joined(separator: "\n")
-                Clipboard.copy(text)
-                store.showToast("已复制 \(filteredLogs.count) 条日志")
-            }
-            .disabled(filteredLogs.isEmpty)
-
-            Button("清空") {
-                clearedAt = store.logs.first?.time ?? ISO8601DateFormatter().string(from: Date())
-            }
-            .disabled(filteredLogs.isEmpty)
         }
     }
 
