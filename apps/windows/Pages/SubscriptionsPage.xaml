@@ -11,6 +11,20 @@
         <Grid Margin="0,0,12,0">
             <TextBlock Text="订阅" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <Button x:Name="AutoUpdateButton" MinHeight="{StaticResource ControlHeightStandard}" ToolTipService.ToolTip="设置远程订阅自动更新频率">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE145;" FontSize="13"/>
+                        <TextBlock x:Name="AutoUpdateLabel" Text="自动更新" VerticalAlignment="Center" TextLineBounds="Tight"/>
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="AutoUpdateFlyout">
+                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="关闭" Tag="0" Click="AutoUpdate_Click"/>
+                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 6 小时" Tag="6" Click="AutoUpdate_Click"/>
+                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 12 小时" Tag="12" Click="AutoUpdate_Click"/>
+                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 24 小时" Tag="24" Click="AutoUpdate_Click"/>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
                 <Button x:Name="RefreshAllButton" Content="全部更新" MinHeight="{StaticResource ControlHeightStandard}"/>
                 <Button x:Name="AddSubButton" Content="添加订阅" Style="{StaticResource AccentButtonStyle}" MinHeight="{StaticResource ControlHeightStandard}"/>
             </StackPanel>

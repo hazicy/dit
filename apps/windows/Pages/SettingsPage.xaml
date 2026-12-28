@@ -37,27 +37,6 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE145;" FontSize="16" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="订阅自动更新" Style="{StaticResource DitBodyStrongStyle}"/>
-                                <TextBlock x:Name="AutoUpdateHint" Text="仅手动更新订阅" Style="{StaticResource DitCaptionStyle}"/>
-                            </StackPanel>
-                            <ComboBox x:Name="AutoUpdateCombo" Grid.Column="2" MinWidth="104" VerticalAlignment="Center">
-                                <ComboBoxItem Content="关闭" Tag="0"/>
-                                <ComboBoxItem Content="6 小时" Tag="6"/>
-                                <ComboBoxItem Content="12 小时" Tag="12"/>
-                                <ComboBoxItem Content="24 小时" Tag="24"/>
-                            </ComboBox>
-                        </Grid>
-                    </Border>
-
-                    <Border Style="{StaticResource DitSettingCardStyle}">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
                             <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE140;" FontSize="16" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="关闭时最小化到托盘" Style="{StaticResource DitBodyStrongStyle}"/>

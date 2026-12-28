@@ -102,7 +102,12 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE125;" FontSize="16" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="系统代理" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="系统代理" Style="{StaticResource DitBodyStrongStyle}"/>
+                            <Button x:Name="CopyProxyAddressButton" Padding="0" Background="Transparent" BorderThickness="0" MinHeight="0" MinWidth="0" ToolTipService.ToolTip="点击复制代理地址">
+                                <TextBlock x:Name="ProxyAddressText" Text="127.0.0.1:2080" Style="{StaticResource DitCaptionStyle}" Typography.NumeralAlignment="Tabular"/>
+                            </Button>
+                        </StackPanel>
                         <ToggleSwitch x:Name="QuickSysProxy" AutomationProperties.Name="系统代理" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
                     </Grid>
                 </Border>
@@ -114,64 +119,13 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE158;" FontSize="16" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="TUN 模式" Style="{StaticResource DitBodyStrongStyle}" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="TUN 模式" Style="{StaticResource DitBodyStrongStyle}"/>
+                            <TextBlock Text="接管全局流量（需管理员权限）" Style="{StaticResource DitCaptionStyle}"/>
+                        </StackPanel>
                         <ToggleSwitch x:Name="QuickTun" AutomationProperties.Name="TUN 模式" ToolTipService.ToolTip="需要管理员权限" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
                     </Grid>
                 </Border>
-            </Grid>
-
-            <TextBlock Text="配置概况" Margin="0,6,0,0" Style="{StaticResource DitSectionTitleStyle}"/>
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Button x:Name="NodesCardButton" Style="{StaticResource DitCardButtonStyle}">
-                    <Border Style="{StaticResource DitCardStyle}">
-                        <Grid RowSpacing="4">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid>
-                                <TextBlock Text="节点" Style="{StaticResource DitCaptionStyle}"/>
-                                <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE06F;" FontSize="12" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <TextBlock x:Name="NodeCountText" Grid.Row="1" Text="0" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
-                        </Grid>
-                    </Border>
-                </Button>
-                <Button x:Name="GroupsCardButton" Grid.Column="1" Style="{StaticResource DitCardButtonStyle}">
-                    <Border Style="{StaticResource DitCardStyle}">
-                        <Grid RowSpacing="4">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid>
-                                <TextBlock Text="策略分组" Style="{StaticResource DitCaptionStyle}"/>
-                                <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE06F;" FontSize="12" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <TextBlock x:Name="GroupCountText" Grid.Row="1" Text="0" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
-                        </Grid>
-                    </Border>
-                </Button>
-                <Button x:Name="PortCardButton" Grid.Column="2" Style="{StaticResource DitCardButtonStyle}" ToolTipService.ToolTip="点击复制混合代理地址">
-                    <Border Style="{StaticResource DitCardStyle}">
-                        <Grid RowSpacing="4">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Grid>
-                                <TextBlock x:Name="PortLabelText" Text="监听端口" Style="{StaticResource DitCaptionStyle}"/>
-                                <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE09E;" FontSize="12" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                            <TextBlock x:Name="PortValueText" Grid.Row="1" Text="2080" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource DitTextPrimaryBrush}" Typography.NumeralAlignment="Tabular"/>
-                        </Grid>
-                    </Border>
-                </Button>
             </Grid>
         </StackPanel>
     </ScrollViewer>

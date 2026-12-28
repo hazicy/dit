@@ -30,9 +30,7 @@ public sealed partial class DashboardPage : UserControl
         ModeDirect.Click += async (_, _) => await state.SetMode("direct");
         QuickSysProxy.Toggled += (_, _) => { if (!syncing) state.SetSystemProxy(QuickSysProxy.IsOn); };
         QuickTun.Toggled += async (_, _) => { if (!syncing) await state.SetTun(QuickTun.IsOn); };
-        NodesCardButton.Click += (_, _) => state.RequestNavigate(NavPage.Subscriptions);
-        GroupsCardButton.Click += (_, _) => state.RequestNavigate(NavPage.Proxies);
-        PortCardButton.Click += (_, _) =>
+        CopyProxyAddressButton.Click += (_, _) =>
         {
             var addr = $"http://127.0.0.1:{state.MixedPort}";
             var pkg = new DataPackage();
@@ -44,13 +42,11 @@ public sealed partial class DashboardPage : UserControl
         state.Traffic.Sampled += AddSample;
         ChartArea.SizeChanged += (_, _) => DrawTraffic();
         state.StateChanged += Sync;
-        state.GroupsChanged += Sync;
         ActualThemeChanged += (_, _) => Sync();
         Unloaded += (_, _) =>
         {
             state.Traffic.Sampled -= AddSample;
             state.StateChanged -= Sync;
-            state.GroupsChanged -= Sync;
         };
         Sync();
     }
@@ -141,12 +137,10 @@ public sealed partial class DashboardPage : UserControl
         ModeRule.IsChecked = state.Mode == "rule";
         ModeGlobal.IsChecked = state.Mode == "global";
         ModeDirect.IsChecked = state.Mode == "direct";
-        PortValueText.Text = state.MixedPort.ToString();
+        ProxyAddressText.Text = $"127.0.0.1:{state.MixedPort}";
 
         QuickSysProxy.IsOn = state.SystemProxyEnabled;
         QuickTun.IsOn = state.TunEnabled;
-        NodeCountText.Text = state.Nodes.Length.ToString();
-        GroupCountText.Text = state.Groups.Length.ToString();
         syncing = false;
     }
 }

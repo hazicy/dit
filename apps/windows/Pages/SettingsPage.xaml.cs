@@ -28,22 +28,6 @@ public sealed partial class SettingsPage : UserControl
                 state.Toast("设置开机自启失败");
             }
         };
-        AutoUpdateCombo.SelectionChanged += async (_, _) =>
-        {
-            if (syncing || AutoUpdateCombo.SelectedItem is not ComboBoxItem item) return;
-            if (!int.TryParse(item.Tag?.ToString(), out var hours)) return;
-            try
-            {
-                await DitCore.SetAutoUpdateHours(hours);
-                AutoUpdateHint.Text = hours > 0 ? $"每 {hours} 小时后台更新远程订阅" : "仅手动更新订阅";
-                state.Toast(hours > 0 ? $"已开启每 {hours} 小时自动更新订阅" : "已关闭订阅自动更新");
-            }
-            catch
-            {
-                Sync();
-                state.Toast("设置订阅自动更新失败");
-            }
-        };
         SavePortButton.Click += async (_, _) =>
         {
             if (!int.TryParse(PortInput.Text?.Trim(), out var port) || port < 1024 || port > 65535)
@@ -83,16 +67,6 @@ public sealed partial class SettingsPage : UserControl
         syncing = true;
         CloseToTrayToggle.IsOn = state.CloseToTray;
         LaunchAtLoginToggle.IsOn = LaunchAtLogin.IsEnabled();
-        var hours = DitCore.GetAutoUpdateHours();
-        AutoUpdateHint.Text = hours > 0 ? $"每 {hours} 小时后台更新远程订阅" : "仅手动更新订阅";
-        foreach (var obj in AutoUpdateCombo.Items)
-        {
-            if (obj is ComboBoxItem item && item.Tag?.ToString() == hours.ToString())
-            {
-                AutoUpdateCombo.SelectedItem = item;
-                break;
-            }
-        }
         var port = state.MixedPort;
         PortInput.Text = port.ToString();
         MixedAddressText.Text = $"http://127.0.0.1:{port}";
