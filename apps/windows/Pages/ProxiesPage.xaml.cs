@@ -206,7 +206,7 @@ public sealed partial class ProxiesPage : UserControl
         sortMode = DitCore.GetSetting("proxy_sort", "default");
         if (sortMode is not ("default" or "delay" or "name")) sortMode = "default";
 
-        SearchBox.TextChanged += (_, _) => Render();
+        SearchBox.TextChanged += _ => Render();
         var sortMenu = new MenuFlyout();
         foreach (var (key, label) in new[] { ("default", "默认顺序"), ("delay", "按延迟"), ("name", "按名称") })
         {

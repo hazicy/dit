@@ -28,9 +28,9 @@ public sealed partial class LogsPage : UserControl
     {
         InitializeComponent();
 
-        SearchBox.TextChanged += (_, _) =>
+        SearchBox.TextChanged += text =>
         {
-            searchQuery = SearchBox.Text?.Trim() ?? "";
+            searchQuery = text.Trim();
             Render();
         };
 
@@ -56,8 +56,11 @@ public sealed partial class LogsPage : UserControl
         };
         Loaded += async (_, _) =>
         {
-            timer.Start();
-            await RefreshAsync();
+            if (Visibility == Visibility.Visible)
+            {
+                timer.Start();
+                await RefreshAsync();
+            }
         };
         Unloaded += (_, _) =>
         {
@@ -70,7 +73,17 @@ public sealed partial class LogsPage : UserControl
         };
         visibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, async (_, _) =>
         {
-            if (Visibility == Visibility.Visible) await RefreshAsync();
+            if (Visibility == Visibility.Visible)
+            {
+                if (!timer.IsEnabled) timer.Start();
+                await RefreshAsync();
+            }
+            else
+            {
+                timer.Stop();
+                rawLogs = Array.Empty<LogEntry>();
+                LogsRepeater.ItemsSource = null;
+            }
         });
     }
 

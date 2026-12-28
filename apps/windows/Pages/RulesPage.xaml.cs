@@ -16,7 +16,7 @@ public sealed partial class RulesPage : UserControl
     public RulesPage()
     {
         InitializeComponent();
-        SearchBox.TextChanged += (_, _) => Render();
+        SearchBox.TextChanged += _ => Render();
         RefreshButton.Click += async (_, _) => await ReloadAsync();
         state.StateChanged += async () =>
         {
@@ -24,7 +24,15 @@ public sealed partial class RulesPage : UserControl
         };
         visibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, async (_, _) =>
         {
-            if (Visibility == Visibility.Visible) await ReloadAsync();
+            if (Visibility == Visibility.Visible)
+            {
+                await ReloadAsync();
+            }
+            else
+            {
+                allRules = Array.Empty<RuleInfo>();
+                RulesRepeater.ItemsSource = null;
+            }
         });
         Loaded += async (_, _) =>
         {

@@ -1,0 +1,27 @@
+<UserControl
+    x:Class="Dit.Controls.SearchToggle"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid VerticalAlignment="Center">
+        <Button
+            x:Name="OpenButton"
+            Width="32"
+            Height="32"
+            Padding="0"
+            ToolTipService.ToolTip="搜索"
+            AutomationProperties.Name="搜索">
+            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE721;" FontSize="13"/>
+        </Button>
+        <AutoSuggestBox
+            x:Name="InputBox"
+            QueryIcon="Find"
+            Width="32"
+            Opacity="0"
+            Visibility="Collapsed"
+            VerticalAlignment="Center">
+            <AutoSuggestBox.OpacityTransition>
+                <ScalarTransition Duration="0:0:0.14"/>
+            </AutoSuggestBox.OpacityTransition>
+        </AutoSuggestBox>
+    </Grid>
+</UserControl>

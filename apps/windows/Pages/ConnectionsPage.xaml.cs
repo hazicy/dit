@@ -41,7 +41,7 @@ public sealed partial class ConnectionsPage : UserControl
     public ConnectionsPage()
     {
         InitializeComponent();
-        SearchBox.TextChanged += (_, _) => Render();
+        SearchBox.TextChanged += _ => Render();
         PauseButton.Click += async (_, _) =>
         {
             paused = PauseButton.IsChecked == true;
@@ -79,6 +79,7 @@ public sealed partial class ConnectionsPage : UserControl
         else
         {
             pollTimer.Stop();
+            ConnectionsRepeater.ItemsSource = null;
         }
     }
 
