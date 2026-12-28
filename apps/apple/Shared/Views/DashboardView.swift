@@ -9,20 +9,28 @@ struct DashboardView: View {
                 heroSection
             }
 
-            Section("分流模式") {
-                Picker("分流策略", selection: Binding(
-                    get: { store.routingMode },
-                    set: { store.setRoutingMode($0) }
-                )) {
-                    ForEach(RoutingMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
+            Section("代理控制") {
+                LabeledContent {
+                    Picker("分流模式", selection: Binding(
+                        get: { store.routingMode },
+                        set: { store.setRoutingMode($0) }
+                    )) {
+                        ForEach(RoutingMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .disabled(store.busy)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        Text("分流模式")
                     }
                 }
-                .pickerStyle(.segmented)
-                .disabled(store.busy)
-            }
 
-            Section("流量接管") {
                 Toggle(isOn: Binding(
                     get: { store.systemProxyEnabled },
                     set: { store.setSystemProxy($0) }
@@ -106,23 +114,23 @@ struct DashboardView: View {
                 .disabled(store.busy)
             }
 
-            if store.isConnected {
-                Divider()
-                HStack(spacing: 24) {
-                    trafficMetric(
-                        label: "↓ 下载",
-                        speed: store.traffic.downloadSpeed,
-                        samples: store.traffic.downloadHistory,
-                        color: .accentColor
-                    )
-                    trafficMetric(
-                        label: "↑ 上传",
-                        speed: store.traffic.uploadSpeed,
-                        samples: store.traffic.uploadHistory,
-                        color: .green
-                    )
-                }
+            Divider()
+
+            HStack(spacing: 24) {
+                trafficMetric(
+                    label: "↓ 下载",
+                    speed: store.isConnected ? store.traffic.downloadSpeed : "0 B/s",
+                    samples: store.isConnected ? store.traffic.downloadHistory : [],
+                    color: .accentColor
+                )
+                trafficMetric(
+                    label: "↑ 上传",
+                    speed: store.isConnected ? store.traffic.uploadSpeed : "0 B/s",
+                    samples: store.isConnected ? store.traffic.uploadHistory : [],
+                    color: .green
+                )
             }
+            .opacity(store.isConnected ? 1 : 0.45)
         }
         .padding(.vertical, 4)
     }
