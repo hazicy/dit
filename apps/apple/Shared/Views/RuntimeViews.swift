@@ -284,3 +284,103 @@ struct HealthSheetView: View {
         #endif
     }
 }
+
+struct TrafficAnalyticsView: View {
+    let store: CoreStore
+    @State private var mode = 0 // 0=live, 1=today, 2=month
+    @State private var dimension = ""
+    @State private var summary = "等待实时流量采样…"
+    @State private var entries: [RtUsage] = []
+
+    private var rows: [RtUsage] {
+        let list = dimension.isEmpty ? entries : entries.filter { $0.dimension == dimension }
+        return list.sorted { ($0.upload + $0.download) > ($1.upload + $1.download) }
+    }
+
+    var body: some View {
+        let maxBytes = rows.map { $0.upload + $0.download }.max() ?? 0
+        Form {
+            Section {
+                Picker("范围", selection: $mode) {
+                    Text("实时").tag(0)
+                    Text("今日").tag(1)
+                    Text("本月").tag(2)
+                }
+                .pickerStyle(.segmented)
+
+                Picker("维度", selection: $dimension) {
+                    Text("全部").tag("")
+                    Text("进程").tag("process")
+                    Text("节点").tag("node")
+                    Text("策略组").tag("group")
+                }
+                .pickerStyle(.segmented)
+
+                Text(summary)
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("流量排行") {
+                if rows.isEmpty {
+                    Text("暂无流量记录").foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { _, u in
+                        let kind = switch u.dimension {
+                        case "total": "合计"
+                        case "node": "节点"
+                        case "group": "策略组"
+                        default: "进程"
+                        }
+                        let ratio = maxBytes > 0 ? min(1.0, Double(u.upload + u.download) / Double(maxBytes)) : 0
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                Text(kind)
+                                    .font(.caption2.weight(.medium))
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(.quaternary, in: .rect(cornerRadius: 4))
+                                Text(u.name.isEmpty ? "全部流量" : u.name)
+                                    .lineLimit(1)
+                                Spacer()
+                                Text("↑ \(TrafficMonitor.formatBytes(Double(u.upload)))  ↓ \(TrafficMonitor.formatBytes(Double(u.download)))")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            ProgressView(value: ratio)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .task(id: mode) {
+            if mode == 0 {
+                summary = "等待实时流量采样…"
+                while !Task.isCancelled {
+                    do {
+                        let live = try await store.apiLive()
+                        summary = "实时速率  ↑ \(TrafficMonitor.formatBytes(Double(live.rates.uploadRate)))/s   ↓ \(TrafficMonitor.formatBytes(Double(live.rates.downloadRate)))/s"
+                        entries = live.entries
+                    } catch {
+                        summary = error.localizedDescription
+                        entries = []
+                        return
+                    }
+                }
+            } else {
+                let fmt = DateFormatter()
+                fmt.dateFormat = mode == 1 ? "yyyy-MM-dd" : "yyyy-MM"
+                let period = fmt.string(from: Date())
+                summary = "历史统计（\(period)）"
+                do {
+                    entries = try await store.apiHistory(period)
+                } catch {
+                    summary = error.localizedDescription
+                    entries = []
+                }
+            }
+        }
+    }
+}

@@ -4,6 +4,7 @@ struct ConnectionsView: View {
     @Bindable var store: CoreStore
     @State private var searchText = ""
     @State private var isPaused = false
+    @State private var tab = 0
 
     private var filtered: [Connection] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -17,7 +18,9 @@ struct ConnectionsView: View {
 
     var body: some View {
         Group {
-            if filtered.isEmpty {
+            if tab == 1 {
+                TrafficAnalyticsView(store: store)
+            } else if filtered.isEmpty {
                 ContentUnavailableView {
                     Label(searchText.isEmpty ? "暂无活跃连接" : "没有匹配连接", image: searchText.isEmpty ? "lucide-activity" : "lucide-search")
                 } description: {
@@ -39,30 +42,40 @@ struct ConnectionsView: View {
         .navigationTitle("连接")
         .searchable(text: $searchText, prompt: "搜索域名、规则或节点")
         .toolbar {
-            ToolbarItemGroup {
-                Button {
-                    isPaused.toggle()
-                    if !isPaused {
-                        Task { await store.reloadConnections() }
-                    }
-                } label: {
-                    Text(isPaused ? "继续" : "暂停")
+            ToolbarItem(placement: .principal) {
+                Picker("", selection: $tab) {
+                    Text("活跃连接").tag(0)
+                    Text("流量统计").tag(1)
                 }
-                .help("暂停 / 恢复实时刷新")
-
-                if !store.connections.isEmpty {
-                    Button(role: .destructive) {
-                        store.closeAllConnections()
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 200)
+            }
+            ToolbarItemGroup {
+                if tab == 0 {
+                    Button {
+                        isPaused.toggle()
+                        if !isPaused {
+                            Task { await store.reloadConnections() }
+                        }
                     } label: {
-                        Label("断开全部", image: "lucide-trash-2")
+                        Text(isPaused ? "继续" : "暂停")
                     }
-                    .help("断开全部活跃连接")
+                    .help("暂停 / 恢复实时刷新")
+
+                    if !store.connections.isEmpty {
+                        Button(role: .destructive) {
+                            store.closeAllConnections()
+                        } label: {
+                            Label("断开全部", image: "lucide-trash-2")
+                        }
+                        .help("断开全部活跃连接")
+                    }
                 }
             }
         }
         .task {
             while !Task.isCancelled {
-                if !isPaused {
+                if !isPaused && tab == 0 {
                     await store.reloadConnections()
                 }
                 try? await Task.sleep(for: .seconds(1))

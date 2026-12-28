@@ -26,8 +26,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import app.dit.client.store.RtRouteMatch
+import app.dit.client.store.RuntimeApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -97,6 +103,60 @@ fun RulesScreen(
                 }
             }
         )
+
+        val scope = rememberCoroutineScope()
+        var matchInput by rememberSaveable { mutableStateOf("") }
+        var matchResult by remember { mutableStateOf<RtRouteMatch?>(null) }
+        var matchError by remember { mutableStateOf("") }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = matchInput,
+                    onValueChange = { matchInput = it },
+                    placeholder = { Text("路由模拟测试：域名或 IP:端口") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                FilledTonalButton(
+                    enabled = matchInput.isNotBlank(),
+                    onClick = {
+                        val target = matchInput.trim()
+                        scope.launch {
+                            matchError = ""
+                            runCatching { withContext(Dispatchers.IO) { RuntimeApi.matchRule(target) } }
+                                .onSuccess { matchResult = it }
+                                .onFailure { matchResult = null; matchError = it.message ?: "匹配失败" }
+                        }
+                    }
+                ) { Text("测试") }
+            }
+            matchResult?.let { m ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(4.dp)) {
+                        Text(m.ruleType, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    }
+                    if (m.rulePayload.isNotEmpty()) {
+                        Text(m.rulePayload, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    }
+                    Text("→", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        if (m.resolved.isEmpty() || m.resolved == m.proxy) m.proxy else "${m.proxy} → ${m.resolved}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            if (matchError.isNotEmpty()) {
+                Text(matchError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+        }
 
         OutlinedTextField(
             value = search,

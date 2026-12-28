@@ -54,10 +54,11 @@ fun ConnectionsScreen(
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     var isPaused by rememberSaveable { mutableStateOf(false) }
+    var showTraffic by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(isPaused) {
+    LaunchedEffect(isPaused, showTraffic) {
         while (isActive) {
-            if (!isPaused) onRefresh()
+            if (!isPaused && !showTraffic) onRefresh()
             delay(1000)
         }
     }
@@ -107,16 +108,20 @@ fun ConnectionsScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            isPaused = !isPaused
-                            if (!isPaused) onRefresh()
-                        },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-                    ) {
-                        Text(if (isPaused) "继续" else "暂停", style = MaterialTheme.typography.labelLarge)
+                    FilterChip(selected = !showTraffic, onClick = { showTraffic = false }, label = { Text("活跃") })
+                    FilterChip(selected = showTraffic, onClick = { showTraffic = true }, label = { Text("统计") })
+                    if (!showTraffic) {
+                        OutlinedButton(
+                            onClick = {
+                                isPaused = !isPaused
+                                if (!isPaused) onRefresh()
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                        ) {
+                            Text(if (isPaused) "继续" else "暂停", style = MaterialTheme.typography.labelLarge)
+                        }
                     }
-                    if (connections.isNotEmpty()) {
+                    if (!showTraffic && connections.isNotEmpty()) {
                         FilledTonalButton(
                             onClick = onCloseAll,
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
@@ -129,7 +134,7 @@ fun ConnectionsScreen(
                 }
             }
 
-            if (connections.isNotEmpty() || search.isNotEmpty()) {
+            if (!showTraffic && (connections.isNotEmpty() || search.isNotEmpty())) {
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
@@ -149,7 +154,9 @@ fun ConnectionsScreen(
             }
         }
 
-        if (filtered.isEmpty()) {
+        if (showTraffic) {
+            TrafficAnalyticsView()
+        } else if (filtered.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
