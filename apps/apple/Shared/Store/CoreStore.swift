@@ -3,52 +3,92 @@ import NetworkExtension
 import Observation
 import Mobile
 
-struct Node: Identifiable, Hashable {
-    let id: Int64
-    let name: String
-    let subscription: String
-    let protocolName: String
-}
-
-struct ProxyGroup: Identifiable, Hashable, Decodable {
-    var id: String { name }
-    let name: String
-    let type: String
-    let now: String
-    let proxies: [String]
-}
-
 @MainActor
 @Observable
 final class CoreStore {
     static let appGroup = "group.app.dit.client"
     static let tunnelBundleID = "app.dit.client.tunnel"
+    static let listenPort = 2080
+    static let mixedProxyAddress = "http://127.0.0.1:\(listenPort)"
 
+    var selectedTab: NavTab = .dashboard
     var nodes: [Node] = []
     var groups: [ProxyGroup] = []
-    var activeGroup: String = "PROXY"
     var selectedNodeID: Int64? {
         didSet {
             if let id = selectedNodeID { try? client?.setSelectedNode(id) }
         }
     }
-    var routingMode: String = "global"
+    var routingMode: RoutingMode = .rule
     var tunEnabled: Bool = true
     var systemProxyEnabled: Bool = false
     var delays: [Int64: Int64] = [:]
+    var testingGroups: Set<String> = []
+    var isTestingAll: Bool = false
     var vpnStatus: NEVPNStatus = .disconnected
     var errorMessage: String?
+    var toastMessage: String?
     var busy = false
+
+    let traffic = TrafficMonitor()
 
     private var client: MobileClient?
     private var manager: NETunnelProviderManager?
     private var statusObserver: NSObjectProtocol?
+    private var trafficTask: Task<Void, Never>?
+    private var toastTask: Task<Void, Never>?
 
     var isConnected: Bool { vpnStatus == .connected }
-    var isTransitioning: Bool { vpnStatus == .connecting || vpnStatus == .disconnecting || vpnStatus == .reasserting }
+    var isTransitioning: Bool {
+        vpnStatus == .connecting || vpnStatus == .disconnecting || vpnStatus == .reasserting
+    }
+
+    var statusText: String {
+        switch vpnStatus {
+        case .connected: "已连接"
+        case .connecting: "正在连接…"
+        case .disconnecting: "正在断开…"
+        case .reasserting: "正在重连…"
+        default: "未连接"
+        }
+    }
+
+    var connectionHint: String {
+        if isConnected {
+            return "已运行 \(traffic.duration) · 累计 \(traffic.totalTraffic)"
+        }
+        if nodes.isEmpty {
+            return "请先在「订阅」页添加订阅"
+        }
+        return "共 \(nodes.count) 个节点 · \(routingMode.title)模式"
+    }
 
     var subscriptions: [String] {
         Array(Set(nodes.map(\.subscription))).sorted()
+    }
+
+    func nodeCount(for subscription: String) -> Int {
+        nodes.filter { $0.subscription == subscription }.count
+    }
+
+    func node(named name: String) -> Node? {
+        nodes.first { $0.name == name }
+    }
+
+    func delay(forProxy name: String, in group: ProxyGroup) -> Int64? {
+        if let id = node(named: name)?.id, let ms = delays[id] {
+            return ms
+        }
+        return group.memberDelays?[name]
+    }
+
+    func showToast(_ message: String) {
+        toastTask?.cancel()
+        toastMessage = message
+        toastTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { toastMessage = nil }
+        }
     }
 
     func bootstrap() async {
@@ -57,12 +97,14 @@ final class CoreStore {
             var err: NSError?
             client = MobileOpen(root, &err)
             if let err { throw err }
-            routingMode = client?.routingMode() ?? "global"
+            if let raw = client?.routingMode(), let mode = RoutingMode(rawValue: raw) {
+                routingMode = mode
+            }
             if let saved = client?.selectedNode(), saved > 0 {
                 selectedNodeID = saved
             }
             try reloadNodes()
-            try await loadTunnelManager()
+            try? await loadTunnelManager()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -89,9 +131,6 @@ final class CoreStore {
            let data = json.data(using: .utf8),
            let decoded = try? JSONDecoder().decode([ProxyGroup].self, from: data) {
             groups = decoded
-            if !groups.contains(where: { $0.name == activeGroup }) {
-                activeGroup = groups.first?.name ?? "PROXY"
-            }
         }
     }
 
@@ -99,12 +138,14 @@ final class CoreStore {
         do {
             try client?.selectGroupProxy(group, name: name)
             reloadGroups()
+            showToast("已切换 \(group) → \(name)")
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    func addFeed(id: String, input: String) async {
+    func addFeed(id: String, input: String) async -> Bool {
+        var succeeded = false
         await perform {
             guard let client = self.client else { return }
             let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -115,13 +156,29 @@ final class CoreStore {
                 try client.add(id, body: trimmed)
             }
             try self.reloadNodes()
+            succeeded = true
+            self.showToast("已添加订阅「\(id)」")
         }
+        return succeeded
     }
 
     func refreshFeed(_ id: String) async {
         await perform {
             try self.client?.refresh(id)
             try self.reloadNodes()
+            self.showToast("已更新「\(id)」")
+        }
+    }
+
+    func refreshAllFeeds() async {
+        let ids = subscriptions
+        guard !ids.isEmpty else { return }
+        await perform {
+            for id in ids {
+                try self.client?.refresh(id)
+            }
+            try self.reloadNodes()
+            self.showToast("已更新全部 \(ids.count) 个订阅")
         }
     }
 
@@ -129,24 +186,23 @@ final class CoreStore {
         await perform {
             try self.client?.remove(id)
             try self.reloadNodes()
+            self.showToast("已删除「\(id)」")
         }
     }
 
-    func selectProxy(_ name: String) {
+    func setRoutingMode(_ mode: RoutingMode) {
         do {
-            try client?.selectProxy(name)
-            if name == "AUTO" {
-                selectedNodeID = nil
-            } else if name.hasPrefix("node-"), let id = Int64(name.dropFirst(5)) {
-                selectedNodeID = id
-            }
+            try client?.setRoutingMode(mode.rawValue)
+            routingMode = mode
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
     func testAllDelays() async {
-        guard let client else { return }
+        guard let client, !isTestingAll else { return }
+        isTestingAll = true
+        defer { isTestingAll = false }
         let json: String = await Task.detached {
             var err: NSError?
             let res = client.testAllDelaysJSON(&err)
@@ -154,21 +210,31 @@ final class CoreStore {
         }.value
         if let data = json.data(using: .utf8),
            let raw = try? JSONSerialization.jsonObject(with: data) as? [String: NSNumber] {
-            var next: [Int64: Int64] = [:]
+            var next = delays
             for (k, v) in raw {
                 if let id = Int64(k) { next[id] = v.int64Value }
             }
             delays = next
         }
+        reloadGroups()
+        showToast("全部节点测速完成")
     }
 
-    func setRoutingMode(_ mode: String) {
-        do {
-            try client?.setRoutingMode(mode)
-            routingMode = mode
-        } catch {
-            errorMessage = error.localizedDescription
+    func testGroupDelays(_ group: ProxyGroup) async {
+        guard let client, !testingGroups.contains(group.name) else { return }
+        testingGroups.insert(group.name)
+        defer { testingGroups.remove(group.name) }
+
+        let targetIDs = group.proxies.compactMap { node(named: $0)?.id }
+        for id in targetIDs {
+            let ms: Int64 = await Task.detached {
+                var val: Int64 = -1
+                try? client.testDelay(id, ret0_: &val)
+                return val
+            }.value
+            delays[id] = ms
         }
+        reloadGroups()
     }
 
     func testDelay(for nodeID: Int64) async {
@@ -183,7 +249,11 @@ final class CoreStore {
 
     func toggleConnection() async {
         await perform {
-            guard let manager = self.manager else { return }
+            guard let manager = self.manager else {
+                throw NSError(domain: "Dit", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "未配置 Network Extension 签名，请在 Xcode 中设置 Development Team 后运行"
+                ])
+            }
             if self.isConnected || self.isTransitioning {
                 manager.connection.stopVPNTunnel()
                 return
@@ -208,14 +278,40 @@ final class CoreStore {
         try await mgr.loadFromPreferences()
 
         manager = mgr
-        vpnStatus = mgr.connection.status
+        updateVPNStatus(mgr.connection.status)
         statusObserver = NotificationCenter.default.addObserver(
             forName: .NEVPNStatusDidChange,
             object: mgr.connection,
             queue: .main
         ) { [weak self] _ in
+            let status = mgr.connection.status
             Task { @MainActor in
-                self?.vpnStatus = mgr.connection.status
+                self?.updateVPNStatus(status)
+            }
+        }
+    }
+
+    private func updateVPNStatus(_ status: NEVPNStatus) {
+        let wasConnected = isConnected
+        vpnStatus = status
+        if status == .connected && !wasConnected {
+            traffic.reset()
+            startTrafficPolling()
+        } else if status != .connected {
+            trafficTask?.cancel()
+            trafficTask = nil
+            traffic.clear()
+        }
+    }
+
+    private func startTrafficPolling() {
+        trafficTask?.cancel()
+        trafficTask = Task { [weak self] in
+            while !Task.isCancelled {
+                if let client = self?.client, let snap = try? client.traffic() {
+                    self?.traffic.record(upload: snap.upload, download: snap.download)
+                }
+                try? await Task.sleep(for: .seconds(1))
             }
         }
     }
