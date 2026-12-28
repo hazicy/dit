@@ -126,15 +126,16 @@ fun SettingsScreen(
         }
 
         item {
+            RuntimeSettingsSections(online = kernelMemory > 0L)
+        }
+
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "诊断与内核",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                var managing by rememberSaveable { mutableStateOf(false) }
-                OutlinedButton(onClick = { managing = true }) { Text("运行时管理") }
-                if (managing) RuntimeDialog { managing = false }
                 SettingCard(
                     title = "分流规则",
                     subtitle = "查看当前生效的内核分流规则列表"

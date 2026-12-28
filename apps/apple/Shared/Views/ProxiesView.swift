@@ -124,7 +124,7 @@ struct ProxiesView: View {
         }
         .navigationTitle("代理")
         .searchable(text: $searchText, prompt: "搜索分组或节点")
-        .sheet(isPresented: $showDetails) { RuntimePanel(store: store, initial: .health) }
+        .sheet(isPresented: $showDetails) { HealthSheetView(store: store) }
         .toolbar {
             ToolbarItem { Button("节点健康") { showDetails = true } }
             if !store.groups.isEmpty || !store.nodes.isEmpty {

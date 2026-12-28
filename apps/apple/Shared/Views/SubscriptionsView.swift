@@ -41,7 +41,7 @@ struct SubscriptionsView: View {
             }
         }
         .navigationTitle("订阅")
-        .sheet(isPresented: $showDetails) { RuntimePanel(store: store, initial: .providers) }
+        .sheet(isPresented: $showDetails) { ProvidersSheetView(store: store) }
         .toolbar {
             ToolbarItem { Button("提供者") { showDetails = true } }
             if !store.subscriptions.isEmpty {

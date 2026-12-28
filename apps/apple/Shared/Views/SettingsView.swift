@@ -168,11 +168,8 @@ struct SettingsView: View {
                 }
             }
             #endif
-            Section {
-                Button("运行时管理") { managing = true }
-            }
+            RuntimeSettingsSections(store: store)
         }
-        .sheet(isPresented: $managing) { RuntimePanel(store: store) }
         .formStyle(.grouped)
         .navigationTitle("设置")
         .onAppear {

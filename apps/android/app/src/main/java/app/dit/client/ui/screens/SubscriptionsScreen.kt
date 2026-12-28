@@ -80,7 +80,9 @@ fun SubscriptionsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            RuntimeLink("提供者", RuntimeSection.Providers)
+            var showProviders by remember { mutableStateOf(false) }
+            OutlinedButton(onClick = { showProviders = true }) { Text("提供者") }
+            if (showProviders) ProvidersDialog { showProviders = false }
             Text("订阅", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             if (feeds.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

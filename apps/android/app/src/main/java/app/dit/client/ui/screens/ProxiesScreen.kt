@@ -122,7 +122,9 @@ fun ProxiesScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                RuntimeLink("节点健康", RuntimeSection.Health)
+                var showHealth by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { showHealth = true }) { Text("健康历史") }
+                if (showHealth) HealthDialog { showHealth = false }
                 if (groups.isNotEmpty()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
