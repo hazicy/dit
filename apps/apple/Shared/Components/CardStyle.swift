@@ -76,12 +76,10 @@ struct DelayBadge: View {
 
     private var label: some View {
         Text(text)
-            .font(.caption2.weight(.medium))
+            .font(.caption.weight(.medium))
             .monospacedDigit()
             .foregroundStyle(color)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
+            .contentShape(.rect)
     }
 
     var body: some View {

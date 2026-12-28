@@ -17,16 +17,16 @@ struct SettingsView: View {
                     get: { store.launchAtLogin },
                     set: { store.setLaunchAtLogin($0) }
                 )) {
-                    Label {
+                    HStack(spacing: 10) {
+                        Image(systemName: "power")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("开机自启")
                             Text("登录 macOS 时自动启动 dit")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                    } icon: {
-                        Image(systemName: "power")
-                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -51,16 +51,16 @@ struct SettingsView: View {
                         .disabled(!isPortDirty)
                     }
                 } label: {
-                    Label {
+                    HStack(spacing: 10) {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("混合监听端口")
                             Text("同时提供 HTTP 与 SOCKS5 代理服务")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                    } icon: {
-                        Image(systemName: "arrow.left.arrow.right")
-                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -76,11 +76,11 @@ struct SettingsView: View {
                         }
                     }
                 } label: {
-                    Label {
-                        Text("代理地址")
-                    } icon: {
+                    HStack(spacing: 10) {
                         Image(systemName: "link")
                             .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        Text("代理地址")
                     }
                 }
             }
@@ -89,11 +89,11 @@ struct SettingsView: View {
                 LabeledContent {
                     Button("查看") { showingLogs = true }
                 } label: {
-                    Label {
-                        Text("运行日志")
-                    } icon: {
+                    HStack(spacing: 10) {
                         Image(systemName: "doc.text.magnifyingglass")
                             .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        Text("运行日志")
                     }
                 }
             }

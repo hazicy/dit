@@ -133,8 +133,11 @@ final class CoreStore {
             try? await loadTunnelManager()
             #if os(macOS)
             if !nodes.isEmpty, let client = self.client {
-                Task.detached(priority: .utility) {
+                Task.detached(priority: .utility) { [weak self] in
                     try? client.startCore()
+                    await MainActor.run {
+                        self?.reloadGroups()
+                    }
                 }
             }
             #endif

@@ -154,11 +154,17 @@ struct ProxiesView: View {
             }
         }
         .onAppear {
-            if !initializedExpansion, let first = store.groups.first?.name {
-                expandedGroups.insert(first)
-                initializedExpansion = true
-            }
+            expandFirstGroupIfNeeded()
         }
+        .onChange(of: store.groups.first?.name) { _, _ in
+            expandFirstGroupIfNeeded()
+        }
+    }
+
+    private func expandFirstGroupIfNeeded() {
+        guard !initializedExpansion, let first = store.groups.first?.name else { return }
+        expandedGroups.insert(first)
+        initializedExpansion = true
     }
 
     private var emptyState: some View {
@@ -212,17 +218,25 @@ struct ProxiesView: View {
                 .padding(.top, 10)
             } label: {
                 HStack(spacing: 10) {
-                    Text(group.name)
-                        .font(.body.weight(.semibold))
-                        .lineLimit(1)
-                    Text(group.metaLabel)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
+                    HStack(spacing: 10) {
+                        Text(group.name)
+                            .font(.body.weight(.semibold))
+                            .lineLimit(1)
+                        Text(group.metaLabel)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
 
-                    Spacer()
+                        Spacer()
+                    }
+                    .contentShape(.rect)
+                    .onTapGesture {
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            isExpanded.wrappedValue.toggle()
+                        }
+                    }
 
                     Button {
                         Task { await store.testGroupDelays(group) }
@@ -249,6 +263,8 @@ struct ProxiesView: View {
                     }
                 }
             }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
         }
     }
 }

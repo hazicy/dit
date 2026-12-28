@@ -9,7 +9,7 @@ struct DashboardView: View {
                 heroSection
             }
 
-            Section {
+            Section("分流模式") {
                 Picker("分流策略", selection: Binding(
                     get: { store.routingMode },
                     set: { store.setRoutingMode($0) }
@@ -20,10 +20,6 @@ struct DashboardView: View {
                 }
                 .pickerStyle(.segmented)
                 .disabled(store.busy)
-            } header: {
-                Text("分流模式")
-            } footer: {
-                Text(store.routingMode.hint)
             }
 
             Section("流量接管") {
@@ -31,7 +27,10 @@ struct DashboardView: View {
                     get: { store.systemProxyEnabled },
                     set: { store.setSystemProxy($0) }
                 )) {
-                    Label {
+                    HStack(spacing: 10) {
+                        Image(systemName: "network")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("系统代理")
                             Button {
@@ -45,23 +44,20 @@ struct DashboardView: View {
                             .buttonStyle(.plain)
                             .help("点击复制代理地址")
                         }
-                    } icon: {
-                        Image(systemName: "network")
-                            .foregroundStyle(.secondary)
                     }
                 }
 
                 Toggle(isOn: $store.tunEnabled) {
-                    Label {
+                    HStack(spacing: 10) {
+                        Image(systemName: "shield.lefthalf.filled")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("TUN 模式")
                             Text("通过 Network Extension 接管全局流量")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                    } icon: {
-                        Image(systemName: "shield.lefthalf.filled")
-                            .foregroundStyle(.secondary)
                     }
                 }
             }

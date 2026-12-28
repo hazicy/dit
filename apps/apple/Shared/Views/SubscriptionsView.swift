@@ -105,7 +105,10 @@ struct SubscriptionsView: View {
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                Label {
+                HStack(spacing: 10) {
+                    Image(systemName: isRemote ? "link" : "doc.text")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 18)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 6) {
                             Text(id)
@@ -124,9 +127,6 @@ struct SubscriptionsView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
-                } icon: {
-                    Image(systemName: isRemote ? "link" : "doc.text")
-                        .foregroundStyle(.secondary)
                 }
 
                 Spacer()
@@ -160,7 +160,7 @@ struct SubscriptionsView: View {
                     }
                     .disabled(store.busy || store.isConnected)
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
                         .foregroundStyle(.secondary)
                 }
                 .menuStyle(.borderlessButton)
