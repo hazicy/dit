@@ -3,9 +3,14 @@ import SwiftUI
 struct ProxiesView: View {
     @Bindable var store: CoreStore
     @State private var searchText = ""
-    @State private var sortMode: ProxySortMode = .default
+    @AppStorage("proxy_sort") private var sortModeRaw: Int = ProxySortMode.default.rawValue
     @State private var expandedGroups: Set<String> = []
     @State private var initializedExpansion = false
+
+    private var sortMode: ProxySortMode {
+        get { ProxySortMode(rawValue: sortModeRaw) ?? .default }
+        nonmutating set { sortModeRaw = newValue.rawValue }
+    }
 
     private let gridColumns = [
         GridItem(.adaptive(minimum: 205), spacing: 10)
