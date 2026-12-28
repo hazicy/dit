@@ -122,7 +122,7 @@ fun ProxiesScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("代理", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                RuntimeLink("节点健康", RuntimeSection.Health)
                 if (groups.isNotEmpty()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

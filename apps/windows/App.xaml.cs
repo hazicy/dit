@@ -32,6 +32,6 @@ public partial class App : Application
         window = new MainWindow();
         window.Activate();
         window.DispatcherQueue.TryEnqueue(async () =>
-            await Services.AppState.Current.RunSubscriptionOp("list", "", ""));
+            await Services.AppState.Current.RunSubscriptionOp(Services.FeedAction.List, "", ""));
     }
 }

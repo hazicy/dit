@@ -48,6 +48,18 @@ public sealed partial class RulesPage : UserControl
         };
     }
 
+    private async void ToggleRule(object sender, RoutedEventArgs args)
+    {
+        if (sender is not Button { DataContext: RuleInfo rule } button) return;
+        button.IsEnabled = false;
+        try
+        {
+            await RuntimeApi.SetRule(new(rule.Index, rule.Generation, !rule.Disabled));
+        }
+        catch (Exception error) { state.Toast(error.Message); }
+        finally { button.IsEnabled = true; await ReloadAsync(); }
+    }
+
     private async Task ReloadAsync()
     {
         allRules = await DitCore.Rules();

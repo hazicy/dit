@@ -8,8 +8,9 @@ import app.dit.client.model.RuleItem
 import app.dit.client.model.SubscriptionDetail
 import mobile.Client
 import mobile.Mobile
-import org.json.JSONArray
 import org.json.JSONObject
+
+class SubscriptionReloadException(message: String) : IllegalStateException(message)
 
 object Core {
     private lateinit var client: Client
@@ -21,153 +22,118 @@ object Core {
     fun start(fd: Int, node: Long) = client.start(fd, node)
     fun stop() = client.stop()
 
-    fun nodes(): List<Node> {
-        val list = client.listNodes()
-        return List(list.len().toInt()) { i ->
-            val item = list.get(i.toLong())
-            Node(item.id, item.name, item.subscription, item.protocol)
+    fun nodes(): List<Node> =
+        RuntimeApi.nodes().map { Node(it.id, it.name, it.subscription, it.protocolName) }
+
+    fun remove(id: String) { RuntimeApi.removeFeed(id) }
+    fun refresh(id: String) { RuntimeApi.refreshFeed(id) }
+    fun routingMode(): String = RuntimeApi.routingMode()
+    fun setRoutingMode(mode: String) { RuntimeApi.setRoutingMode(mode) }
+    fun autoUpdateHours(): Int = RuntimeApi.autoUpdateHours()
+    fun setAutoUpdateHours(hours: Int) { RuntimeApi.setAutoUpdateHours(hours) }
+    fun mixedPort(): Int = RuntimeApi.mixedPort()
+    fun setMixedPort(port: Int) { RuntimeApi.setMixedPort(port) }
+    fun allowLAN(): Boolean = runCatching { RuntimeApi.allowLAN() }.getOrDefault(false)
+    fun setAllowLAN(enabled: Boolean) { RuntimeApi.setAllowLAN(enabled) }
+    fun kernelMemory(): Long = runCatching { RuntimeApi.memory() }.getOrDefault(0L)
+    internal fun call(method: String, params: Any? = null): Any {
+        val request = JSONObject().put("method", method).put("params", params)
+        val reply = JSONObject(client.invoke(request.toString()))
+        if (reply.has("error")) {
+            if (reply.optBoolean("saved", false)) {
+                throw SubscriptionReloadException("订阅变更已保存，但内核重载失败")
+            }
+            error(reply.getString("error"))
         }
+        return reply.get("data")
     }
 
-    fun remove(id: String) = client.remove(id)
-    fun refresh(id: String) = client.refresh(id)
-    fun routingMode(): String = client.routingMode()
-    fun setRoutingMode(mode: String) = client.setRoutingMode(mode)
-    fun autoUpdateHours(): Int = client.autoUpdateHours()
-    fun setAutoUpdateHours(hours: Int) = client.setAutoUpdateHours(hours)
-    fun mixedPort(): Int = client.mixedPort()
-    fun setMixedPort(port: Int) = client.setMixedPort(port)
-    fun allowLAN(): Boolean = runCatching { client.allowLAN() }.getOrDefault(false)
-    fun setAllowLAN(enabled: Boolean) = client.setAllowLAN(enabled)
-    fun kernelMemory(): Long = runCatching { client.kernelMemory() }.getOrDefault(0L)
-    fun flushDNS() = client.flushDNS()
-    fun updateProviders() = client.updateProviders()
+    fun flushDNS() { RuntimeApi.flushDNS() }
+    fun updateProviders() { RuntimeApi.updateProviders() }
 
     fun rules(): List<RuleItem> = runCatching {
-        val arr = JSONArray(client.rulesJSON())
-        List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            RuleItem(
-                type = o.optString("type"),
-                payload = o.optString("payload"),
-                proxy = o.optString("proxy"),
-                size = o.optInt("size", 0)
-            )
+        RuntimeApi.rules().map { r ->
+            RuleItem(r.index, r.generation, r.disabled, r.type, r.payload, r.proxy, r.size ?: 0)
         }
     }.getOrDefault(emptyList())
-    fun selectedNode(): Long = client.selectedNode()
-    fun setSelectedNode(id: Long) = client.setSelectedNode(id)
-    fun selectProxy(name: String) = client.selectProxy(name)
-    fun selectGroupProxy(group: String, name: String) = client.selectGroupProxy(group, name)
-    fun unfixGroupProxy(group: String) = client.unfixGroupProxy(group)
+    fun selectedNode(): Long = RuntimeApi.selectedNode()
+    fun setSelectedNode(id: Long) { RuntimeApi.setSelectedNode(id) }
+    fun selectProxy(name: String) { RuntimeApi.selectProxy(name) }
+    fun selectGroupProxy(group: String, name: String) { RuntimeApi.selectGroupProxy(RtGroupProxy(group, name)) }
+    fun unfixGroupProxy(group: String) { RuntimeApi.unfixGroupProxy(group) }
 
     fun groups(): List<ProxyGroup> = runCatching {
-        val arr = JSONArray(client.groupsJSON())
-        List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            val p = o.optJSONArray("proxies") ?: JSONArray()
-            val typesObj = o.optJSONObject("member_types")
-            val delaysObj = o.optJSONObject("member_delays")
-            val memberTypes = buildMap {
-                typesObj?.keys()?.forEach { k -> put(k, typesObj.optString(k)) }
-            }
-            val memberDelays = buildMap {
-                delaysObj?.keys()?.forEach { k -> put(k, delaysObj.optLong(k)) }
-            }
+        RuntimeApi.groups().map { g ->
             ProxyGroup(
-                name = o.getString("name"),
-                type = o.getString("type"),
-                typeLabel = o.optString("type_label"),
-                isSelectable = o.optBoolean("selectable", false),
-                now = o.optString("now"),
-                resolvedNow = o.optString("resolved_now"),
-                fixed = o.optString("fixed"),
-                proxies = List(p.length()) { j -> p.getString(j) },
-                memberTypes = memberTypes,
-                memberDelays = memberDelays
+                name = g.name,
+                type = g.type,
+                typeLabel = g.typeLabel ?: "",
+                isSelectable = g.selectable ?: false,
+                now = g.now,
+                resolvedNow = g.resolvedNow ?: "",
+                fixed = g.fixed ?: "",
+                proxies = g.proxies,
+                memberTypes = g.memberTypes ?: emptyMap(),
+                memberDelays = g.memberDelays ?: emptyMap()
             )
         }
     }.getOrDefault(emptyList())
 
     fun connections(): List<Connection> = runCatching {
-        val arr = JSONArray(client.connectionsJSON())
-        List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            val chainsArr = o.optJSONArray("chains") ?: JSONArray()
+        RuntimeApi.connections().map { c ->
             Connection(
-                id = o.optString("id"),
-                host = o.optString("host"),
-                network = o.optString("network"),
-                rule = o.optString("rule"),
-                chains = List(chainsArr.length()) { j -> chainsArr.optString(j) },
-                upload = o.optLong("upload"),
-                download = o.optLong("download"),
-                start = o.optLong("start")
+                id = c.id,
+                host = c.host,
+                network = c.network,
+                rule = c.rule,
+                chains = c.chains,
+                upload = c.upload,
+                download = c.download,
+                start = c.start
             )
         }
     }.getOrDefault(emptyList())
 
-    fun closeConnection(id: String) = client.closeConnection(id)
-    fun closeAllConnections() = client.closeAllConnections()
+    fun closeConnection(id: String) { RuntimeApi.closeConnection(id) }
+    fun closeAllConnections() { RuntimeApi.closeAllConnections() }
 
-    fun testDelay(id: Long): Long = runCatching { client.testDelay(id) }.getOrDefault(-1L)
+    fun testDelay(id: Long): Long = runCatching { RuntimeApi.testDelay(id) }.getOrDefault(-1L)
 
     fun testAllDelays(): Map<Long, Long> = runCatching {
-        val obj = JSONObject(client.testAllDelaysJSON())
-        buildMap {
-            obj.keys().forEach { k -> k.toLongOrNull()?.let { put(it, obj.getLong(k)) } }
-        }
+        RuntimeApi.testAllDelays().mapNotNull { (k, v) -> k.toLongOrNull()?.let { it to v } }.toMap()
     }.getOrDefault(emptyMap())
 
     fun testGroupDelays(group: String): Map<String, Long> = runCatching {
-        val obj = JSONObject(client.testGroupDelayJSON(group))
-        buildMap {
-            obj.keys().forEach { k -> put(k, obj.getLong(k)) }
-        }
+        RuntimeApi.testGroupDelay(group)
     }.getOrDefault(emptyMap())
 
     fun subscriptionDetails(): Map<String, SubscriptionDetail> = runCatching {
-        val obj = JSONObject(client.subscriptionDetailsJSON())
-        buildMap {
-            obj.keys().forEach { k ->
-                val d = obj.optJSONObject(k) ?: return@forEach
-                put(
-                    k,
-                    SubscriptionDetail(
-                        source = d.optString("source"),
-                        upload = if (d.has("upload") && !d.isNull("upload")) d.optLong("upload") else null,
-                        download = if (d.has("download") && !d.isNull("download")) d.optLong("download") else null,
-                        total = if (d.has("total") && !d.isNull("total")) d.optLong("total") else null,
-                        expire = if (d.has("expire") && !d.isNull("expire")) d.optLong("expire") else null
-                    )
-                )
-            }
+        RuntimeApi.details().mapValues { (_, d) ->
+            SubscriptionDetail(
+                source = d.source,
+                upload = d.upload,
+                download = d.download,
+                total = d.total,
+                expire = d.expire
+            )
         }
     }.getOrDefault(emptyMap())
 
     fun traffic(): Pair<Long, Long>? = runCatching {
-        val snap = client.traffic()
+        val snap = RuntimeApi.sample()
         snap.upload to snap.download
     }.getOrNull()
 
     fun logs(): List<LogEntry> = runCatching {
-        val arr = JSONArray(client.logsJSON())
-        List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            LogEntry(
-                time = o.optString("time"),
-                level = o.optString("level", "info"),
-                message = o.optString("message")
-            )
-        }.asReversed()
+        RuntimeApi.logs().map { LogEntry(it.time, it.level, it.message) }.asReversed()
     }.getOrDefault(emptyList())
 
     fun addFeed(id: String, input: String) {
         val trimmed = input.trim()
         if (trimmed.startsWith("https://", true) || trimmed.startsWith("http://", true)) {
-            client.subscribe(id, trimmed)
+            RuntimeApi.subscribe(RtFeed(id, trimmed))
         } else {
-            client.add(id, trimmed)
+            RuntimeApi.importFeed(RtFeed(id, trimmed))
         }
     }
 }

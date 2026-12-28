@@ -11,6 +11,7 @@
         <Grid Margin="0,0,12,0">
             <TextBlock Text="订阅" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <Button x:Name="ProvidersButton" Content="提供者" MinHeight="{StaticResource ControlHeightStandard}"/>
                 <Button x:Name="AutoUpdateButton" MinHeight="{StaticResource ControlHeightStandard}" ToolTipService.ToolTip="设置远程订阅自动更新频率">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE145;" FontSize="13"/>

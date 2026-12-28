@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ProxiesView: View {
     @Bindable var store: CoreStore
+    @State private var showDetails = false
     @State private var searchText = ""
     @AppStorage("proxy_sort") private var sortModeRaw: Int = ProxySortMode.default.rawValue
     @State private var expandedGroups: Set<String> = []
@@ -123,7 +124,9 @@ struct ProxiesView: View {
         }
         .navigationTitle("代理")
         .searchable(text: $searchText, prompt: "搜索分组或节点")
+        .sheet(isPresented: $showDetails) { RuntimePanel(store: store, initial: .health) }
         .toolbar {
+            ToolbarItem { Button("节点健康") { showDetails = true } }
             if !store.groups.isEmpty || !store.nodes.isEmpty {
                 ToolbarItemGroup {
                     Button {

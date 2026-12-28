@@ -41,6 +41,8 @@ struct RulesView: View {
                                         .font(.caption2.monospacedDigit())
                                         .foregroundStyle(.secondary)
                                 }
+                                Button(rule.disabled ? "启用" : "禁用") { store.toggleRule(rule) }
+                                    .buttonStyle(.bordered)
                                 Text(rule.proxy)
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(.tint)

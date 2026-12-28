@@ -86,7 +86,10 @@ struct Node: Identifiable, Hashable {
 }
 
 struct RuleItem: Identifiable, Hashable, Decodable {
-    var id: String { "\(type)|\(payload)|\(proxy)" }
+    var id: Int { index }
+    let index: Int
+    let generation: UInt64
+    let disabled: Bool
     let type: String
     let payload: String
     let proxy: String

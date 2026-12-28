@@ -88,6 +88,7 @@
 
                 <StackPanel Spacing="10">
                     <TextBlock Text="内核" Style="{StaticResource DitSectionTitleStyle}"/>
+                    <Button x:Name="RuntimeButton" Content="运行时管理" HorizontalAlignment="Stretch"/>
                     <Border Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>

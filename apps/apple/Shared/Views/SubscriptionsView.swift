@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SubscriptionsView: View {
     @Bindable var store: CoreStore
+    @State private var showDetails = false
     @State private var showingEditor = false
     @State private var editingExisting = false
     @State private var feedName = ""
@@ -40,7 +41,9 @@ struct SubscriptionsView: View {
             }
         }
         .navigationTitle("订阅")
+        .sheet(isPresented: $showDetails) { RuntimePanel(store: store, initial: .providers) }
         .toolbar {
+            ToolbarItem { Button("提供者") { showDetails = true } }
             if !store.subscriptions.isEmpty {
                 ToolbarItemGroup {
                     Menu {

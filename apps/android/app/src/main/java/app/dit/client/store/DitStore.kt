@@ -197,6 +197,15 @@ class DitStore(
         }
     }
 
+    fun toggleRule(rule: RuleItem) {
+        scope.launch {
+            val change = RtRuleChange(rule.index, rule.generation, !rule.disabled)
+            runCatching { withContext(Dispatchers.IO) { RuntimeApi.setRule(change) } }
+                .onFailure { onToast(it.message ?: "规则更新失败") }
+            reloadRules()
+        }
+    }
+
     fun reloadRules() {
         scope.launch {
             rules = withContext(Dispatchers.IO) { Core.rules() }

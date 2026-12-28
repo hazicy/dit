@@ -97,8 +97,8 @@ fun MainScreen() {
                     val rx = TrafficStats.getUidRxBytes(Process.myUid()).coerceAtLeast(0L)
                     val tx = TrafficStats.getUidTxBytes(Process.myUid()).coerceAtLeast(0L)
                     store.traffic.record(upload = tx, download = rx)
+                    delay(1000)
                 }
-                delay(1000)
             }
         } else {
             store.traffic.clear()
@@ -172,6 +172,7 @@ fun MainScreen() {
                 RulesScreen(
                     rules = store.rules,
                     onBack = { showingRules = false },
+                    onToggle = store::toggleRule,
                     onRefresh = store::reloadRules
                 )
             } else when (currentTab) {

@@ -1,30 +1,38 @@
 package app
 
 import (
-	"context"
 	"dit/internal/diagnostics"
 	"dit/internal/kernel"
 	"dit/internal/model"
 	"dit/internal/routing"
 	"dit/internal/storage"
-	"dit/internal/subscription"
 	"errors"
-	"fmt"
 	"strconv"
 	"sync"
 )
 
 // App is the single cross-platform business facade shared by CLI, desktop FFI, and mobile bindings.
 type App struct {
-	store   *storage.Store
-	kernel  kernel.Kernel
+	Subscriptions *SubscriptionService
+	Proxies       *ProxyService
+	Monitor       kernel.Monitor
+	Traffic       *TrafficService
+	Settings      *SettingsService
+	Runtime       *RuntimeService
+	sessionMu sync.Mutex
+	closed    bool
+	closeOnce sync.Once
+	closeErr  error
+	store     *storage.Store
+	kernel    interface {
+		kernel.Lifecycle
+		kernel.Compiler
+		kernel.Network
+	}
 	routing routing.Config
 	logger  *diagnostics.Logger
 
-	modeMu         sync.Mutex
-	autoUpdateMu   sync.Mutex
-	autoUpdateStop context.CancelFunc
-	mu             sync.Mutex
+	mu       sync.Mutex
 	state    model.ConnectionState
 	nodeID   int64
 	listener func(model.Event)
@@ -48,8 +56,14 @@ func New(root string, k kernel.Kernel) (*App, error) {
 		logger:  diagnostics.NewLogger(1000),
 		state:   model.StateDisconnected,
 	}
-	a.kernel.SetLogHandler(func(level, message string) {
+	a.Monitor = k
+	a.Proxies = &ProxyService{kernel: k, store: store}
+	a.Settings = &SettingsService{store: store, engine: k}
+	a.Subscriptions = &SubscriptionService{store: store, logger: a.logger, reload: a.reloadIfActive, prefs: a.Settings}
+	k.SetLogHandler(func(level, message string) {
 		switch level {
+		case "debug":
+			a.logger.Log("debug", message)
 		case "error":
 			a.logger.Error(message)
 		case "warn":
@@ -58,14 +72,27 @@ func New(root string, k kernel.Kernel) (*App, error) {
 			a.logger.Info(message)
 		}
 	})
-	a.initAutoUpdate()
+
+	a.Runtime = &RuntimeService{engine: k, emit: a.emit}
+	if err := a.Settings.load(); err != nil {
+		store.Close()
+		return nil, err
+	}
+	a.Traffic = newTraffic(k, store, a.logger)
+	a.Subscriptions.initAutoUpdate()
 	return a, nil
 }
 
 func (a *App) Close() error {
-	a.stopAutoUpdate()
-	_ = a.Disconnect()
-	return a.store.Close()
+	a.closeOnce.Do(func() {
+		a.Subscriptions.stopAutoUpdate()
+		a.sessionMu.Lock()
+		a.closed = true
+		a.sessionMu.Unlock()
+		a.Traffic.stopCollector()
+		a.closeErr = errors.Join(a.Disconnect(), a.store.Close())
+	})
+	return a.closeErr
 }
 
 func (a *App) SetEventListener(fn func(model.Event)) {
@@ -121,8 +148,8 @@ func (a *App) SetRoutingMode(mode routing.Mode) error {
 	if err != nil {
 		return err
 	}
-	a.modeMu.Lock()
-	defer a.modeMu.Unlock()
+	a.sessionMu.Lock()
+	defer a.sessionMu.Unlock()
 	previous := a.RoutingMode()
 	active := a.Active()
 	if active {
@@ -147,202 +174,17 @@ func (a *App) SetRoutingMode(mode routing.Mode) error {
 	return nil
 }
 
-func (a *App) activeClashYAML() string {
-	yamls, err := a.store.ListSettingsByPrefix("clash_yaml:")
-	if err != nil || len(yamls) == 0 {
-		return ""
-	}
-	for _, v := range yamls {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
-}
-
-func (a *App) Groups() ([]model.ProxyGroup, error) {
-	if !a.Active() {
-		return nil, nil
-	}
-	return a.kernel.Groups()
-}
-
-func (a *App) Connections() ([]model.Connection, error) {
-	if !a.Active() {
-		return nil, nil
-	}
-	return a.kernel.Connections()
-}
-
-func (a *App) CloseConnection(id string) error {
-	if !a.Active() {
-		return nil
-	}
-	return a.kernel.CloseConnection(id)
-}
-
-func (a *App) CloseAllConnections() error {
-	if !a.Active() {
-		return nil
-	}
-	return a.kernel.CloseAllConnections()
-}
-
-func (a *App) SelectGroupProxy(group, name string) error {
-	if group == "" || name == "" {
-		return errors.New("invalid proxy selection")
-	}
-	if err := a.store.SetSetting("group:"+group, name); err != nil {
-		return err
-	}
-	if a.Active() {
-		return a.kernel.SelectProxy(group, name)
-	}
-	return nil
-}
-
-func (a *App) SelectProxy(name string) error {
-	return a.SelectGroupProxy("PROXY", name)
-}
-
-func (a *App) UnfixGroupProxy(group string) error {
-	if group == "" {
-		return nil
-	}
-	_ = a.store.SetSetting("group:"+group, "")
-	if !a.Active() {
-		return nil
-	}
-	return a.kernel.UnfixProxy(group)
-}
-
-func (a *App) TestProxyDelay(name string) (int64, error) {
-	if !a.Active() || name == "" {
-		return -1, nil
-	}
-	return a.kernel.TestProxyDelay(name)
-}
-
-func (a *App) TestGroupDelay(group string) (map[string]int64, error) {
-	if !a.Active() || group == "" {
-		return map[string]int64{}, nil
-	}
-	res, err := a.kernel.TestGroupDelay(group)
-	if err != nil {
-		return nil, err
-	}
-	if res == nil {
-		return map[string]int64{}, nil
-	}
-	return res, nil
-}
-
-func (a *App) TestAllDelays(ctx context.Context) (map[string]int64, error) {
-	if !a.Active() {
-		return map[string]int64{}, nil
-	}
-	if res, err := a.kernel.TestGroupDelay("GLOBAL"); err == nil && len(res) > 0 {
-		return res, nil
-	}
-	groups, err := a.kernel.Groups()
-	if err != nil {
-		return nil, err
-	}
-	merged := make(map[string]int64)
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	for _, g := range groups {
-		wg.Add(1)
-		go func(name string) {
-			defer wg.Done()
-			res, err := a.kernel.TestGroupDelay(name)
-			if err != nil {
-				return
-			}
-			mu.Lock()
-			for k, v := range res {
-				merged[k] = v
-			}
-			mu.Unlock()
-		}(g.Name)
-	}
-	wg.Wait()
-	return merged, nil
-}
-
-func (a *App) SelectedNode() int64 {
-	raw, ok, err := a.store.GetSetting("selected_node")
-	if err != nil || !ok {
-		return 0
-	}
-	id, _ := strconv.ParseInt(raw, 10, 64)
-	return id
-}
-
-func (a *App) SetSelectedNode(nodeID int64) error {
-	return a.store.SetSetting("selected_node", strconv.FormatInt(nodeID, 10))
-}
-
-func (a *App) Pref(key string) (string, bool) {
-	if key == "" {
-		return "", false
-	}
-	val, ok, err := a.store.GetSetting("pref:" + key)
-	if err != nil || !ok {
-		return "", false
-	}
-	return val, true
-}
-
-func (a *App) SetPref(key, value string) error {
-	if key == "" {
-		return errors.New("invalid preference key")
-	}
-	return a.store.SetSetting("pref:"+key, value)
-}
-
 func (a *App) TUNEnabled() bool {
 	val, ok, err := a.store.GetSetting("tun_enabled")
 	return err == nil && ok && val == "1"
 }
 
 func (a *App) SetTUNEnabled(enabled bool) error {
-	val := "0"
+	value := "0"
 	if enabled {
-		val = "1"
+		value = "1"
 	}
-	if err := a.store.SetSetting("tun_enabled", val); err != nil {
-		return err
-	}
-	if a.Active() {
-		return a.kernel.SetTUN(enabled)
-	}
-	return nil
-}
-
-func (a *App) TestDelay(ctx context.Context, nodeID int64) (int64, error) {
-	node, err := a.store.GetNode(nodeID)
-	if err != nil {
-		return 0, err
-	}
-	if a.Active() {
-		if delay, err := a.kernel.TestProxyDelay(node.Name); err == nil && delay > 0 {
-			return delay, nil
-		}
-	}
-	return diagnostics.TCPDelay(ctx, node.Server, node.Port)
-}
-
-func (a *App) Traffic() (model.TrafficStats, error) {
-	return a.kernel.Traffic()
-}
-
-func (a *App) Rules() ([]model.Rule, error) {
-	return a.kernel.Rules()
-}
-
-func (a *App) KernelMemory() uint64 {
-	return a.kernel.Memory()
+	return updateNetwork(a, "tun_enabled", value, enabled, a.TUNEnabled, a.kernel.SetTUN)
 }
 
 func (a *App) FlushDNS() error {
@@ -354,95 +196,17 @@ func (a *App) FlushDNS() error {
 }
 
 func (a *App) UpdateProviders() error {
-	if err := a.kernel.UpdateProviders(); err != nil {
+	if err := a.Runtime.UpdateProviders(); err != nil {
 		return err
 	}
 	a.logger.Info("已更新全部外部 Provider")
 	return nil
 }
 
-// Subscriptions & Nodes
-
-func (a *App) ListNodes() ([]model.NodeSummary, error) {
-	return a.store.ListNodes()
-}
-
-func (a *App) Subscribe(id, url string) (int, error) {
-	if !model.ValidID(id) {
-		return 0, errors.New("invalid subscription id")
-	}
-	body, info, err := subscription.DownloadWithInfo(url)
-	if err != nil {
-		return 0, err
-	}
-	return a.saveSubscription(id, url, body, info)
-}
-
-func (a *App) ImportSubscription(id, body string) (int, error) {
-	if !model.ValidID(id) {
-		return 0, errors.New("invalid subscription id")
-	}
-	return a.saveSubscription(id, "", body, "")
-}
-
-func (a *App) saveSubscription(id, source, body, info string) (int, error) {
-	nodes, err := subscription.Parse(body)
-	if err != nil {
-		return 0, err
-	}
-	yaml := ""
-	if subscription.IsClashYAML(body) {
-		yaml = body
-	}
-	count, err := a.store.ReplaceWithInfo(id, source, nodes, info, yaml)
-	if err != nil {
-		return 0, err
-	}
-	return count, a.applySubscriptionChange()
-}
-
-var ErrReload = errors.New("subscription saved but kernel reload failed")
-
-func (a *App) applySubscriptionChange() error {
-	if a.Active() {
-		if err := a.ReloadCore(); err != nil {
-			return fmt.Errorf("%w: %w", ErrReload, err)
-		}
-	}
-	return nil
-}
-
-func (a *App) SubscriptionDetails() (map[string]subscription.Detail, error) {
-	rows, err := a.store.SubscriptionDetails()
-	if err != nil {
-		return nil, err
-	}
-	result := make(map[string]subscription.Detail, len(rows))
-	for id, row := range rows {
-		result[id] = subscription.ParseDetail(row.Source, row.Info)
-	}
-	return result, nil
-}
-
-func (a *App) RefreshSubscription(id string) (int, error) {
-	url, err := a.store.SubscriptionSource(id)
-	if err != nil {
-		return 0, err
-	}
-	return a.Subscribe(id, url)
-}
-
-func (a *App) RemoveSubscription(id string) error {
-	if err := a.store.RemoveSubscription(id); err != nil {
-		return err
-	}
-	return a.applySubscriptionChange()
-}
-
 // Connection Lifecycle
 
 func (a *App) MixedPort() int {
-	val, ok := a.Pref("mixed_port")
+	val, ok := a.Settings.Pref("mixed_port")
 	if !ok {
 		return 2080
 	}
@@ -455,31 +219,18 @@ func (a *App) MixedPort() int {
 
 func (a *App) SetMixedPort(port int) error {
 	if port < 1024 || port > 65535 {
-		return errors.New("端口范围需在 1024–65535 之间")
+		return errors.New("port must be between 1024 and 65535")
 	}
-	if err := a.SetPref("mixed_port", strconv.Itoa(port)); err != nil {
-		return err
-	}
-	a.logger.Info(fmt.Sprintf("已更新混合监听端口为 %d", port))
-	if a.Active() {
-		return a.kernel.SetMixedPort(port)
-	}
-	return nil
+	return updateNetwork(a, "pref:mixed_port", strconv.Itoa(port), port, a.MixedPort, a.kernel.SetMixedPort)
 }
 
 func (a *App) AllowLAN() bool {
-	val, ok := a.Pref("allow_lan")
+	val, ok := a.Settings.Pref("allow_lan")
 	return ok && val == "true"
 }
 
 func (a *App) SetAllowLAN(enabled bool) error {
-	if err := a.SetPref("allow_lan", strconv.FormatBool(enabled)); err != nil {
-		return err
-	}
-	if a.Active() {
-		return a.kernel.SetAllowLAN(enabled)
-	}
-	return nil
+	return updateNetwork(a, "pref:allow_lan", strconv.FormatBool(enabled), enabled, a.AllowLAN, a.kernel.SetAllowLAN)
 }
 
 func (a *App) CompileConfig(nodeID int64, opts kernel.StartOptions) (string, error) {
@@ -499,14 +250,27 @@ func (a *App) CompileConfig(nodeID int64, opts kernel.StartOptions) (string, err
 // StartCore starts the background proxy kernel in standby mode (DesktopTUN disabled)
 // so that Mihomo API is immediately available for querying groups, selecting proxies, etc.
 func (a *App) StartCore(opts kernel.StartOptions) error {
+	a.sessionMu.Lock()
+	defer a.sessionMu.Unlock()
+	if a.closed {
+		return errors.New("app closed")
+	}
 	if a.Active() {
 		return nil
 	}
+	opts.AllowLAN = opts.AllowLAN || a.AllowLAN()
+	return a.applyCore(opts, false)
+}
+
+func (a *App) applyCore(opts kernel.StartOptions, reload bool) error {
 	nodes, err := a.store.ListAllNodes()
 	if err != nil {
 		return err
 	}
 	if len(nodes) == 0 {
+		if reload {
+			return a.stopKernel()
+		}
 		return nil
 	}
 	if opts.MixedPort == 0 {
@@ -516,7 +280,7 @@ func (a *App) StartCore(opts kernel.StartOptions) error {
 	route := a.routing
 	a.mu.Unlock()
 	var cfg string
-	if raw := a.activeClashYAML(); raw != "" {
+	if raw := a.Subscriptions.activeClashYAML(); raw != "" {
 		cfg, err = a.kernel.InjectRuntime(raw, route, opts)
 	} else {
 		cfg, err = a.kernel.CompileAll(nodes, route, opts)
@@ -525,24 +289,31 @@ func (a *App) StartCore(opts kernel.StartOptions) error {
 		a.logger.Error("compile config failed: " + err.Error())
 		return err
 	}
-	if err = a.kernel.Start(cfg, opts); err != nil {
+	saved, err := a.store.ListSettingsByPrefix("group:")
+	if err != nil {
+		return err
+	}
+	if reload {
+		return a.kernel.Reload(cfg, saved)
+	}
+	err = a.startKernel(cfg, opts)
+	if err != nil {
 		a.logger.Error("kernel start failed: " + err.Error())
 		return err
 	}
-	if saved, err := a.store.ListSettingsByPrefix("group:"); err == nil {
-		for group, target := range saved {
-			_ = a.kernel.SelectProxy(group, target)
-		}
-	}
+	a.Proxies.restoreSelections(saved)
 	return nil
 }
 
-// ReloadCore restarts the background kernel with the latest subscription config.
-func (a *App) ReloadCore() error {
-	if err := a.kernel.Stop(); err != nil {
-		return err
+// Recheck activity inside the session lock: a completed download must never
+// restart a tunnel the user has already disconnected.
+func (a *App) reloadIfActive() error {
+	a.sessionMu.Lock()
+	defer a.sessionMu.Unlock()
+	if a.closed || !a.Active() {
+		return nil
 	}
-	return a.StartCore(kernel.StartOptions{})
+	return a.applyCore(a.kernel.RuntimeOptions(), true)
 }
 
 func (a *App) ConnectAll(opts kernel.StartOptions) error {
@@ -589,7 +360,14 @@ func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {
 		a.emit(model.Event{Type: model.EventError, State: model.StateError, NodeID: nodeID, Message: err.Error()})
 		return err
 	}
-	if err = a.kernel.Start(cfg, opts); err != nil {
+	a.sessionMu.Lock()
+	if a.closed {
+		err = errors.New("app closed")
+	} else {
+		err = a.startKernel(cfg, opts)
+	}
+	a.sessionMu.Unlock()
+	if err != nil {
 		a.logger.Error("engine start failed: " + err.Error())
 		a.emit(model.Event{Type: model.EventError, State: model.StateError, NodeID: nodeID, Message: err.Error()})
 		return err
@@ -597,7 +375,7 @@ func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {
 	a.mu.Lock()
 	a.nodeID = nodeID
 	a.mu.Unlock()
-	_ = a.SetSelectedNode(nodeID)
+	_ = a.Proxies.SetSelectedNode(nodeID)
 	a.logger.Info("connected")
 	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnected, NodeID: nodeID})
 	return nil
@@ -615,7 +393,9 @@ func (a *App) Pause() error {
 
 func (a *App) Disconnect() error {
 	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateDisconnecting})
-	err := a.kernel.Stop()
+	a.sessionMu.Lock()
+	err := a.stopKernel()
+	a.sessionMu.Unlock()
 	a.mu.Lock()
 	a.nodeID = 0
 	a.mu.Unlock()

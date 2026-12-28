@@ -29,6 +29,7 @@ func Open(root string) (*Store, error) {
 		"CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY, source TEXT);" +
 			"CREATE TABLE IF NOT EXISTS nodes(id INTEGER PRIMARY KEY AUTOINCREMENT, subscription TEXT NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE, name TEXT NOT NULL, protocol TEXT NOT NULL, spec TEXT NOT NULL);" +
 			"CREATE INDEX IF NOT EXISTS by_subscription ON nodes(subscription);" +
+			`CREATE TABLE IF NOT EXISTS traffic(day TEXT, dimension TEXT,name TEXT,up INTEGER NOT NULL,down INTEGER NOT NULL,PRIMARY KEY(day,dimension,name)) WITHOUT ROWID;` +
 			"CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);",
 	)
 	if err != nil {

@@ -44,6 +44,7 @@ public sealed partial class SubscriptionsPage : UserControl
     public SubscriptionsPage()
     {
         InitializeComponent();
+        ProvidersButton.Click += async (_, _) => await RuntimeDialog.Show(this, RuntimeSection.Providers);
         ImportButton.Click += async (_, _) => await ShowAddDialog();
         AddSubButton.Click += async (_, _) => await ShowAddDialog();
         RefreshAllButton.Click += async (_, _) =>
@@ -149,7 +150,7 @@ public sealed partial class SubscriptionsPage : UserControl
         if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(src)) return;
         var isUrl = src.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
                     src.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-        await state.RunSubscriptionOp(isUrl ? "subscribe" : "import", id, src);
+        await state.RunSubscriptionOp(isUrl ? FeedAction.Subscribe : FeedAction.Import, id, src);
     }
 
     private async void Edit_Click(object sender, RoutedEventArgs e)
@@ -173,7 +174,7 @@ public sealed partial class SubscriptionsPage : UserControl
     private async void SubRefresh_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: string id }) return;
-        await state.RunSubscriptionOp("refresh", id, "");
+        await state.RunSubscriptionOp(FeedAction.Refresh, id, "");
     }
 
     private async void SubRemove_Click(object sender, RoutedEventArgs e)
@@ -187,6 +188,6 @@ public sealed partial class SubscriptionsPage : UserControl
             CloseButtonText = "取消"
         };
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-            await state.RunSubscriptionOp("remove", id, "");
+            await state.RunSubscriptionOp(FeedAction.Remove, id, "");
     }
 }

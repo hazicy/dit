@@ -72,15 +72,11 @@ internal sealed class AppState
     public string Mode { get; private set; } = "rule";
     public string StatusText { get; private set; } = "未连接";
 
-    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private DispatcherQueue? dispatcher;
-    private bool initialized, polling, closed;
+    private bool initialized, closed;
     private int generation;
 
-    private AppState()
-    {
-        timer.Tick += async (_, _) => await SampleTraffic();
-    }
+    private AppState() { }
 
     public void RequestNavigate(NavPage page) => Dispatch(() => NavigationRequested?.Invoke(page));
 
@@ -94,7 +90,7 @@ internal sealed class AppState
             throw new InvalidOperationException("无法初始化 dit");
 
         Mode = DitCore.GetMode();
-        TunEnabled = DitCore.dit_get_tun() == 1;
+        TunEnabled = DitCore.GetTun();
         SystemProxyEnabled = DitCore.GetSetting("system_proxy", "1") == "1";
         CloseToTray = DitCore.GetSetting("close_to_tray", "1") == "1";
         initialized = true;
@@ -104,9 +100,8 @@ internal sealed class AppState
     {
         closed = true;
         DelayTests.Reset();
-        timer.Stop();
         SystemProxy.Disable();
-        DitCore.dit_disconnect();
+        DitCore.dit_shutdown();
     }
 
     public async Task ToggleConnection()
@@ -126,7 +121,7 @@ internal sealed class AppState
             StatusText = "连接中";
             NotifyState();
             await DitCore.ConnectAll();
-            if (closed) { DitCore.dit_disconnect(); return; }
+            if (closed) { DitCore.DisconnectSync(); return; }
             if (SystemProxyEnabled) SystemProxy.Enable($"127.0.0.1:{MixedPort}");
             Traffic.Reset();
             Running = true;
@@ -139,7 +134,7 @@ internal sealed class AppState
             }
             catch { /* The first successful poll will set the baseline. */ }
             if (closed) return;
-            timer.Start();
+            _ = WatchTraffic(generation);
             await RefreshGroups();
         }
         catch (Exception e)
@@ -304,25 +299,25 @@ internal sealed class AppState
         catch (Exception e) { EmitError(e.Message); }
     }
 
-    public Task RefreshAllSubscriptions() => RunSubscriptionOp("refreshAll", "", "");
+    public Task RefreshAllSubscriptions() => RunSubscriptionOp(FeedAction.RefreshAll, "", "");
 
-    public async Task RunSubscriptionOp(string op, string id, string source)
+    public async Task RunSubscriptionOp(FeedAction op, string id, string source)
     {
         if (Busy || SwitchingMode || closed) return;
         Busy = true;
-        UpdatingSubscriptions = op != "list";
+        UpdatingSubscriptions = op != FeedAction.List;
         DelayTests.Reset();
         NotifyState();
         try
         {
-            var all = op == "refreshAll";
+            var all = op == FeedAction.RefreshAll;
             var ids = all ? Subscriptions.Details.Keys.ToArray() : new[] { id };
             var failures = new List<string>();
             bool reloadFailed = false;
             foreach (var name in ids)
             {
                 if (closed) return;
-                try { await Subscriptions.Apply(all ? "refresh" : op, name, source); }
+                try { await Subscriptions.Apply(all ? FeedAction.Refresh : op, name, source); }
                 catch (Exception e)
                 {
                     reloadFailed |= e is SubscriptionReloadException;
@@ -335,15 +330,15 @@ internal sealed class AppState
 
             await Subscriptions.RefreshDetails();
             if (closed) return;
-            if (Running && (Nodes.Length == 0 || DitCore.dit_active() != 1)) Reset();
+            if (Running && (Nodes.Length == 0 || !DitCore.Active())) Reset();
             if (Nodes.Length > 0 && !reloadFailed)
                 await DitCore.StartCore();
 
             Groups = await DitCore.Groups();
             DelayTests.Seed(Groups);
-            if (reloadFailed || op == "list") return;
+            if (reloadFailed || op == FeedAction.List) return;
             if (all) Toast($"已更新 {ids.Length - failures.Count} / {ids.Length} 个订阅");
-            else Toast(op == "remove" ? "已删除订阅" : $"已更新订阅 · {id}");
+            else Toast(op == FeedAction.Remove ? "已删除订阅" : $"已更新订阅 · {id}");
         }
         catch (Exception e) { EmitError(e.Message); }
         finally
@@ -368,7 +363,6 @@ internal sealed class AppState
     private void Reset()
     {
         generation++;
-        timer.Stop();
         Running = false;
         Connections = Array.Empty<ConnectionInfo>();
         SystemProxy.Disable();
@@ -378,37 +372,29 @@ internal sealed class AppState
         NotifyConnections();
     }
 
-    private async Task SampleTraffic()
+
+    private async Task WatchTraffic(int current)
     {
-        if (Busy || polling || !Running || closed) return;
-        polling = true;
-        int current = generation;
-        try
+        while (!closed && current == generation && Running)
         {
-            if (DitCore.dit_active() != 1)
+            try
             {
-                Reset();
-                EmitError("代理进程已退出");
-                return;
+                var sample = await RuntimeApi.Sample();
+                if (closed || current != generation) return;
+                Traffic.Record(sample.Upload, sample.Download, Stopwatch.GetTimestamp());
             }
-            var (up, down) = await DitCore.Traffic();
-            if (closed || Busy || current != generation) return;
-            Traffic.Record(up, down, Stopwatch.GetTimestamp());
-            if (StatusText != "已连接")
+            catch
             {
-                StatusText = "已连接";
-                NotifyState();
+                if (closed || current != generation) return;
+                if (!DitCore.Active())
+                {
+                    Reset();
+                    EmitError("代理进程已退出");
+                    return;
+                }
+                await Task.Delay(1000);
             }
         }
-        catch
-        {
-            if (!closed && current == generation && StatusText != "运行中")
-            {
-                StatusText = "运行中";
-                NotifyState();
-            }
-        }
-        finally { polling = false; }
     }
 
     private void Dispatch(Action action)

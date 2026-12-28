@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 
 namespace Dit.Services;
 
+internal enum FeedAction { List, Refresh, RefreshAll, Remove, Import, Subscribe }
+
 internal sealed class SubscriptionService
 {
     public Node[] Nodes { get; private set; } = Array.Empty<Node>();
@@ -13,19 +15,31 @@ internal sealed class SubscriptionService
     public string? UpdatedAt(string id) => updated.GetValueOrDefault(id);
     public event Action? Changed;
 
-    public async Task Apply(string op, string id, string source)
+    private static async Task<Node[]> Load() =>
+        (await RuntimeApi.Nodes()).Select(n => new Node(n.Id, n.Name, n.Subscription, n.Protocol)).ToArray();
+
+    public async Task Apply(FeedAction op, string id, string source)
     {
         try
         {
-            Nodes = await DitCore.Request(new { op, id, source });
+            switch (op)
+            {
+                case FeedAction.Subscribe: await RuntimeApi.Subscribe(new(id, source)); break;
+                case FeedAction.Import: await RuntimeApi.ImportFeed(new(id, source)); break;
+                case FeedAction.Refresh: await RuntimeApi.RefreshFeed(id); break;
+                case FeedAction.Remove: await RuntimeApi.RemoveFeed(id); break;
+                case FeedAction.List: break;
+                default: throw new ArgumentOutOfRangeException(nameof(op));
+            }
+            Nodes = await Load();
         }
         catch (SubscriptionReloadException)
         {
-            Nodes = await DitCore.Request(new { op = "list" });
+            Nodes = await Load();
             RecordChange(op, id);
             throw;
         }
-        if (op == "list")
+        if (op == FeedAction.List)
         {
             foreach (var name in Nodes.Select(n => n.Subscription).Distinct())
                 updated[name] = DitCore.GetSetting($"sub_updated:{name}");
@@ -33,9 +47,9 @@ internal sealed class SubscriptionService
         else RecordChange(op, id);
     }
 
-    private void RecordChange(string op, string id)
+    private void RecordChange(FeedAction op, string id)
     {
-        if (op == "remove")
+        if (op == FeedAction.Remove)
         {
             updated.Remove(id);
             return;
@@ -47,7 +61,8 @@ internal sealed class SubscriptionService
 
     public async Task RefreshDetails()
     {
-        Details = await DitCore.RequestData<Dictionary<string, SubscriptionDetail>>(new { op = "subscription_details" });
+        Details = (await RuntimeApi.Details()).ToDictionary(p => p.Key, p =>
+            new SubscriptionDetail(p.Value.Source, p.Value.Upload, p.Value.Download, p.Value.Total, p.Value.Expire));
         Changed?.Invoke();
     }
 }

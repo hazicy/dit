@@ -16,7 +16,9 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
+            <Button x:Name="HealthButton" Grid.Column="5" Content="健康" MinHeight="32"/>
             <TextBlock Text="代理" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
             <controls:SearchToggle x:Name="SearchBox" Grid.Column="1" PlaceholderText="搜索分组或节点"/>
             <Button x:Name="SortModeButton" Grid.Column="2" MinHeight="{StaticResource ControlHeightStandard}" Padding="10,0" FontSize="12" VerticalAlignment="Center" ToolTipService.ToolTip="切换排序方式（默认 / 按延迟 / 按名称）">

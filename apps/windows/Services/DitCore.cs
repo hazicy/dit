@@ -10,8 +10,9 @@ namespace Dit.Services;
 
 internal sealed record SubscriptionDetail(string Source, long? Upload, long? Download, long? Total, long? Expire);
 internal sealed record LogEntry(string Time, string Level, string Message);
-internal sealed record RuleInfo(string Type, string Payload, string Proxy, int Size = 0)
+internal sealed record RuleInfo(string Type, string Payload, string Proxy, int Size, int Index, ulong Generation, bool Disabled, ulong Hits)
 {
+    public string ToggleText => Disabled ? "启用" : "禁用";
     public string SizeText => Size > 0 ? $"{Size:N0} 条" : "";
 }
 internal sealed class SubscriptionReloadException(string message) : Exception(message);
@@ -65,103 +66,7 @@ internal static class DitCore
         [MarshalAs(UnmanagedType.LPUTF8Str)] string root);
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_start_core();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_pause();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_connect_all();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr dit_groups();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_select_group_proxy(
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string group,
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_unfix_group_proxy(
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string group);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr dit_connections();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr dit_rules();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern ulong dit_memory();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern int dit_flush_dns();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern int dit_update_providers();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_close_connection(
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string id);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_close_all_connections();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_active();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_disconnect();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr dit_get_setting([MarshalAs(UnmanagedType.LPUTF8Str)] string key);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_set_setting(
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string key,
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_get_tun();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_set_tun(int enabled);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_get_allow_lan();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_set_allow_lan(int enabled);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_set_mode([MarshalAs(UnmanagedType.LPUTF8Str)] string mode);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr dit_get_mode();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr dit_logs();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern int dit_get_auto_update_hours();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern int dit_set_auto_update_hours(int hours);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern int dit_get_mixed_port();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern int dit_set_mixed_port(int port);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_traffic(out long upload, out long download);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr dit_test_group_delay([MarshalAs(UnmanagedType.LPUTF8Str)] string group);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern long dit_test_proxy_delay([MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+    internal static extern int dit_shutdown();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr dit_request([MarshalAs(UnmanagedType.LPUTF8Str)] string request);
@@ -169,192 +74,87 @@ internal static class DitCore
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern void dit_free(IntPtr ptr);
 
+    internal static bool Active() => CallSync<bool>(nameof(RuntimeApi.Active));
+    internal static bool GetTun() => CallSync<bool>(nameof(RuntimeApi.TUNEnabled));
+    internal static void DisconnectSync() => CallSync<bool>(nameof(RuntimeApi.Disconnect));
+
     internal static string GetSetting(string key, string fallback = "")
     {
-        var ptr = dit_get_setting(key);
-        try
-        {
-            var val = Marshal.PtrToStringUTF8(ptr);
-            return string.IsNullOrEmpty(val) ? fallback : val;
-        }
-        finally { dit_free(ptr); }
+        var val = CallSync<string>(nameof(RuntimeApi.GetSetting), key);
+        return string.IsNullOrEmpty(val) ? fallback : val;
     }
 
-    internal static void SetSetting(string key, string value) => dit_set_setting(key, value);
+    internal static void SetSetting(string key, string value) => CallSync<bool>(nameof(RuntimeApi.SetSetting), new RtSetting(key, value));
 
-    internal static string GetMode()
+    internal static string GetMode() => CallSync<string>(nameof(RuntimeApi.RoutingMode)) is { Length: > 0 } mode ? mode : "rule";
+
+    internal static Task StartCore() => RuntimeApi.StartCore();
+
+    internal static Task Pause() => RuntimeApi.Pause();
+
+    internal static Task ConnectAll() => RuntimeApi.ConnectAll();
+
+    internal static Task Disconnect() => RuntimeApi.Disconnect();
+
+    internal static async Task<ProxyGroup[]> Groups() =>
+        (await RuntimeApi.Groups()).Select(g => new ProxyGroup(
+            g.Name, g.Type, g.TypeLabel, g.Selectable ?? false, g.Now, g.ResolvedNow,
+            g.Fixed, g.Icon, g.Proxies, g.MemberTypes, g.MemberDelays)).ToArray();
+
+    internal static Task SelectGroupProxy(string group, string name) =>
+        RuntimeApi.SelectGroupProxy(new RtGroupProxy(group, name));
+
+    internal static Task UnfixGroupProxy(string group) => RuntimeApi.UnfixGroupProxy(group);
+
+    internal static async Task<ConnectionInfo[]> Connections() =>
+        (await RuntimeApi.Connections()).Select(c => new ConnectionInfo(
+            c.ID, c.Host, c.Network, c.Rule, c.Chains, c.Upload, c.Download, c.Start)).ToArray();
+
+    internal static Task CloseConnection(string id) => RuntimeApi.CloseConnection(id);
+
+    internal static Task CloseAllConnections() => RuntimeApi.CloseAllConnections();
+
+    internal static Task SetTUN(bool enabled) => RuntimeApi.SetTUNEnabled(enabled);
+
+    internal static Task SetMode(string mode) => RuntimeApi.SetRoutingMode(mode);
+
+    internal static async Task<(long Upload, long Download)> Traffic()
     {
-        var ptr = dit_get_mode();
-        try { return Marshal.PtrToStringUTF8(ptr) ?? "rule"; }
-        finally { dit_free(ptr); }
+        var t = await RuntimeApi.Traffic();
+        return (t.Upload, t.Download);
     }
 
-    internal static Task StartCore() => Task.Run(() =>
+    internal static Task<Dictionary<string, long>> TestGroupDelay(string group) => RuntimeApi.TestGroupDelay(group);
+
+    internal static Task<long> TestProxyDelay(string name) => RuntimeApi.TestProxyDelay(name);
+
+    internal static int GetAutoUpdateHours() => CallSync<int>(nameof(RuntimeApi.AutoUpdateHours));
+
+    internal static Task SetAutoUpdateHours(int hours) => RuntimeApi.SetAutoUpdateHours(hours);
+
+    internal static int GetMixedPort() => CallSync<int>(nameof(RuntimeApi.MixedPort));
+
+    internal static bool GetAllowLan() => CallSync<bool>(nameof(RuntimeApi.AllowLAN));
+
+    internal static Task SetAllowLan(bool enabled) => RuntimeApi.SetAllowLAN(enabled);
+
+    internal static Task SetMixedPort(int port) => RuntimeApi.SetMixedPort(port);
+
+    internal static async Task<LogEntry[]> Logs() =>
+        (await RuntimeApi.Logs()).Select(l => new LogEntry(l.Time, l.Level, l.Message)).ToArray();
+
+    internal static async Task<RuleInfo[]> Rules() =>
+        (await RuntimeApi.Rules()).Select(r => new RuleInfo(r.Type, r.Payload, r.Proxy, r.Size ?? 0, r.Index, r.Generation, r.Disabled, r.Hits)).ToArray();
+
+    internal static ulong KernelMemory() => CallSync<ulong>(nameof(RuntimeApi.Memory));
+
+    internal static Task FlushDns() => RuntimeApi.FlushDNS();
+
+    internal static Task UpdateProviders() => RuntimeApi.UpdateProviders();
+
+    private static T CallSync<T>(string method, object? parameters = null)
     {
-        if (dit_start_core() != 0)
-            throw new InvalidOperationException("启动后台内核失败");
-    });
-
-    internal static Task Pause() => Task.Run(() =>
-    {
-        if (dit_pause() != 0)
-            throw new InvalidOperationException("断开失败");
-    });
-
-    internal static Task ConnectAll() => Task.Run(() =>
-    {
-        if (dit_connect_all() != 0)
-            throw new InvalidOperationException("启动代理失败");
-    });
-
-    internal static Task Disconnect() => Task.Run(() =>
-    {
-        if (dit_disconnect() != 0)
-            throw new InvalidOperationException("断开失败");
-    });
-
-    internal static Task<ProxyGroup[]> Groups() => Task.Run(() =>
-    {
-        var ptr = dit_groups();
-        try
-        {
-            var json = Marshal.PtrToStringUTF8(ptr) ?? "[]";
-            return JsonSerializer.Deserialize<ProxyGroup[]>(json, JsonOpts) ?? Array.Empty<ProxyGroup>();
-        }
-        finally { dit_free(ptr); }
-    });
-
-    internal static Task SelectGroupProxy(string group, string name) => Task.Run(() =>
-    {
-        if (dit_select_group_proxy(group, name) != 0)
-            throw new InvalidOperationException("切换节点失败");
-    });
-
-    internal static Task UnfixGroupProxy(string group) => Task.Run(() =>
-    {
-        if (dit_unfix_group_proxy(group) != 0)
-            throw new InvalidOperationException("恢复自动选择失败");
-    });
-
-    internal static Task<ConnectionInfo[]> Connections() => Task.Run(() =>
-    {
-        var ptr = dit_connections();
-        try
-        {
-            var json = Marshal.PtrToStringUTF8(ptr) ?? "[]";
-            return JsonSerializer.Deserialize<ConnectionInfo[]>(json, JsonOpts) ?? Array.Empty<ConnectionInfo>();
-        }
-        finally { dit_free(ptr); }
-    });
-
-    internal static Task CloseConnection(string id) => Task.Run(() =>
-    {
-        if (dit_close_connection(id) != 0)
-            throw new InvalidOperationException("断开连接失败");
-    });
-
-    internal static Task CloseAllConnections() => Task.Run(() =>
-    {
-        if (dit_close_all_connections() != 0)
-            throw new InvalidOperationException("断开全部连接失败");
-    });
-
-    internal static Task SetTUN(bool enabled) => Task.Run(() =>
-    {
-        if (dit_set_tun(enabled ? 1 : 0) != 0)
-            throw new InvalidOperationException("切换 TUN 模式失败（可能需要以管理员身份运行）");
-    });
-
-    internal static Task SetMode(string mode) => Task.Run(() =>
-    {
-        if (dit_set_mode(mode) != 0)
-            throw new InvalidOperationException("切换模式失败");
-    });
-
-    internal static Task<(long Upload, long Download)> Traffic() => Task.Run(() =>
-    {
-        if (dit_traffic(out var up, out var down) != 0)
-            throw new InvalidOperationException("统计接口暂不可用");
-        return (up, down);
-    });
-
-    internal static Task<Dictionary<string, long>> TestGroupDelay(string group) => Task.Run(() =>
-    {
-        var ptr = dit_test_group_delay(group);
-        try
-        {
-            var json = Marshal.PtrToStringUTF8(ptr) ?? "{}";
-            return JsonSerializer.Deserialize<Dictionary<string, long>>(json, JsonOpts) ?? new();
-        }
-        finally { dit_free(ptr); }
-    });
-
-    internal static Task<long> TestProxyDelay(string name) => Task.Run(() => dit_test_proxy_delay(name));
-
-    internal static int GetAutoUpdateHours() => dit_get_auto_update_hours();
-
-    internal static Task SetAutoUpdateHours(int hours) => Task.Run(() =>
-    {
-        if (dit_set_auto_update_hours(hours) != 0)
-            throw new InvalidOperationException("设置订阅自动更新失败");
-    });
-
-    internal static int GetMixedPort() => dit_get_mixed_port();
-
-    internal static bool GetAllowLan() => dit_get_allow_lan() != 0;
-
-    internal static Task SetAllowLan(bool enabled) => Task.Run(() =>
-    {
-        if (dit_set_allow_lan(enabled ? 1 : 0) != 0)
-            throw new InvalidOperationException("更新局域网共享失败");
-    });
-
-    internal static Task SetMixedPort(int port) => Task.Run(() =>
-    {
-        if (dit_set_mixed_port(port) != 0)
-            throw new InvalidOperationException("更新混合监听端口失败（端口范围 1024–65535）");
-    });
-
-    internal static Task<LogEntry[]> Logs() => Task.Run(() =>
-    {
-        var ptr = dit_logs();
-        try
-        {
-            var json = Marshal.PtrToStringUTF8(ptr) ?? "[]";
-            return JsonSerializer.Deserialize<LogEntry[]>(json, JsonOpts) ?? Array.Empty<LogEntry>();
-        }
-        finally { dit_free(ptr); }
-    });
-
-    internal static Task<RuleInfo[]> Rules() => Task.Run(() =>
-    {
-        var ptr = dit_rules();
-        try
-        {
-            var json = Marshal.PtrToStringUTF8(ptr) ?? "[]";
-            return JsonSerializer.Deserialize<RuleInfo[]>(json, JsonOpts) ?? Array.Empty<RuleInfo>();
-        }
-        finally { dit_free(ptr); }
-    });
-
-    internal static ulong KernelMemory() => dit_memory();
-
-    internal static Task FlushDns() => Task.Run(() =>
-    {
-        if (dit_flush_dns() != 0)
-            throw new InvalidOperationException("清空 DNS 缓存失败");
-    });
-
-    internal static Task UpdateProviders() => Task.Run(() =>
-    {
-        if (dit_update_providers() != 0)
-            throw new InvalidOperationException("更新外部 Provider 失败");
-    });
-
-    internal static Task<Node[]> Request(object request) => RequestData<Node[]>(request);
-    internal static Task<T> RequestData<T>(object request) => Task.Run(() =>
-    {
-        var ptr = dit_request(JsonSerializer.Serialize(request));
+        var ptr = dit_request(JsonSerializer.Serialize(new { method, @params = parameters }));
         try
         {
             using var reply = JsonDocument.Parse(Marshal.PtrToStringUTF8(ptr)!);
@@ -367,5 +167,8 @@ internal static class DitCore
             return reply.RootElement.GetProperty("data").Deserialize<T>(JsonOpts) ?? throw new InvalidOperationException("未收到内核数据");
         }
         finally { dit_free(ptr); }
-    });
+    }
+
+    internal static Task<T> Call<T>(string method, object? parameters = null) =>
+        Task.Run(() => CallSync<T>(method, parameters));
 }

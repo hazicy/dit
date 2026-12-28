@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.dit.client.store.TrafficMonitor
 
+
 @Composable
 fun SettingsScreen(
     mixedPort: Int,
@@ -131,6 +132,9 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                var managing by rememberSaveable { mutableStateOf(false) }
+                OutlinedButton(onClick = { managing = true }) { Text("运行时管理") }
+                if (managing) RuntimeDialog { managing = false }
                 SettingCard(
                     title = "分流规则",
                     subtitle = "查看当前生效的内核分流规则列表"

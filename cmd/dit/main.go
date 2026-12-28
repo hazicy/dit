@@ -44,7 +44,7 @@ func run(args []string) error {
 	}
 
 	if op == "nodes" {
-		nodes, e := a.ListNodes()
+		nodes, e := a.Subscriptions.ListNodes()
 		for _, n := range nodes {
 			fmt.Printf("%d\t%s\t%s\t%s\n", n.Id, n.Subscription, n.Protocol, n.Name)
 		}
@@ -55,17 +55,17 @@ func run(args []string) error {
 	var count int
 	switch op {
 	case "remove":
-		return a.RemoveSubscription(id)
+		return a.Subscriptions.RemoveSubscription(id)
 	case "load":
 		body, e := os.ReadFile(args[2])
 		if e != nil {
 			return e
 		}
-		count, err = a.ImportSubscription(id, string(body))
+		count, err = a.Subscriptions.ImportSubscription(id, string(body))
 	case "subscribe":
-		count, err = a.Subscribe(id, args[2])
+		count, err = a.Subscriptions.Subscribe(id, args[2])
 	case "refresh":
-		count, err = a.RefreshSubscription(id)
+		count, err = a.Subscriptions.RefreshSubscription(id)
 	case "connect", "config":
 		num, e := strconv.ParseInt(id, 10, 64)
 		if e != nil {

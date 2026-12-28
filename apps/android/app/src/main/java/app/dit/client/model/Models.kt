@@ -102,6 +102,7 @@ data class Connection(
 }
 
 data class RuleItem(
+    val index: Int, val generation: Long, val disabled: Boolean,
     val type: String,
     val payload: String,
     val proxy: String,

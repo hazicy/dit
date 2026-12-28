@@ -4,6 +4,8 @@ struct SettingsView: View {
     @Bindable var store: CoreStore
     @State private var portInput: String = ""
 
+    @State private var managing = false
+
     private var isPortDirty: Bool {
         Int(portInput.trimmingCharacters(in: .whitespaces)) != store.mixedPort
     }
@@ -166,7 +168,11 @@ struct SettingsView: View {
                 }
             }
             #endif
+            Section {
+                Button("运行时管理") { managing = true }
+            }
         }
+        .sheet(isPresented: $managing) { RuntimePanel(store: store) }
         .formStyle(.grouped)
         .navigationTitle("设置")
         .onAppear {

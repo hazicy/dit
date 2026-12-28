@@ -53,7 +53,7 @@ func TestRoutingModePersistenceAndDelay(t *testing.T) {
 		}
 	}()
 	port := ln.Addr().(*net.TCPAddr).Port
-	if _, err := a.ImportSubscription("local", fmt.Sprintf("ss://YWVzLTEyOC1nY206dGVzdA==@127.0.0.1:%d", port)); err != nil {
+	if _, err := a.Subscriptions.ImportSubscription("local", fmt.Sprintf("ss://YWVzLTEyOC1nY206dGVzdA==@127.0.0.1:%d", port)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -62,22 +62,23 @@ func TestRoutingModePersistenceAndDelay(t *testing.T) {
 		t.Fatalf("expected rule-mode LAN bypass in compiled config: %v\n%s", err, cfg)
 	}
 
-	delay, err := a.TestDelay(context.Background(), 1)
+	delay, err := a.Proxies.TestDelay(context.Background(), 1)
 	if err != nil || delay < 1 {
 		t.Fatalf("unexpected delay result: %d, %v", delay, err)
 	}
 }
 
 type stubKernel struct {
-	stats             model.TrafficStats
-	modeErr, stopErr  error
-	proxyDelay        int64
-	updatedPort       int
-	logHandler        func(level, message string)
-	rules             []model.Rule
-	memory            uint64
-	flushedDNS        bool
-	updatedProviders  bool
+	kernel.Runtime
+	stats            model.TrafficStats
+	modeErr, stopErr error
+	proxyDelay       int64
+	updatedPort      int
+	logHandler       func(level, message string)
+	rules            []model.Rule
+	memory           uint64
+	flushedDNS       bool
+	updatedProviders bool
 }
 
 func (s *stubKernel) Compile(model.Node, routing.Config, kernel.StartOptions) (string, error) {
@@ -102,14 +103,14 @@ func (s *stubKernel) TestProxyDelay(string) (int64, error) {
 	}
 	return -1, nil
 }
-func (s *stubKernel) SelectProxy(string, string) error                { return nil }
-func (s *stubKernel) UnfixProxy(string) error                         { return nil }
-func (s *stubKernel) Connections() ([]model.Connection, error)        { return nil, nil }
-func (s *stubKernel) CloseConnection(string) error                    { return nil }
-func (s *stubKernel) CloseAllConnections() error                      { return nil }
-func (s *stubKernel) SetMode(routing.Mode) error                      { return s.modeErr }
-func (s *stubKernel) SetTUN(bool) error                               { return nil }
-func (s *stubKernel) SetAllowLAN(bool) error                          { return nil }
+func (s *stubKernel) SelectProxy(string, string) error         { return nil }
+func (s *stubKernel) UnfixProxy(string) error                  { return nil }
+func (s *stubKernel) Connections() ([]model.Connection, error) { return nil, nil }
+func (s *stubKernel) CloseConnection(string) error             { return nil }
+func (s *stubKernel) CloseAllConnections() error               { return nil }
+func (s *stubKernel) SetMode(routing.Mode) error               { return s.modeErr }
+func (s *stubKernel) SetTUN(bool) error                        { return nil }
+func (s *stubKernel) SetAllowLAN(bool) error                   { return nil }
 func (s *stubKernel) SetMixedPort(port int) error {
 	s.updatedPort = port
 	return nil
@@ -135,7 +136,7 @@ func TestAppTrafficDelegation(t *testing.T) {
 	}
 	defer a.Close()
 
-	stats, err := a.Traffic()
+	stats, err := a.Monitor.Traffic()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,15 +177,15 @@ func TestSubscriptionSavedWhenReloadFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	n, err := a.ImportSubscription("demo", "ss://YWVzLTEyOC1nY206dGVzdA==@127.0.0.1:24443#local")
+	n, err := a.Subscriptions.ImportSubscription("demo", "ss://YWVzLTEyOC1nY206dGVzdA==@127.0.0.1:24443#local")
 	if n != 1 || !errors.Is(err, app.ErrReload) || !errors.Is(err, k.stopErr) {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
-	nodes, err := a.ListNodes()
+	nodes, err := a.Subscriptions.ListNodes()
 	if err != nil || len(nodes) != 1 {
 		t.Fatalf("saved nodes missing: %v", err)
 	}
-	if err = a.RemoveSubscription("demo"); !errors.Is(err, app.ErrReload) {
+	if err = a.Subscriptions.RemoveSubscription("demo"); !errors.Is(err, app.ErrReload) {
 		t.Fatalf("removal: %v", err)
 	}
 }
@@ -217,10 +218,10 @@ func TestKernelCapabilities(t *testing.T) {
 
 	// 3. TestDelay delegates to kernel.TestProxyDelay when active.
 	k.stopErr = nil
-	if _, err := a.ImportSubscription("demo", "ss://YWVzLTEyOC1nY206dGVzdA==@127.0.0.1:24443#node1"); err != nil {
+	if _, err := a.Subscriptions.ImportSubscription("demo", "ss://YWVzLTEyOC1nY206dGVzdA==@127.0.0.1:24443#node1"); err != nil {
 		t.Fatal(err)
 	}
-	delay, err := a.TestDelay(context.Background(), 1)
+	delay, err := a.Proxies.TestDelay(context.Background(), 1)
 	if err != nil || delay != 42 {
 		t.Fatalf("expected kernel delay 42, got %d (%v)", delay, err)
 	}
@@ -228,12 +229,12 @@ func TestKernelCapabilities(t *testing.T) {
 	// 4. RuntimeInspector: Rules, Memory, FlushDNS, UpdateProviders.
 	k.rules = []model.Rule{{Type: "DOMAIN-SUFFIX", Payload: "example.com", Proxy: "PROXY"}}
 	k.memory = 64 * 1024 * 1024
-	rules, err := a.Rules()
+	rules, err := a.Monitor.Rules()
 	if err != nil || len(rules) != 1 || rules[0].Payload != "example.com" {
 		t.Fatalf("unexpected rules: %+v (%v)", rules, err)
 	}
-	if a.KernelMemory() != 64*1024*1024 {
-		t.Fatalf("unexpected memory: %d", a.KernelMemory())
+	if a.Monitor.Memory() != 64*1024*1024 {
+		t.Fatalf("unexpected memory: %d", a.Monitor.Memory())
 	}
 	if err := a.FlushDNS(); err != nil || !k.flushedDNS {
 		t.Fatalf("FlushDNS failed: %v", err)
@@ -242,3 +243,9 @@ func TestKernelCapabilities(t *testing.T) {
 		t.Fatalf("UpdateProviders failed: %v", err)
 	}
 }
+func (*stubKernel) Providers() []model.Provider              { return nil }
+func (*stubKernel) UpdateProvider(kind, name string) error   { return nil }
+func (*stubKernel) CheckProvider(name string) error          { return nil }
+func (s *stubKernel) RuntimeOptions() kernel.StartOptions    { return kernel.StartOptions{} }
+func (s *stubKernel) Reload(string, map[string]string) error { return s.stopErr }
+func (s *stubKernel) Configure(model.Overrides) error        { return nil }

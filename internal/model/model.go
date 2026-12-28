@@ -86,16 +86,23 @@ type Event struct {
 
 // TrafficStats holds cumulative byte counters for the active session.
 type TrafficStats struct {
-	Upload   int64 `json:"upload"`
-	Download int64 `json:"download"`
+	UploadRate   int64 `json:"uploadRate"`
+	DownloadRate int64 `json:"downloadRate"`
+	Upload       int64 `json:"upload"`
+	Download     int64 `json:"download"`
 }
 
 // Rule represents an active routing rule evaluated by the proxy kernel.
 type Rule struct {
-	Type    string `json:"type"`
-	Payload string `json:"payload"`
-	Proxy   string `json:"proxy"`
-	Size    int    `json:"size,omitempty"`
+	Index      int    `json:"index"`
+	Generation uint64 `json:"generation"`
+	Disabled   bool   `json:"disabled"`
+	Hits       uint64 `json:"hits"`
+	Misses     uint64 `json:"misses"`
+	Type       string `json:"type"`
+	Payload    string `json:"payload"`
+	Proxy      string `json:"proxy"`
+	Size       int    `json:"size,omitempty"`
 }
 
 // ProxyGroup represents a selectable or auto-testing outbound group.
@@ -162,6 +169,14 @@ func FormatProxyType(raw string) string {
 }
 
 type Connection struct {
+	Source      string `json:"source,omitempty"`
+	Destination string `json:"destination,omitempty"`
+	Process     string `json:"process,omitempty"`
+	ProcessPath string `json:"processPath,omitempty"`
+	Inbound     string `json:"inbound,omitempty"`
+	SniffHost   string `json:"sniffHost,omitempty"`
+	DNSMode     string `json:"dnsMode,omitempty"`
+
 	ID       string   `json:"id"`
 	Host     string   `json:"host"`
 	Network  string   `json:"network"`
@@ -171,3 +186,13 @@ type Connection struct {
 	Download int64    `json:"download"`
 	Start    int64    `json:"start"`
 }
+type Provider struct {
+	UpdatedAt        string `json:"updatedAt,omitempty"`
+	SubscriptionInfo *Quota `json:"subscriptionInfo,omitempty"`
+	LastError        string `json:"lastError,omitempty"`
+	Name             string `json:"name"`
+	Kind             string `json:"kind"`
+	Vehicle          string `json:"vehicle"`
+	Count            int    `json:"count"`
+}
+type Quota struct{ Upload, Download, Total, Expire int64 }

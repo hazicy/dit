@@ -16,6 +16,7 @@ public sealed partial class SettingsPage : UserControl
     public SettingsPage()
     {
         InitializeComponent();
+        RuntimeButton.Click += async (_, _) => await RuntimeDialog.Show(this);
         CloseToTrayToggle.Toggled += (_, _) => { if (!syncing) state.SetCloseToTray(CloseToTrayToggle.IsOn); };
         LaunchAtLoginToggle.Toggled += (_, _) =>
         {

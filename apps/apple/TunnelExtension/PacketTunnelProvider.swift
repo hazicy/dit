@@ -41,6 +41,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         client = core
     }
 
+    override func handleAppMessage(_ messageData: Data) async -> Data? {
+        guard let client, let request = String(data: messageData, encoding: .utf8) else { return nil }
+        let response: String = client.invoke(request)
+        return Data(response.utf8)
+    }
+
     override func stopTunnel(with reason: NEProviderStopReason) async {
         client?.stop()
         try? client?.close()

@@ -1,6 +1,7 @@
 package subscription
 
 import (
+	"context"
 	"dit/internal/model"
 	"encoding/base64"
 	"errors"
@@ -177,6 +178,9 @@ func Download(source string) (string, error) {
 }
 
 func DownloadWithInfo(source string) (string, string, error) {
+	return DownloadContext(context.Background(), source)
+}
+func DownloadContext(ctx context.Context, source string) (string, string, error) {
 	u, e := url.Parse(source)
 	if e != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return "", "", errors.New("HTTP or HTTPS URL required")
@@ -190,7 +194,7 @@ func DownloadWithInfo(source string) (string, string, error) {
 			return nil
 		},
 	}
-	req, e := http.NewRequest(http.MethodGet, source, nil)
+	req, e := http.NewRequestWithContext(ctx, http.MethodGet, source, nil)
 	if e != nil {
 		return "", "", errors.New("invalid subscription URL")
 	}

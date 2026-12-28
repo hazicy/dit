@@ -203,6 +203,7 @@ public sealed partial class ProxiesPage : UserControl
     public ProxiesPage()
     {
         InitializeComponent();
+        HealthButton.Click += async (_, _) => await RuntimeDialog.Show(this, RuntimeSection.Health);
         sortMode = DitCore.GetSetting("proxy_sort", "default");
         if (sortMode is not ("default" or "delay" or "name")) sortMode = "default";
 

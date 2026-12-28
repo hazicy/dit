@@ -46,6 +46,7 @@ import com.composables.icons.lucide.X
 fun RulesScreen(
     rules: List<RuleItem>,
     onBack: () -> Unit,
+    onToggle: (RuleItem) -> Unit,
     onRefresh: () -> Unit
 ) {
     var search by rememberSaveable { mutableStateOf("") }
@@ -162,6 +163,7 @@ fun RulesScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
+                                    androidx.compose.material3.Switch(checked = !rule.disabled, onCheckedChange = { onToggle(rule) })
                                     Text(
                                         rule.proxy,
                                         style = MaterialTheme.typography.labelSmall,

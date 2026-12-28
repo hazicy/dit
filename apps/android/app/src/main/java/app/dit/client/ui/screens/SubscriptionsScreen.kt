@@ -80,6 +80,7 @@ fun SubscriptionsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            RuntimeLink("提供者", RuntimeSection.Providers)
             Text("订阅", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             if (feeds.isNotEmpty()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

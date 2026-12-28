@@ -23,7 +23,9 @@ final class CoreStore {
     var kernelMemory: Int64 = 0
     var selectedNodeID: Int64? {
         didSet {
-            if let id = selectedNodeID { try? client?.setSelectedNode(id) }
+            if let id = selectedNodeID {
+                Task { _ = try? await apiSetSelectedNode(id) }
+            }
         }
     }
     var routingMode: RoutingMode = .rule
@@ -118,29 +120,27 @@ final class CoreStore {
             var err: NSError?
             client = MobileOpen(root, &err)
             if let err { throw err }
-            if let raw = client?.routingMode(), let mode = RoutingMode(rawValue: raw) {
+            if let raw = try? await apiRoutingMode(), let mode = RoutingMode(rawValue: raw) {
                 routingMode = mode
             }
-            if let hours = client?.autoUpdateHours() {
-                autoUpdateHours = Int(hours)
+            if let hours = try? await apiAutoUpdateHours() {
+                autoUpdateHours = hours
             }
-            if let port = client?.mixedPort(), port > 0 {
-                mixedPort = Int(port)
+            if let port = try? await apiMixedPort(), port > 0 {
+                mixedPort = port
             }
             #if os(macOS)
             launchAtLogin = SMAppService.mainApp.status == .enabled
             #endif
-            if let saved = client?.selectedNode(), saved > 0 {
+            if let saved = try? await apiSelectedNode(), saved > 0 {
                 selectedNodeID = saved
             }
-            try reloadNodes()
+            try await reloadNodes()
             try? await loadTunnelManager()
             #if os(macOS)
-            if !nodes.isEmpty, let client = self.client {
+            if !nodes.isEmpty {
                 Task { [weak self] in
-                    await Task.detached(priority: .utility) {
-                        try? client.startCore()
-                    }.value
+                    _ = try? await self?.apiStartCore()
                     self?.reloadGroups()
                 }
             }
@@ -150,13 +150,9 @@ final class CoreStore {
         }
     }
 
-    func reloadNodes() throws {
-        guard let client else { return }
-        let list = try client.listNodes()
-        nodes = (0..<list.len()).compactMap { i in
-            guard let item = list.get(i) else { return nil }
-            return Node(id: item.id_, name: item.name, subscription: item.subscription, protocolName: item.protocol)
-        }
+    func reloadNodes() async throws {
+        let list = try await apiNodes()
+        nodes = list.map { Node(id: $0.id, name: $0.name, subscription: $0.subscription, protocolName: $0.protocolName) }
         if selectedNodeID == nil || !nodes.contains(where: { $0.id == selectedNodeID }) {
             selectedNodeID = nodes.first?.id
         }
@@ -165,94 +161,112 @@ final class CoreStore {
     }
 
     func reloadSubscriptionDetails() {
-        guard let client else { return }
-        var err: NSError?
-        let json = client.subscriptionDetailsJSON(&err)
-        if err == nil,
-           let data = json.data(using: .utf8),
-           let decoded = try? JSONDecoder().decode([String: SubscriptionDetail].self, from: data) {
-            subscriptionDetails = decoded
+        Task {
+            if let decoded = try? await apiDetails() {
+                subscriptionDetails = decoded.mapValues {
+                    SubscriptionDetail(source: $0.source, upload: $0.upload, download: $0.download, total: $0.total, expire: $0.expire)
+                }
+            }
         }
     }
 
     func reloadLogs() {
-        guard let client else { return }
-        var err: NSError?
-        let json = client.logsJSON(&err)
-        if err == nil,
-           let data = json.data(using: .utf8),
-           let decoded = try? JSONDecoder().decode([LogEntry].self, from: data) {
-            logs = decoded.reversed()
+        Task {
+            if let decoded = try? await apiLogs() {
+                logs = decoded.map { LogEntry(time: $0.time, level: $0.level, message: $0.message) }.reversed()
+            }
         }
     }
 
     func reloadGroups() {
-        guard let client else { return }
-        var err: NSError?
-        let json = client.groupsJSON(&err)
-        if err == nil,
-           let data = json.data(using: .utf8),
-           let decoded = try? JSONDecoder().decode([ProxyGroup].self, from: data) {
-            groups = decoded
+        Task {
+            if let decoded = try? await apiGroups() {
+                groups = decoded.map {
+                    ProxyGroup(
+                        name: $0.name,
+                        type: $0.type,
+                        typeLabel: $0.typeLabel,
+                        selectable: $0.selectable,
+                        now: $0.now,
+                        resolvedNow: $0.resolvedNow,
+                        fixed: $0.fixed,
+                        icon: $0.icon,
+                        proxies: $0.proxies,
+                        memberTypes: $0.memberTypes,
+                        memberDelays: $0.memberDelays
+                    )
+                }
+            }
         }
     }
 
     func reloadConnections() async {
-        guard let client else { return }
-        let decoded: [Connection]? = await Task.detached(priority: .utility) {
-            var err: NSError?
-            let json = client.connectionsJSON(&err)
-            guard err == nil, let data = json.data(using: .utf8) else { return nil }
-            return try? JSONDecoder().decode([Connection].self, from: data).sorted { $0.start > $1.start }
-        }.value
-        if let decoded {
-            connections = decoded
+        if let decoded = try? await apiConnections() {
+            connections = decoded.map {
+                Connection(
+                    id: $0.id,
+                    host: $0.host,
+                    network: $0.network,
+                    rule: $0.rule,
+                    chains: $0.chains,
+                    upload: $0.upload,
+                    download: $0.download,
+                    start: $0.start
+                )
+            }.sorted { $0.start > $1.start }
         }
     }
 
     func closeConnection(_ id: String) {
-        try? client?.closeConnection(id)
-        Task { await reloadConnections() }
+        Task {
+            _ = try? await apiCloseConnection(id)
+            await reloadConnections()
+        }
     }
 
     func closeAllConnections() {
-        try? client?.closeAllConnections()
-        Task { await reloadConnections() }
-        showToast("已断开全部连接")
+        Task {
+            _ = try? await apiCloseAllConnections()
+            await reloadConnections()
+            showToast("已断开全部连接")
+        }
     }
 
     func selectGroupProxy(_ group: String, name: String) {
-        do {
-            try client?.selectGroupProxy(group, name: name)
-            reloadGroups()
-            showToast("已切换 \(group) → \(name)")
-        } catch {
-            errorMessage = error.localizedDescription
+        Task {
+            do {
+                _ = try await apiSelectGroupProxy(RtGroupProxy(group: group, name: name))
+                reloadGroups()
+                showToast("已切换 \(group) → \(name)")
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func unfixGroupProxy(_ group: String) {
-        do {
-            try client?.unfixGroupProxy(group)
-            reloadGroups()
-            showToast("已恢复 \(group) 自动选择")
-        } catch {
-            errorMessage = error.localizedDescription
+        Task {
+            do {
+                _ = try await apiUnfixGroupProxy(group)
+                reloadGroups()
+                showToast("已恢复 \(group) 自动选择")
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func addFeed(id: String, input: String) async -> Bool {
         var succeeded = false
         await perform {
-            guard let client = self.client else { return }
             let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
             let lower = trimmed.lowercased()
             if lower.hasPrefix("https://") || lower.hasPrefix("http://") {
-                try client.subscribe(id, url: trimmed)
+                _ = try await self.apiSubscribe(RtFeed(id: id, source: trimmed))
             } else {
-                try client.add(id, body: trimmed)
+                _ = try await self.apiImportFeed(RtFeed(id: id, source: trimmed))
             }
-            try self.reloadNodes()
+            try await self.reloadNodes()
             succeeded = true
             self.showToast("已添加订阅「\(id)」")
         }
@@ -261,8 +275,8 @@ final class CoreStore {
 
     func refreshFeed(_ id: String) async {
         await perform {
-            try self.client?.refresh(id)
-            try self.reloadNodes()
+            _ = try await self.apiRefreshFeed(id)
+            try await self.reloadNodes()
             self.showToast("已更新「\(id)」")
         }
     }
@@ -272,38 +286,42 @@ final class CoreStore {
         guard !ids.isEmpty else { return }
         await perform {
             for id in ids {
-                try self.client?.refresh(id)
+                _ = try await self.apiRefreshFeed(id)
             }
-            try self.reloadNodes()
+            try await self.reloadNodes()
             self.showToast("已更新全部 \(ids.count) 个订阅")
         }
     }
 
     func removeFeed(_ id: String) async {
         await perform {
-            try self.client?.remove(id)
-            try self.reloadNodes()
+            _ = try await self.apiRemoveFeed(id)
+            try await self.reloadNodes()
             self.showToast("已删除「\(id)」")
         }
     }
 
     func setRoutingMode(_ mode: RoutingMode) {
-        do {
-            try client?.setRoutingMode(mode.rawValue)
-            routingMode = mode
-            reloadGroups()
-        } catch {
-            errorMessage = error.localizedDescription
+        Task {
+            do {
+                _ = try await apiSetRoutingMode(mode.rawValue)
+                routingMode = mode
+                reloadGroups()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func setAutoUpdateHours(_ hours: Int) {
-        do {
-            try client?.setAutoUpdateHours(Int32(hours))
-            autoUpdateHours = hours
-            showToast(hours > 0 ? "已开启每 \(hours) 小时自动更新订阅" : "已关闭订阅自动更新")
-        } catch {
-            errorMessage = error.localizedDescription
+        Task {
+            do {
+                _ = try await apiSetAutoUpdateHours(hours)
+                autoUpdateHours = hours
+                showToast(hours > 0 ? "已开启每 \(hours) 小时自动更新订阅" : "已关闭订阅自动更新")
+            } catch {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -325,19 +343,13 @@ final class CoreStore {
     }
 
     func testAllDelays() async {
-        guard let client, !isTestingAll else { return }
+        guard !isTestingAll else { return }
         isTestingAll = true
         defer { isTestingAll = false }
-        let json: String = await Task.detached {
-            var err: NSError?
-            let res = client.testAllDelaysJSON(&err)
-            return err == nil ? res : "{}"
-        }.value
-        if let data = json.data(using: .utf8),
-           let raw = try? JSONSerialization.jsonObject(with: data) as? [String: NSNumber] {
+        if let raw = try? await apiTestAllDelays() {
             var next = delays
             for (k, v) in raw {
-                if let id = Int64(k) { next[id] = v.int64Value }
+                if let id = Int64(k) { next[id] = v }
             }
             delays = next
         }
@@ -346,21 +358,14 @@ final class CoreStore {
     }
 
     func testGroupDelays(_ group: ProxyGroup) async {
-        guard let client, !testingGroups.contains(group.name) else { return }
+        guard !testingGroups.contains(group.name) else { return }
         testingGroups.insert(group.name)
         defer { testingGroups.remove(group.name) }
 
-        let groupName = group.name
-        let json: String = await Task.detached {
-            var err: NSError?
-            let res = client.testGroupDelayJSON(groupName, error: &err)
-            return err == nil ? res : "{}"
-        }.value
-        if let data = json.data(using: .utf8),
-           let raw = try? JSONSerialization.jsonObject(with: data) as? [String: NSNumber] {
+        if let raw = try? await apiTestGroupDelay(group.name) {
             var next = delays
             for (name, v) in raw {
-                if let id = node(named: name)?.id { next[id] = v.int64Value }
+                if let id = node(named: name)?.id { next[id] = v }
             }
             delays = next
         }
@@ -368,27 +373,24 @@ final class CoreStore {
     }
 
     func testDelay(for nodeID: Int64) async {
-        guard let client else { return }
-        let ms: Int64 = await Task.detached {
-            var val: Int64 = -1
-            try? client.testDelay(nodeID, ret0_: &val)
-            return val
-        }.value
+        let ms = (try? await apiTestDelay(nodeID)) ?? -1
         delays[nodeID] = ms
     }
 
     func setMixedPort(_ port: Int) {
-        do {
-            try client?.setMixedPort(Int32(port))
-            mixedPort = port
-            #if os(macOS)
-            if isConnected && systemProxyEnabled {
-                Task { try? await SystemProxyService.apply(enabled: true, port: port) }
+        Task {
+            do {
+                _ = try await apiSetMixedPort(port)
+                mixedPort = port
+                #if os(macOS)
+                if isConnected && systemProxyEnabled {
+                    try? await SystemProxyService.apply(enabled: true, port: port)
+                }
+                #endif
+                showToast("混合监听端口已更新为 \(port)")
+            } catch {
+                errorMessage = error.localizedDescription
             }
-            #endif
-            showToast("混合监听端口已更新为 \(port)")
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 
@@ -436,9 +438,9 @@ final class CoreStore {
                     try? await SystemProxyService.apply(enabled: false)
                 }
                 #endif
-                try? self.client?.pause()
+                _ = try? await self.apiPause()
                 self.localRunning = false
-                self.stopTrafficPolling()
+                self.stopTrafficUpdates()
                 return
             }
             if self.vpnStatus == .connected || self.isTransitioning {
@@ -461,7 +463,7 @@ final class CoreStore {
                 }
                 self.localRunning = true
                 self.traffic.reset()
-                self.startTrafficPolling()
+                self.startTrafficUpdates()
                 self.reloadGroups()
                 return
             }
@@ -509,26 +511,31 @@ final class CoreStore {
         vpnStatus = status
         if status == .connected && !wasConnected {
             traffic.reset()
-            startTrafficPolling()
+            startTrafficUpdates()
         } else if status != .connected && !localRunning {
-            stopTrafficPolling()
+            stopTrafficUpdates()
         }
     }
 
-    private func stopTrafficPolling() {
+    private func stopTrafficUpdates() {
         trafficTask?.cancel()
         trafficTask = nil
         traffic.clear()
     }
 
-    private func startTrafficPolling() {
+    private func startTrafficUpdates() {
         trafficTask?.cancel()
         trafficTask = Task { [weak self] in
             while !Task.isCancelled {
-                if let client = self?.client, let snap = try? client.traffic() {
-                    self?.traffic.record(upload: snap.upload, download: snap.download)
+                guard let self else { return }
+                do {
+                    let sample = try await self.apiSample()
+                    try Task.checkCancellation()
+                    self.traffic.record(upload: sample.upload, download: sample.download)
+                } catch {
+                    if Task.isCancelled { return }
+                    try? await Task.sleep(for: .seconds(1))
                 }
-                try? await Task.sleep(for: .seconds(1))
             }
         }
     }
@@ -543,42 +550,50 @@ final class CoreStore {
     }
 
     func reloadRules() {
-        guard let client else {
-            rules = []
-            return
+        Task {
+            do {
+                rules = try await apiRules().map { r in
+                    RuleItem(index: r.index, generation: r.generation, disabled: r.disabled,
+                             type: r.type, payload: r.payload, proxy: r.proxy, size: r.size)
+                }
+            } catch { rules = [] }
         }
-        var err: NSError?
-        let raw = client.rulesJSON(&err)
-        guard err == nil,
-              let data = raw.data(using: .utf8),
-              let decoded = try? JSONDecoder().decode([RuleItem].self, from: data) else {
-            rules = []
-            return
+    }
+
+    func toggleRule(_ rule: RuleItem) {
+        Task {
+            let change = RtRuleChange(index: rule.index, generation: rule.generation, disabled: !rule.disabled)
+            do {
+                _ = try await apiSetRule(change)
+            } catch { showToast(error.localizedDescription) }
+            reloadRules()
         }
-        rules = decoded
     }
 
     func reloadKernelMemory() {
-        kernelMemory = client?.kernelMemory() ?? 0
-        allowLAN = client?.allowLAN() ?? false
+        Task {
+            kernelMemory = Int64((try? await apiMemory()) ?? 0)
+            allowLAN = (try? await apiAllowLAN()) ?? false
+        }
     }
 
     func setAllowLAN(_ enabled: Bool) {
         allowLAN = enabled
-        do {
-            try client?.setAllowLAN(enabled)
-            showToast(enabled ? "已开启局域网共享" : "已关闭局域网共享")
-        } catch {
-            allowLAN = client?.allowLAN() ?? false
-            errorMessage = error.localizedDescription
+        Task {
+            do {
+                _ = try await apiSetAllowLAN(enabled)
+                showToast(enabled ? "已开启局域网共享" : "已关闭局域网共享")
+            } catch {
+                allowLAN = (try? await apiAllowLAN()) ?? false
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
     func flushDNS() {
         Task {
-            guard let client else { return }
             do {
-                try client.flushDNS()
+                _ = try await apiFlushDNS()
                 showToast("已清空 DNS 与 FakeIP 缓存")
             } catch {
                 errorMessage = error.localizedDescription
@@ -589,11 +604,44 @@ final class CoreStore {
     func updateProviders() {
         Task {
             await perform { [self] in
-                guard let client else { return }
-                try client.updateProviders()
+                _ = try await apiUpdateProviders()
                 showToast("已更新全部外部 Provider")
             }
         }
+    }
+
+    func runtimeCall<T: Decodable & Sendable>(_ method: String) async throws -> T {
+        try await runtimeCall(method, Optional<Int>.none)
+    }
+
+    func runtimeCall<P: Encodable, T: Decodable & Sendable>(_ method: String, _ params: P) async throws -> T {
+        let request = try JSONEncoder().encode(Invocation(method: method, params: params))
+        let data: Data
+        if vpnStatus == .connected, let session = manager?.connection as? NETunnelProviderSession {
+            data = try await withCheckedThrowingContinuation { continuation in
+                do {
+                    try session.sendProviderMessage(request) { response in
+                        if let response {
+                            continuation.resume(returning: response)
+                        } else {
+                            continuation.resume(throwing: CocoaError(.fileReadUnknown))
+                        }
+                    }
+                } catch { continuation.resume(throwing: error) }
+            }
+        } else {
+            guard let client else { throw CocoaError(.fileReadUnknown) }
+            let text: String = await Task.detached {
+                client.invoke(String(decoding: request, as: UTF8.self))
+            }.value
+            data = Data(text.utf8)
+        }
+        let reply = try JSONDecoder().decode(Reply<T>.self, from: data)
+        guard let result = reply.data else {
+            let message = (reply.saved == true) ? "订阅变更已保存，但内核重载失败" : (reply.error ?? "未收到响应")
+            throw NSError(domain: "dit.runtime", code: (reply.saved == true) ? 2 : 1, userInfo: [NSLocalizedDescriptionKey: message])
+        }
+        return result
     }
 
     static func sharedContainerURL() -> URL {
@@ -606,4 +654,16 @@ final class CoreStore {
         try? FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: true)
         return fallback
     }
+}
+
+
+private struct Invocation<T: Encodable>: Encodable {
+    let method: String
+    let params: T
+}
+
+private struct Reply<T: Decodable>: Decodable {
+    let data: T?
+    let error: String?
+    let saved: Bool?
 }
