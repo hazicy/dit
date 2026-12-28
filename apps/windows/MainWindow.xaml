@@ -38,19 +38,26 @@
             PaneDisplayMode="Left">
 
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="概览">
+                <NavigationViewItem Content="概览" Tag="Dashboard">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0F5;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="代理">
+                <NavigationViewItem Content="代理" Tag="Proxies">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0E8;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="连接">
+                <NavigationViewItem Content="连接" Tag="Connections">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE038;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="订阅">
+                <NavigationViewItem Content="规则" Tag="Rules">
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE53E;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="日志" Tag="Logs">
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0CC;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItemSeparator/>
+                <NavigationViewItem Content="订阅" Tag="Subscriptions">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE100;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="设置">
+                <NavigationViewItem Content="设置" Tag="Settings">
                     <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE154;"/></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
@@ -66,8 +73,9 @@
                 <pages:DashboardPage x:Name="DashboardView" Grid.Row="1"/>
                 <pages:ProxiesPage x:Name="ProxiesView" Grid.Row="1" Visibility="Collapsed"/>
                 <pages:ConnectionsPage x:Name="ConnectionsView" Grid.Row="1" Visibility="Collapsed"/>
-                <pages:SubscriptionsPage x:Name="SubscriptionsView" Grid.Row="1" Visibility="Collapsed"/>
+                <pages:RulesPage x:Name="RulesView" Grid.Row="1" Visibility="Collapsed"/>
                 <pages:LogsPage x:Name="LogsView" Grid.Row="1" Visibility="Collapsed"/>
+                <pages:SubscriptionsPage x:Name="SubscriptionsView" Grid.Row="1" Visibility="Collapsed"/>
                 <pages:SettingsPage x:Name="SettingsView" Grid.Row="1" Visibility="Collapsed"/>
             </Grid>
         </NavigationView>

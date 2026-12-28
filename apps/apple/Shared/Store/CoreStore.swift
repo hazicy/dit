@@ -11,7 +11,7 @@ import ServiceManagement
 final class CoreStore {
     static let appGroup = "group.app.dit.client"
     static let tunnelBundleID = "app.dit.client.tunnel"
-    static let listenPort = 2080
+    nonisolated static let listenPort = 2080
 
     var selectedTab: NavTab = .dashboard
     var nodes: [Node] = []
@@ -542,7 +542,13 @@ final class CoreStore {
     }
 
     func reloadRules() {
-        guard let client, let raw = try? client.rulesJSON(),
+        guard let client else {
+            rules = []
+            return
+        }
+        var err: NSError?
+        let raw = client.rulesJSON(&err)
+        guard err == nil,
               let data = raw.data(using: .utf8),
               let decoded = try? JSONDecoder().decode([RuleItem].self, from: data) else {
             rules = []

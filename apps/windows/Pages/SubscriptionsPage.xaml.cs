@@ -46,7 +46,14 @@ public sealed partial class SubscriptionsPage : UserControl
         InitializeComponent();
         ImportButton.Click += async (_, _) => await ShowAddDialog();
         AddSubButton.Click += async (_, _) => await ShowAddDialog();
-        RefreshAllButton.Click += async (_, _) => await state.RefreshAllSubscriptions();
+        RefreshAllButton.Click += async (_, _) =>
+        {
+            await state.RefreshAllSubscriptions();
+            if (state.Running || DitCore.KernelMemory() > 0)
+            {
+                try { await DitCore.UpdateProviders(); } catch { }
+            }
+        };
 
         state.StateChanged += Sync;
         state.Subscriptions.Changed += RefreshRows;

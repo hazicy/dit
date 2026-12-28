@@ -95,6 +95,7 @@ type Rule struct {
 	Type    string `json:"type"`
 	Payload string `json:"payload"`
 	Proxy   string `json:"proxy"`
+	Size    int    `json:"size,omitempty"`
 }
 
 // ProxyGroup represents a selectable or auto-testing outbound group.

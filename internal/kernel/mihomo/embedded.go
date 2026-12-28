@@ -576,13 +576,18 @@ func (e *EmbeddedEngine) Rules() ([]model.Rule, error) {
 		return nil, nil
 	}
 	rules := tunnel.Rules()
+	providers := tunnel.RuleProviders()
 	out := make([]model.Rule, 0, len(rules))
 	for _, r := range rules {
-		out = append(out, model.Rule{
+		item := model.Rule{
 			Type:    r.RuleType().String(),
 			Payload: r.Payload(),
 			Proxy:   r.Adapter(),
-		})
+		}
+		if rp, ok := providers[item.Payload]; ok {
+			item.Size = rp.Count()
+		}
+		out = append(out, item)
 	}
 	return out, nil
 }

@@ -10,7 +10,10 @@ namespace Dit.Services;
 
 internal sealed record SubscriptionDetail(string Source, long? Upload, long? Download, long? Total, long? Expire);
 internal sealed record LogEntry(string Time, string Level, string Message);
-internal sealed record RuleInfo(string Type, string Payload, string Proxy);
+internal sealed record RuleInfo(string Type, string Payload, string Proxy, int Size = 0)
+{
+    public string SizeText => Size > 0 ? $"{Size:N0} 条" : "";
+}
 internal sealed class SubscriptionReloadException(string message) : Exception(message);
 internal sealed record Node(long Id, string Name, string Subscription, string Protocol);
 

@@ -61,7 +61,12 @@ struct SubscriptionsView: View {
                     }
 
                     Button {
-                        Task { await store.refreshAllFeeds() }
+                        Task {
+                            await store.refreshAllFeeds()
+                            if store.isConnected || store.kernelMemory > 0 {
+                                store.updateProviders()
+                            }
+                        }
                     } label: {
                         Label("全部更新", image: "lucide-refresh-cw")
                     }

@@ -15,9 +15,10 @@ internal enum NavPage
     Dashboard = 0,
     Proxies = 1,
     Connections = 2,
-    Subscriptions = 3,
-    Settings = 4,
-    Logs = 5
+    Rules = 3,
+    Logs = 4,
+    Subscriptions = 5,
+    Settings = 6
 }
 
 internal static class ThemeHelper

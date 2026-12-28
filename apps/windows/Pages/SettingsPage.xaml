@@ -71,39 +71,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="10">
-                    <TextBlock Text="诊断" Style="{StaticResource DitSectionTitleStyle}"/>
-                    <Border Style="{StaticResource DitSettingCardStyle}">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE0CC;" FontSize="16" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="运行日志" Style="{StaticResource DitBodyStrongStyle}"/>
-                                <TextBlock Text="查看内核连接与订阅更新诊断日志" Style="{StaticResource DitCaptionStyle}"/>
-                            </StackPanel>
-                            <Button x:Name="OpenLogsButton" Grid.Column="2" Content="查看" MinHeight="{StaticResource ControlHeightCompact}"/>
-                        </Grid>
-                    </Border>
-
-                    <Border Style="{StaticResource DitSettingCardStyle}">
-                        <Grid ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE53E;" FontSize="16" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="分流规则" Style="{StaticResource DitBodyStrongStyle}"/>
-                                <TextBlock Text="查看当前生效的内核分流规则列表" Style="{StaticResource DitCaptionStyle}"/>
-                            </StackPanel>
-                            <Button x:Name="OpenRulesButton" Grid.Column="2" Content="查看" MinHeight="{StaticResource ControlHeightCompact}"/>
-                        </Grid>
-                    </Border>
-
+                    <TextBlock Text="内核" Style="{StaticResource DitSectionTitleStyle}"/>
                     <Border Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
@@ -116,10 +84,7 @@
                                 <TextBlock Text="内核维护" Style="{StaticResource DitBodyStrongStyle}"/>
                                 <TextBlock x:Name="KernelMemoryText" Text="内核未运行" Style="{StaticResource DitCaptionStyle}"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <Button x:Name="FlushDnsButton" Content="清空 DNS" MinHeight="{StaticResource ControlHeightCompact}"/>
-                                <Button x:Name="UpdateProvidersButton" Content="更新 Provider" MinHeight="{StaticResource ControlHeightCompact}"/>
-                            </StackPanel>
+                            <Button x:Name="FlushDnsButton" Grid.Column="2" Content="清空 DNS" MinHeight="{StaticResource ControlHeightCompact}"/>
                         </Grid>
                     </Border>
                 </StackPanel>

@@ -58,8 +58,6 @@ public sealed partial class SettingsPage : UserControl
             await Task.Delay(1500);
             CopyPortButton.Content = "复制";
         };
-        OpenLogsButton.Click += (_, _) => state.RequestNavigate(NavPage.Logs);
-        OpenRulesButton.Click += async (_, _) => await ShowRulesDialog();
         FlushDnsButton.Click += async (_, _) =>
         {
             FlushDnsButton.IsEnabled = false;
@@ -71,60 +69,10 @@ public sealed partial class SettingsPage : UserControl
             catch (Exception ex) { state.Toast(ex.Message); }
             finally { Sync(); }
         };
-        UpdateProvidersButton.Click += async (_, _) =>
-        {
-            UpdateProvidersButton.IsEnabled = false;
-            try
-            {
-                await DitCore.UpdateProviders();
-                state.Toast("已更新全部外部 Provider");
-            }
-            catch (Exception ex) { state.Toast(ex.Message); }
-            finally { Sync(); }
-        };
 
         state.StateChanged += Sync;
         Unloaded += (_, _) => state.StateChanged -= Sync;
         Sync();
-    }
-
-    private async Task ShowRulesDialog()
-    {
-        var rules = await DitCore.Rules();
-        var searchBox = new TextBox { PlaceholderText = $"搜索 {rules.Length} 条规则（类型、域名或策略）" };
-        var listView = new ListView
-        {
-            Height = 360,
-            SelectionMode = ListViewSelectionMode.None,
-        };
-        void Render(string query)
-        {
-            var q = query.Trim();
-            var filtered = string.IsNullOrEmpty(q)
-                ? rules.Take(300)
-                : rules.Where(r =>
-                    r.Type.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                    r.Payload.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                    r.Proxy.Contains(q, StringComparison.OrdinalIgnoreCase)).Take(300);
-            listView.ItemsSource = filtered
-                .Select(r => string.IsNullOrEmpty(r.Payload) ? $"{r.Type}  →  {r.Proxy}" : $"{r.Type}  {r.Payload}  →  {r.Proxy}")
-                .ToArray();
-        }
-        searchBox.TextChanged += (_, _) => Render(searchBox.Text);
-        Render("");
-
-        var panel = new StackPanel { Spacing = 10, Width = 520 };
-        panel.Children.Add(searchBox);
-        panel.Children.Add(listView);
-
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = $"分流规则（共 {rules.Length} 条）",
-            Content = panel,
-            CloseButtonText = "关闭"
-        };
-        await dialog.ShowAsync();
     }
 
     private void Sync()
@@ -137,7 +85,7 @@ public sealed partial class SettingsPage : UserControl
         MixedAddressText.Text = $"http://127.0.0.1:{port}";
         var mem = DitCore.KernelMemory();
         KernelMemoryText.Text = mem > 0 ? $"内核内存占用：{TrafficMonitor.FormatBytes(mem)}" : "内核未运行";
-        OpenRulesButton.IsEnabled = FlushDnsButton.IsEnabled = UpdateProvidersButton.IsEnabled = mem > 0 || state.Running;
+        FlushDnsButton.IsEnabled = mem > 0 || state.Running;
         syncing = false;
     }
 }

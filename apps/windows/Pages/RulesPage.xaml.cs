@@ -1,0 +1,66 @@
+using Dit.Services;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace Dit.Pages;
+
+public sealed partial class RulesPage : UserControl
+{
+    private readonly AppState state = AppState.Current;
+    private RuleInfo[] allRules = Array.Empty<RuleInfo>();
+    private long visibilityToken;
+
+    public RulesPage()
+    {
+        InitializeComponent();
+        SearchBox.TextChanged += (_, _) => Render();
+        RefreshButton.Click += async (_, _) => await ReloadAsync();
+        state.StateChanged += async () =>
+        {
+            if (Visibility == Visibility.Visible) await ReloadAsync();
+        };
+        visibilityToken = RegisterPropertyChangedCallback(VisibilityProperty, async (_, _) =>
+        {
+            if (Visibility == Visibility.Visible) await ReloadAsync();
+        });
+        Loaded += async (_, _) =>
+        {
+            if (Visibility == Visibility.Visible) await ReloadAsync();
+        };
+        Unloaded += (_, _) =>
+        {
+            if (visibilityToken != 0)
+            {
+                UnregisterPropertyChangedCallback(VisibilityProperty, visibilityToken);
+                visibilityToken = 0;
+            }
+        };
+    }
+
+    private async Task ReloadAsync()
+    {
+        allRules = await DitCore.Rules();
+        Render();
+    }
+
+    private void Render()
+    {
+        var q = SearchBox.Text.Trim();
+        var filtered = string.IsNullOrEmpty(q)
+            ? allRules
+            : allRules.Where(r =>
+                r.Type.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.Payload.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                r.Proxy.Contains(q, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+        CountBadge.Visibility = filtered.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CountText.Text = $"{filtered.Length} 条";
+        RulesRepeater.ItemsSource = filtered.Take(300).ToArray();
+        EmptyState.Visibility = filtered.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Text = string.IsNullOrEmpty(q) ? "暂无分流规则" : "没有匹配规则";
+        EmptySubText.Text = string.IsNullOrEmpty(q) ? "连接代理后即可查看生效规则" : "尝试修改搜索关键词";
+    }
+}

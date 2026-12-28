@@ -4,8 +4,13 @@ enum NavTab: String, CaseIterable, Identifiable {
     case dashboard = "概览"
     case proxies = "代理"
     case connections = "连接"
+    case rules = "规则"
+    case logs = "日志"
     case subscriptions = "订阅"
     case settings = "设置"
+
+    static let runtimeTabs: [NavTab] = [.dashboard, .proxies, .connections, .rules, .logs]
+    static let configTabs: [NavTab] = [.subscriptions, .settings]
 
     var id: String { rawValue }
 
@@ -14,6 +19,8 @@ enum NavTab: String, CaseIterable, Identifiable {
         case .dashboard: "lucide-house"
         case .proxies: "lucide-globe"
         case .connections: "lucide-activity"
+        case .rules: "lucide-route"
+        case .logs: "lucide-file-text"
         case .subscriptions: "lucide-library"
         case .settings: "lucide-settings"
         }
@@ -82,6 +89,7 @@ struct RuleItem: Identifiable, Hashable, Decodable {
     let type: String
     let payload: String
     let proxy: String
+    let size: Int?
 }
 
 struct ProxyGroup: Identifiable, Hashable, Decodable {

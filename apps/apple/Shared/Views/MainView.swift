@@ -7,12 +7,22 @@ struct MainView: View {
         ZStack(alignment: .bottom) {
             #if os(macOS)
             NavigationSplitView {
-                List(NavTab.allCases, selection: Binding<NavTab?>(
+                List(selection: Binding<NavTab?>(
                     get: { store.selectedTab },
                     set: { if let tab = $0 { store.selectedTab = tab } }
-                )) { tab in
-                    Label(tab.rawValue, image: tab.icon)
-                        .tag(tab)
+                )) {
+                    Section("运行") {
+                        ForEach(NavTab.runtimeTabs) { tab in
+                            Label(tab.rawValue, image: tab.icon)
+                                .tag(tab)
+                        }
+                    }
+                    Section("配置") {
+                        ForEach(NavTab.configTabs) { tab in
+                            Label(tab.rawValue, image: tab.icon)
+                                .tag(tab)
+                        }
+                    }
                 }
                 .listStyle(.sidebar)
                 .navigationSplitViewColumnWidth(min: 160, ideal: 176, max: 210)
@@ -60,6 +70,8 @@ struct MainView: View {
         case .dashboard: DashboardView(store: store)
         case .proxies: ProxiesView(store: store)
         case .connections: ConnectionsView(store: store)
+        case .rules: RulesView(store: store)
+        case .logs: LogsView(store: store)
         case .subscriptions: SubscriptionsView(store: store)
         case .settings: SettingsView(store: store)
         }

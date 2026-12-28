@@ -18,9 +18,9 @@ public sealed partial class LogsPage : UserControl
     private readonly AppState state = AppState.Current;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private LogEntry[] rawLogs = Array.Empty<LogEntry>();
-    private string levelFilter = "all";
     private string searchQuery = "";
     private string? clearedAt;
+    private bool paused;
     private bool refreshing;
     private long visibilityToken;
 
@@ -34,11 +34,15 @@ public sealed partial class LogsPage : UserControl
             Render();
         };
 
-        LevelAll.Click += (_, _) => SetLevel("all");
-        LevelInfo.Click += (_, _) => SetLevel("info");
-        LevelWarn.Click += (_, _) => SetLevel("warn");
-        LevelError.Click += (_, _) => SetLevel("error");
-        RefreshButton.Click += async (_, _) => await RefreshAsync();
+        LevelInfo.Click += (_, _) => OnLevelChanged();
+        LevelWarn.Click += (_, _) => OnLevelChanged();
+        LevelError.Click += (_, _) => OnLevelChanged();
+        PauseButton.Click += async (_, _) =>
+        {
+            paused = PauseButton.IsChecked == true;
+            PauseButton.Content = paused ? "继续" : "暂停";
+            if (!paused && Visibility == Visibility.Visible) await RefreshAsync();
+        };
         CopyButton.Click += (_, _) => CopyVisible();
         ClearButton.Click += (_, _) =>
         {
@@ -48,7 +52,7 @@ public sealed partial class LogsPage : UserControl
 
         timer.Tick += async (_, _) =>
         {
-            if (Visibility == Visibility.Visible) await RefreshAsync();
+            if (Visibility == Visibility.Visible && !paused) await RefreshAsync();
         };
         Loaded += async (_, _) =>
         {
@@ -70,15 +74,27 @@ public sealed partial class LogsPage : UserControl
         });
     }
 
-    private void SetLevel(string level)
+    private void OnLevelChanged()
     {
-        levelFilter = level;
-        LevelAll.IsChecked = level == "all";
-        LevelInfo.IsChecked = level == "info";
-        LevelWarn.IsChecked = level == "warn";
-        LevelError.IsChecked = level == "error";
+        var selected = new List<string>(3);
+        if (LevelInfo.IsChecked) selected.Add("Info");
+        if (LevelWarn.IsChecked) selected.Add("Warn");
+        if (LevelError.IsChecked) selected.Add("Error");
+        LevelFilterButton.Content = selected.Count switch
+        {
+            3 => "全部级别",
+            0 => "未选级别",
+            _ => string.Join(", ", selected)
+        };
         Render();
     }
+
+    private bool MatchesLevel(string level) => level.ToLowerInvariant() switch
+    {
+        "error" => LevelError.IsChecked,
+        "warn" => LevelWarn.IsChecked,
+        _ => LevelInfo.IsChecked
+    };
 
     private async Task RefreshAsync()
     {
@@ -99,7 +115,7 @@ public sealed partial class LogsPage : UserControl
     {
         return rawLogs.Where(e =>
             (string.IsNullOrEmpty(clearedAt) || string.CompareOrdinal(e.Time, clearedAt) > 0) &&
-            (levelFilter == "all" || string.Equals(e.Level, levelFilter, StringComparison.OrdinalIgnoreCase)) &&
+            MatchesLevel(e.Level) &&
             (string.IsNullOrEmpty(searchQuery) || e.Message.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)));
     }
 
@@ -113,6 +129,7 @@ public sealed partial class LogsPage : UserControl
         )).ToList();
 
         LogsRepeater.ItemsSource = items;
+        LogsContainer.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyState.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         CopyButton.IsEnabled = ClearButton.IsEnabled = items.Count > 0;
     }

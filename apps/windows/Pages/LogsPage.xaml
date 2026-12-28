@@ -30,23 +30,23 @@
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Center"/>
 
-            <Border
+            <DropDownButton
+                x:Name="LevelFilterButton"
                 Grid.Column="2"
-                Background="{ThemeResource DitSurfaceSubtleBrush}"
-                BorderBrush="{ThemeResource DitBorderSubtleBrush}"
-                BorderThickness="1"
-                CornerRadius="{StaticResource RadiusMedium}"
-                Padding="2"
+                Content="全部级别"
+                MinHeight="{StaticResource ControlHeightStandard}"
+                FontSize="12"
                 VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" Spacing="2">
-                    <ToggleButton x:Name="LevelAll" Content="全部" Style="{StaticResource DitSegmentedButtonStyle}" IsChecked="True"/>
-                    <ToggleButton x:Name="LevelInfo" Content="Info" Style="{StaticResource DitSegmentedButtonStyle}"/>
-                    <ToggleButton x:Name="LevelWarn" Content="Warn" Style="{StaticResource DitSegmentedButtonStyle}"/>
-                    <ToggleButton x:Name="LevelError" Content="Error" Style="{StaticResource DitSegmentedButtonStyle}"/>
-                </StackPanel>
-            </Border>
+                <DropDownButton.Flyout>
+                    <MenuFlyout>
+                        <ToggleMenuFlyoutItem x:Name="LevelInfo" Text="Info" IsChecked="True"/>
+                        <ToggleMenuFlyoutItem x:Name="LevelWarn" Text="Warn" IsChecked="True"/>
+                        <ToggleMenuFlyoutItem x:Name="LevelError" Text="Error" IsChecked="True"/>
+                    </MenuFlyout>
+                </DropDownButton.Flyout>
+            </DropDownButton>
 
-            <Button x:Name="RefreshButton" Grid.Column="3" Content="刷新" MinHeight="{StaticResource ControlHeightStandard}" FontSize="12"/>
+            <ToggleButton x:Name="PauseButton" Grid.Column="3" Content="暂停" MinHeight="{StaticResource ControlHeightStandard}" FontSize="12" ToolTipService.ToolTip="暂停 / 恢复实时刷新"/>
             <Button x:Name="CopyButton" Grid.Column="4" Content="复制" MinHeight="{StaticResource ControlHeightStandard}" FontSize="12"/>
             <Button x:Name="ClearButton" Grid.Column="5" Content="清空" MinHeight="{StaticResource ControlHeightStandard}" FontSize="12"/>
         </Grid>
@@ -59,27 +59,29 @@
                     <TextBlock Text="连接或操作后的内核诊断日志会显示在这里" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center"/>
                 </StackPanel>
 
-                <ItemsRepeater x:Name="LogsRepeater" Margin="0,0,12,12">
-                    <ItemsRepeater.Layout>
-                        <StackLayout Spacing="6"/>
-                    </ItemsRepeater.Layout>
-                    <ItemsRepeater.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource DitCardStyle}" Padding="12,8">
-                                <Grid ColumnSpacing="10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="46"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding ShortTime}" Style="{StaticResource DitCaptionStyle}" FontFamily="Consolas" VerticalAlignment="Top"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding LevelLabel}" Foreground="{Binding LevelBrush}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Top"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding Message}" Style="{StaticResource DitBodyStyle}" FontFamily="Consolas" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsRepeater.ItemTemplate>
-                </ItemsRepeater>
+                <Border x:Name="LogsContainer" Style="{StaticResource DitCardStyle}" Padding="0" Margin="0,0,12,12" VerticalAlignment="Top">
+                    <ItemsRepeater x:Name="LogsRepeater">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Spacing="0"/>
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate>
+                                <Border Padding="12,5" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="0,0,0,1">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="42"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding ShortTime}" Style="{StaticResource DitCaptionStyle}" FontFamily="Consolas" VerticalAlignment="Top"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding LevelLabel}" Foreground="{Binding LevelBrush}" FontSize="11" FontWeight="SemiBold" FontFamily="Consolas" VerticalAlignment="Top"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Message}" Style="{StaticResource DitBodyStyle}" FontSize="12" FontFamily="Consolas" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </Border>
             </Grid>
         </ScrollViewer>
     </Grid>

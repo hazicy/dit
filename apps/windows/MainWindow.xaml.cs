@@ -59,8 +59,8 @@ public sealed partial class MainWindow : Window
         };
         Nav.SelectionChanged += (_, _) =>
         {
-            var idx = Nav.MenuItems.IndexOf(Nav.SelectedItem);
-            if (idx >= 0) ShowPage((NavPage)idx);
+            if (Nav.SelectedItem is NavigationViewItem { Tag: string tag } && Enum.TryParse<NavPage>(tag, out var page))
+                ShowPage(page);
         };
         Nav.SelectedItem = Nav.MenuItems[0];
 
@@ -110,21 +110,23 @@ public sealed partial class MainWindow : Window
         DashboardView.Visibility = page == NavPage.Dashboard ? Visibility.Visible : Visibility.Collapsed;
         ProxiesView.Visibility = page == NavPage.Proxies ? Visibility.Visible : Visibility.Collapsed;
         ConnectionsView.Visibility = page == NavPage.Connections ? Visibility.Visible : Visibility.Collapsed;
+        RulesView.Visibility = page == NavPage.Rules ? Visibility.Visible : Visibility.Collapsed;
+        LogsView.Visibility = page == NavPage.Logs ? Visibility.Visible : Visibility.Collapsed;
         SubscriptionsView.Visibility = page == NavPage.Subscriptions ? Visibility.Visible : Visibility.Collapsed;
         SettingsView.Visibility = page == NavPage.Settings ? Visibility.Visible : Visibility.Collapsed;
-        LogsView.Visibility = page == NavPage.Logs ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void NavigateTo(NavPage page)
     {
-        if (page == NavPage.Logs)
+        var tag = page.ToString();
+        foreach (var item in Nav.MenuItems)
         {
-            ShowPage(NavPage.Logs);
-            return;
+            if (item is NavigationViewItem nvi && nvi.Tag as string == tag)
+            {
+                Nav.SelectedItem = nvi;
+                return;
+            }
         }
-        var idx = (int)page;
-        if (idx >= 0 && idx < Nav.MenuItems.Count)
-            Nav.SelectedItem = Nav.MenuItems[idx];
     }
 
     private void ShowMain() => DispatcherQueue.TryEnqueue(() => { AppWindow.Show(); Activate(); });
