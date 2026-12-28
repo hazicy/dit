@@ -16,11 +16,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import com.composables.icons.lucide.Globe
+import com.composables.icons.lucide.House
+import com.composables.icons.lucide.Library
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -130,10 +130,10 @@ fun MainScreen() {
             NavigationBar {
                 NavTab.entries.forEach { tab ->
                     val icon = when (tab) {
-                        NavTab.Dashboard -> Icons.Default.Home
-                        NavTab.Proxies -> Icons.AutoMirrored.Filled.List
-                        NavTab.Subscriptions -> Icons.Default.AddCircle
-                        NavTab.Settings -> Icons.Default.Settings
+                        NavTab.Dashboard -> Lucide.House
+                        NavTab.Proxies -> Lucide.Globe
+                        NavTab.Subscriptions -> Lucide.Library
+                        NavTab.Settings -> Lucide.Settings
                     }
                     NavigationBarItem(
                         selected = !showingLogs && currentTab == tab,

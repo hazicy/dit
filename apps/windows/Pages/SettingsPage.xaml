@@ -21,7 +21,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <FontIcon Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE7E8;" FontSize="16" VerticalAlignment="Center"/>
+                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE140;" FontSize="16" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="开机自启" Style="{StaticResource DitBodyStrongStyle}"/>
                                 <TextBlock Text="登录 Windows 时自动启动 dit" Style="{StaticResource DitCaptionStyle}"/>
@@ -37,7 +37,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <FontIcon Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE72C;" FontSize="16" VerticalAlignment="Center"/>
+                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE145;" FontSize="16" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="订阅自动更新" Style="{StaticResource DitBodyStrongStyle}"/>
                                 <TextBlock x:Name="AutoUpdateHint" Text="仅手动更新订阅" Style="{StaticResource DitCaptionStyle}"/>
@@ -58,7 +58,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <FontIcon Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE7E8;" FontSize="16" VerticalAlignment="Center"/>
+                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE140;" FontSize="16" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="关闭时最小化到托盘" Style="{StaticResource DitBodyStrongStyle}"/>
                                 <TextBlock Text="关闭窗口后继续运行，可从系统托盘退出" Style="{StaticResource DitCaptionStyle}"/>
@@ -77,7 +77,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <FontIcon Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE969;" FontSize="16" VerticalAlignment="Center"/>
+                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE24A;" FontSize="16" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="混合监听地址" Style="{StaticResource DitBodyStrongStyle}"/>
                                 <TextBlock x:Name="MixedAddressText" Text="http://127.0.0.1:2080" Style="{StaticResource DitCaptionStyle}"/>
@@ -100,7 +100,7 @@
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <FontIcon Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE8A5;" FontSize="16" VerticalAlignment="Center"/>
+                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE0CC;" FontSize="16" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="运行日志" Style="{StaticResource DitBodyStrongStyle}"/>
                                 <TextBlock Text="查看内核连接与订阅更新诊断日志" Style="{StaticResource DitCaptionStyle}"/>

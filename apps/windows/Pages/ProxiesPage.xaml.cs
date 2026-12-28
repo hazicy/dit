@@ -245,15 +245,15 @@ public sealed partial class ProxiesPage : UserControl
         TestAllButton.Content = state.DelayTests.TestingAll ? "测速中…" : "全部测速";
         (SortModeIcon.Glyph, SortModeText.Text) = sortMode switch
         {
-            "delay" => ("\uE945", "按延迟"),
-            "name" => ("\uE8D2", "按名称"),
-            _ => ("\uE8CB", "默认")
+            "delay" => ("\uE1B4", "按延迟"),
+            "name" => ("\uE198", "按名称"),
+            _ => ("\uE37D", "默认")
         };
 
         var anyExpanded = currentItems.Count > 0
             ? currentItems.Any(i => i.IsExpanded)
             : expandedGroups.Count > 0;
-        ToggleAllIcon.Glyph = anyExpanded ? "\uE70E" : "\uE70D";
+        ToggleAllIcon.Glyph = anyExpanded ? "\uE070" : "\uE06D";
         ToolTipService.SetToolTip(ToggleAllButton, anyExpanded ? "全部折叠" : "全部展开");
     }
 

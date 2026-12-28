@@ -10,10 +10,10 @@ enum NavTab: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
-        case .dashboard: "house"
-        case .proxies: "globe"
-        case .subscriptions: "books.vertical"
-        case .settings: "gearshape"
+        case .dashboard: "lucide-house"
+        case .proxies: "lucide-globe"
+        case .subscriptions: "lucide-library"
+        case .settings: "lucide-settings"
         }
     }
 }
@@ -57,9 +57,9 @@ enum ProxySortMode: Int, CaseIterable {
 
     var icon: String {
         switch self {
-        case .default: "arrow.up.arrow.down"
-        case .delay: "bolt"
-        case .name: "textformat"
+        case .default: "lucide-arrow-up-down"
+        case .delay: "lucide-zap"
+        case .name: "lucide-type"
         }
     }
 

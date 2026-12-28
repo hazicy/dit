@@ -18,7 +18,7 @@ struct SettingsView: View {
                     set: { store.setLaunchAtLogin($0) }
                 )) {
                     HStack(spacing: 10) {
-                        Image(systemName: "power")
+                        Image("lucide-power")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
@@ -52,7 +52,7 @@ struct SettingsView: View {
                     }
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "arrow.left.arrow.right")
+                        Image("lucide-arrow-left-right")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
@@ -77,7 +77,7 @@ struct SettingsView: View {
                     }
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "link")
+                        Image("lucide-link")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
                         Text("代理地址")
@@ -90,7 +90,7 @@ struct SettingsView: View {
                     Button("查看") { showingLogs = true }
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "doc.text.magnifyingglass")
+                        Image("lucide-file-search")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
                         Text("运行日志")

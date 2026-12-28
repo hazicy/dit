@@ -21,7 +21,8 @@ internal sealed class TrayService : IDisposable
     private readonly TaskbarIcon icon;
     private readonly AppState state;
     private readonly System.Drawing.Icon? drawingIcon;
-    private readonly MenuFlyoutItem trayToggle = new() { Icon = new FontIcon { Glyph = "\uE774" } };
+    private static readonly Microsoft.UI.Xaml.Media.FontFamily LucideFont = new("ms-appx:///Assets/Fonts/lucide.ttf#lucide");
+    private readonly MenuFlyoutItem trayToggle = new() { Icon = new FontIcon { FontFamily = LucideFont, Glyph = "\uE0E8" } };
     private readonly RadioMenuFlyoutItem[] trayModes =
     {
         new() { Text = "规则", Tag = "rule" },
@@ -40,8 +41,8 @@ internal sealed class TrayService : IDisposable
         }
         icon.LeftClickCommand = icon.DoubleClickCommand = new RelayCommand(showWindow);
         var menu = new MenuFlyout();
-        var show = new MenuFlyoutItem { Text = "显示 dit", Icon = new FontIcon { Glyph = "\uE8A7" } };
-        var exit = new MenuFlyoutItem { Text = "退出", Icon = new FontIcon { Glyph = "\uE7E8" } };
+        var show = new MenuFlyoutItem { Text = "显示 dit", Icon = new FontIcon { FontFamily = LucideFont, Glyph = "\uE426" } };
+        var exit = new MenuFlyoutItem { Text = "退出", Icon = new FontIcon { FontFamily = LucideFont, Glyph = "\uE140" } };
         var modes = new MenuFlyoutSubItem { Text = "分流模式" };
         show.Click += (_, _) => showWindow();
         trayToggle.Click += TrayToggle_Click;

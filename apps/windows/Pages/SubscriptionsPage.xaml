@@ -20,7 +20,7 @@
         <ScrollViewer x:Name="SubscriptionList" Grid.Row="1">
             <Grid>
                 <StackPanel x:Name="EmptySubsText" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
-                    <FontIcon Glyph="&#xE71B;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
+                    <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE102;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
                     <TextBlock Text="暂无订阅" Style="{StaticResource DitBodyStrongStyle}" HorizontalAlignment="Center"/>
                     <TextBlock Text="支持订阅链接、Clash YAML 和节点链接" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center"/>
                     <Button x:Name="ImportButton" Content="添加订阅" HorizontalAlignment="Center" Margin="0,8,0,0"/>
@@ -39,7 +39,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <FontIcon Glyph="&#xE71B;" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
+                                    <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE102;" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"/>
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Id}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Id}" Style="{StaticResource DitBodyStrongStyle}"/>
                                         <TextBlock Text="{Binding MetaText}" TextTrimming="CharacterEllipsis" Style="{StaticResource DitCaptionStyle}"/>
@@ -48,14 +48,14 @@
                                     </StackPanel>
                                     <Button Grid.Column="2" IsEnabled="{Binding Remote}" Content="更新" Tag="{Binding Id}" Click="SubRefresh_Click" MinHeight="{StaticResource ControlHeightCompact}"/>
                                     <Button Grid.Column="3" AutomationProperties.Name="更多订阅操作" ToolTipService.ToolTip="更多操作" MinHeight="{StaticResource ControlHeightCompact}" Width="32" Padding="0">
-                                        <FontIcon Glyph="&#xE712;" FontSize="12"/>
+                                        <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0B6;" FontSize="14"/>
                                         <Button.Flyout>
                                             <MenuFlyout>
                                                 <MenuFlyoutItem Text="编辑订阅" Tag="{Binding Id}" Click="Edit_Click"/>
                                                 <MenuFlyoutItem Text="复制订阅地址" IsEnabled="{Binding Remote}" Tag="{Binding Id}" Click="Copy_Click"/>
                                                 <MenuFlyoutSeparator/>
                                                 <MenuFlyoutItem Text="删除订阅" Tag="{Binding Id}" Click="SubRemove_Click">
-                                                    <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;"/></MenuFlyoutItem.Icon>
+                                                    <MenuFlyoutItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE18E;"/></MenuFlyoutItem.Icon>
                                                 </MenuFlyoutItem>
                                             </MenuFlyout>
                                         </Button.Flyout>

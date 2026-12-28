@@ -52,7 +52,7 @@
         <ScrollViewer Grid.Row="1">
             <Grid>
                 <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
-                    <FontIcon Glyph="&#xE8A5;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
+                    <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0CC;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
                     <TextBlock Text="暂无日志" Style="{StaticResource DitBodyStrongStyle}" HorizontalAlignment="Center"/>
                     <TextBlock Text="连接或操作后的内核诊断日志会显示在这里" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center"/>
                 </StackPanel>

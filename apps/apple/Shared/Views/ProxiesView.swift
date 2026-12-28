@@ -124,7 +124,7 @@ struct ProxiesView: View {
                     Button {
                         sortMode = sortMode.next
                     } label: {
-                        Label(sortMode.title, systemImage: sortMode.icon)
+                        Label(sortMode.title, image: sortMode.icon)
                     }
                     .help("切换排序方式（默认 / 按延迟 / 按名称）")
 
@@ -134,7 +134,7 @@ struct ProxiesView: View {
                         if store.isTestingAll {
                             ProgressView().controlSize(.small)
                         } else {
-                            Label("全部测速", systemImage: "bolt")
+                            Label("全部测速", image: "lucide-zap")
                         }
                     }
                     .disabled(store.isTestingAll)
@@ -147,7 +147,7 @@ struct ProxiesView: View {
                                 expandedGroups = Set(filteredGroups.map(\.group.name))
                             }
                         } label: {
-                            Label(allExpanded ? "折叠全部" : "展开全部", systemImage: allExpanded ? "chevron.up" : "chevron.down")
+                            Label(allExpanded ? "折叠全部" : "展开全部", image: allExpanded ? "lucide-chevron-up" : "lucide-chevron-down")
                         }
                     }
                 }
@@ -169,7 +169,7 @@ struct ProxiesView: View {
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label("暂无可用节点", systemImage: "globe")
+            Label("暂无可用节点", image: "lucide-globe")
         } description: {
             Text("导入订阅后即可在此选择和测速节点")
         } actions: {
@@ -182,7 +182,7 @@ struct ProxiesView: View {
 
     private var searchEmptyState: some View {
         ContentUnavailableView {
-            Label("没有匹配结果", systemImage: "magnifyingglass")
+            Label("没有匹配结果", image: "lucide-search")
         } description: {
             Text("尝试修改搜索关键词")
         }
@@ -202,10 +202,9 @@ struct ProxiesView: View {
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
                     HStack(spacing: 8) {
-                        Image(systemName: isExpanded.wrappedValue ? "chevron.down" : "chevron.right")
-                            .font(.caption.weight(.semibold))
+                        Image(isExpanded.wrappedValue ? "lucide-chevron-down" : "lucide-chevron-right")
                             .foregroundStyle(.secondary)
-                            .frame(width: 12)
+                            .frame(width: 14)
                         Text(group.name)
                             .font(.body.weight(.semibold))
                             .lineLimit(1)
@@ -229,7 +228,7 @@ struct ProxiesView: View {
                         if isTesting {
                             ProgressView().controlSize(.small)
                         } else {
-                            Image(systemName: "bolt")
+                            Image("lucide-zap")
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -291,8 +290,7 @@ private struct ProxyNodeCard: View {
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.caption)
+                    Image("lucide-circle-check")
                         .foregroundStyle(Color.accentColor)
                 }
             }

@@ -40,7 +40,7 @@ struct DitApp: App {
                 NSApplication.shared.terminate(nil)
             }
         } label: {
-            Image(systemName: store.isConnected ? "bolt.shield.fill" : "bolt.shield")
+            Image(store.isConnected ? "lucide-shield-check" : "lucide-shield")
         }
         #endif
     }

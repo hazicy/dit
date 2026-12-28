@@ -11,7 +11,7 @@ struct MainView: View {
                     get: { store.selectedTab },
                     set: { if let tab = $0 { store.selectedTab = tab } }
                 )) { tab in
-                    Label(tab.rawValue, systemImage: tab.icon)
+                    Label(tab.rawValue, image: tab.icon)
                         .tag(tab)
                 }
                 .listStyle(.sidebar)
@@ -26,7 +26,7 @@ struct MainView: View {
                     NavigationStack {
                         pageView(for: tab)
                     }
-                    .tabItem { Label(tab.rawValue, systemImage: tab.icon) }
+                    .tabItem { Label(tab.rawValue, image: tab.icon) }
                     .tag(tab)
                 }
             }

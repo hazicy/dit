@@ -38,10 +38,18 @@
             PaneDisplayMode="Left">
 
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="概览" Icon="Home"/>
-                <NavigationViewItem Content="代理" Icon="Globe"/>
-                <NavigationViewItem Content="订阅" Icon="Library"/>
-                <NavigationViewItem Content="设置" Icon="Setting"/>
+                <NavigationViewItem Content="概览">
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0F5;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="代理">
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0E8;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="订阅">
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE100;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="设置">
+                    <NavigationViewItem.Icon><FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE154;"/></NavigationViewItem.Icon>
+                </NavigationViewItem>
             </NavigationView.MenuItems>
 
             <Grid Padding="26,22,14,0">

@@ -24,7 +24,7 @@ struct LogsView: View {
             if filteredLogs.isEmpty {
                 VStack(spacing: 10) {
                     Spacer()
-                    Image(systemName: "doc.text")
+                    Image("lucide-file-text")
                         .font(.system(size: 32))
                         .foregroundStyle(.secondary)
                     Text("暂无日志")
@@ -61,7 +61,7 @@ struct LogsView: View {
                 .font(.title.bold())
 
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
+                Image("lucide-search")
                     .foregroundStyle(.secondary)
                     .font(.caption)
                 TextField("过滤日志", text: $searchText)

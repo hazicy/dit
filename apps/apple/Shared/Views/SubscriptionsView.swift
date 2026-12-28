@@ -12,7 +12,7 @@ struct SubscriptionsView: View {
         Group {
             if store.subscriptions.isEmpty {
                 ContentUnavailableView {
-                    Label("暂无订阅", systemImage: "link")
+                    Label("暂无订阅", image: "lucide-link")
                 } description: {
                     Text("支持订阅链接、Clash YAML 和节点链接")
                 } actions: {
@@ -56,21 +56,21 @@ struct SubscriptionsView: View {
                     } label: {
                         Label(
                             store.autoUpdateHours > 0 ? "每 \(store.autoUpdateHours)h" : "自动更新",
-                            systemImage: "clock.arrow.2.circlepath"
+                            image: "lucide-history"
                         )
                     }
 
                     Button {
                         Task { await store.refreshAllFeeds() }
                     } label: {
-                        Label("全部更新", systemImage: "arrow.clockwise")
+                        Label("全部更新", image: "lucide-refresh-cw")
                     }
                     .disabled(store.busy || store.isConnected)
 
                     Button {
                         openEditor(id: "", source: "", editing: false)
                     } label: {
-                        Label("添加订阅", systemImage: "plus")
+                        Label("添加订阅", image: "lucide-plus")
                     }
                     .disabled(store.busy || store.isConnected)
                 }
@@ -106,7 +106,7 @@ struct SubscriptionsView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 HStack(spacing: 10) {
-                    Image(systemName: isRemote ? "link" : "doc.text")
+                    Image(isRemote ? "lucide-link" : "lucide-file-text")
                         .foregroundStyle(.secondary)
                         .frame(width: 18)
                     VStack(alignment: .leading, spacing: 3) {
@@ -160,7 +160,7 @@ struct SubscriptionsView: View {
                     }
                     .disabled(store.busy || store.isConnected)
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Image("lucide-ellipsis")
                         .foregroundStyle(.secondary)
                 }
                 .menuStyle(.borderlessButton)

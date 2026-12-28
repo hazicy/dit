@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronUp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.X
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -147,7 +147,7 @@ fun ProxiesScreen(
                             expandedGroups = if (allExpanded) emptySet() else filtered.map { it.first.name }.toSet()
                         }) {
                             Icon(
-                                if (allExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                if (allExpanded) Lucide.ChevronUp else Lucide.ChevronDown,
                                 contentDescription = if (allExpanded) "折叠全部" else "展开全部"
                             )
                         }
@@ -161,11 +161,11 @@ fun ProxiesScreen(
                     onValueChange = { search = it },
                     placeholder = { Text("搜索分组或节点") },
                     singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    leadingIcon = { Icon(Lucide.Search, contentDescription = null) },
                     trailingIcon = {
                         if (search.isNotEmpty()) {
                             IconButton(onClick = { search = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "清除")
+                                Icon(Lucide.X, contentDescription = "清除")
                             }
                         }
                     },
@@ -248,7 +248,7 @@ private fun ProxyGroupCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    if (expanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                    if (expanded) Lucide.ChevronDown else Lucide.ChevronUp,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
@@ -281,7 +281,7 @@ private fun ProxyGroupCard(
                         CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                     } else {
                         Icon(
-                            Icons.Default.Refresh,
+                            Lucide.RefreshCw,
                             contentDescription = "测试该组延迟",
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -386,7 +386,7 @@ private fun NodeCard(
                 )
                 if (selected) {
                     Icon(
-                        Icons.Default.Check,
+                        Lucide.Check,
                         contentDescription = "已选中",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)

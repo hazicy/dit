@@ -25,7 +25,7 @@ struct DashboardView: View {
                     .disabled(store.busy)
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                        Image("lucide-route")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
                         Text("分流模式")
@@ -37,7 +37,7 @@ struct DashboardView: View {
                     set: { store.setSystemProxy($0) }
                 )) {
                     HStack(spacing: 10) {
-                        Image(systemName: "network")
+                        Image("lucide-network")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
@@ -58,7 +58,7 @@ struct DashboardView: View {
 
                 Toggle(isOn: $store.tunEnabled) {
                     HStack(spacing: 10) {
-                        Image(systemName: "shield.lefthalf.filled")
+                        Image("lucide-shield")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {

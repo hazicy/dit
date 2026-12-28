@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Share
+import com.composables.icons.lucide.Ellipsis
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Share2
+import com.composables.icons.lucide.Trash2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -158,7 +158,7 @@ fun SubscriptionsScreen(
                         enabled = editable,
                         modifier = Modifier.padding(top = 6.dp)
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null)
+                        Icon(Lucide.Plus, contentDescription = null)
                         Text("添加订阅", modifier = Modifier.padding(start = 6.dp))
                     }
                 }
@@ -285,12 +285,12 @@ private fun SubscriptionCard(
 
             Box {
                 IconButton(onClick = { menuExpanded = true }, enabled = editable) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "更多操作")
+                    Icon(Lucide.Ellipsis, contentDescription = "更多操作")
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     DropdownMenuItem(
                         text = { Text("编辑订阅") },
-                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        leadingIcon = { Icon(Lucide.Pencil, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
                             onEdit()
@@ -299,7 +299,7 @@ private fun SubscriptionCard(
                     DropdownMenuItem(
                         text = { Text("复制订阅地址") },
                         enabled = isRemote,
-                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                        leadingIcon = { Icon(Lucide.Share2, contentDescription = null) },
                         onClick = {
                             menuExpanded = false
                             onCopyUrl()
@@ -310,7 +310,7 @@ private fun SubscriptionCard(
                         text = { Text("删除订阅", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
-                                Icons.Default.Delete,
+                                Lucide.Trash2,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error
                             )
