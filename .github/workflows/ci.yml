@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   go-and-windows:
     runs-on: windows-latest
@@ -48,7 +52,41 @@ jobs:
         run: |
           xcodebuild \
             -project apps/apple/Dit.xcodeproj \
-            -scheme Dit \
+            -scheme Dit_macOS \
             -destination 'generic/platform=macOS' \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK & Build dit.aar
+        run: |
+          sdkmanager --install "ndk;27.1.12297006"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006"
+          export GOBIN="$PWD/target/tools"
+          mkdir -p "$GOBIN" apps/android/app/libs
+          export PATH="$GOBIN:$PATH"
+          go install golang.org/x/mobile/cmd/gobind
+          go tool gomobile bind \
+            -target=android/arm64,android/amd64 \
+            -androidapi 28 \
+            -tags=with_gvisor \
+            -ldflags="-s -w -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384" \
+            -o apps/android/app/libs/dit.aar \
+            ./bindings/mobile
+      - name: Build Android Debug APK
+        run: |
+          cd apps/android
+          sh ./gradlew :app:assembleDebug

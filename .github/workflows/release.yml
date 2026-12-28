@@ -1,0 +1,124 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build Windows Release
+        shell: pwsh
+        run: |
+          $env:CGO_ENABLED = '1'
+          New-Item -ItemType Directory -Force target/go, dist | Out-Null
+          go build -tags with_gvisor -ldflags="-s -w" -o target/go/mihomo.exe github.com/metacubex/mihomo
+          go build -buildmode=c-shared -ldflags="-s -w" -o target/go/dit_ffi.dll ./bindings/ffi
+          go build -ldflags="-s -w" -o target/go/dit.exe ./cmd/dit
+          dotnet build apps/windows/Dit.csproj -c Release
+          $out = "apps/windows/bin/Release/net8.0-windows10.0.19041.0/win-x64"
+          Copy-Item -LiteralPath target/go/mihomo.exe -Destination "$out/mihomo.exe" -Force
+          Compress-Archive -Path "$out/*" -DestinationPath dist/Dit-windows-x64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dit-windows-x64
+          path: dist/Dit-windows-x64.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build Mobile.xcframework & Generate Xcode Project
+        run: ./scripts/apple.sh
+      - name: Build macOS Release
+        run: |
+          xcodebuild \
+            -project apps/apple/Dit.xcodeproj \
+            -scheme Dit_macOS \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath apps/apple/build \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            apps/apple/build/Build/Products/Release/Dit.app \
+            dist/Dit-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dit-macos
+          path: dist/Dit-macos.zip
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK & Build dit.aar
+        run: |
+          sdkmanager --install "ndk;27.1.12297006"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006"
+          export GOBIN="$PWD/target/tools"
+          mkdir -p "$GOBIN" apps/android/app/libs dist
+          export PATH="$GOBIN:$PATH"
+          go install golang.org/x/mobile/cmd/gobind
+          go tool gomobile bind \
+            -target=android/arm64,android/amd64 \
+            -androidapi 28 \
+            -tags=with_gvisor \
+            -ldflags="-s -w -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384" \
+            -o apps/android/app/libs/dit.aar \
+            ./bindings/mobile
+      - name: Build Android APK
+        run: |
+          cd apps/android
+          sh ./gradlew :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../../dist/Dit-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dit-android
+          path: dist/Dit-android.apk
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-macos, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/Dit-windows-x64.zip
+            dist/Dit-macos.zip
+            dist/Dit-android.apk

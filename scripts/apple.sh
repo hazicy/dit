@@ -2,7 +2,10 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-mkdir -p apps/apple/Frameworks
+mkdir -p apps/apple/Frameworks target/tools
+
+export GOBIN="$PWD/target/tools"
+export PATH="$GOBIN:$PATH"
 
 go install golang.org/x/mobile/cmd/gobind
 go tool gomobile bind \
