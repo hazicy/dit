@@ -1,7 +1,7 @@
 import Foundation
-import NetworkExtension
+@preconcurrency import NetworkExtension
 import Observation
-import Mobile
+@preconcurrency import Mobile
 #if os(macOS)
 import ServiceManagement
 #endif
@@ -136,11 +136,11 @@ final class CoreStore {
             try? await loadTunnelManager()
             #if os(macOS)
             if !nodes.isEmpty, let client = self.client {
-                Task.detached(priority: .utility) { [weak self] in
-                    try? client.startCore()
-                    await MainActor.run {
-                        self?.reloadGroups()
-                    }
+                Task { [weak self] in
+                    await Task.detached(priority: .utility) {
+                        try? client.startCore()
+                    }.value
+                    self?.reloadGroups()
                 }
             }
             #endif

@@ -16,7 +16,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.dit.client
-        SWIFT_VERSION: "5.10"
+        SWIFT_VERSION: "6.0"
         GENERATE_INFOPLIST_FILE: YES
         OTHER_LDFLAGS: ["$(inherited)", "-lresolv"]
     dependencies:
@@ -37,7 +37,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.dit.client.tunnel
-        SWIFT_VERSION: "5.10"
+        SWIFT_VERSION: "6.0"
         OTHER_LDFLAGS: ["$(inherited)", "-lresolv"]
     dependencies:
       - framework: Frameworks/Mobile.xcframework
