@@ -82,4 +82,6 @@ type Runtime interface {
 	ClearDNS() error
 	ClearFakeIP() error
 	UpdateGeo(model.GeoDatabase) error
+	MatchRule(string) (model.RouteMatch, error)
+	FreeMemory() uint64
 }

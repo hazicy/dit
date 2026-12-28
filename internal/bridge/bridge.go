@@ -84,6 +84,8 @@ var Methods = []Method{
 	read("ClearFakeIP", func(a *app.App) (bool, error) { return done(a.Runtime.ClearFakeIP()) }),
 	read("UpdateGeoIP", func(a *app.App) (bool, error) { return done(a.Runtime.UpdateGeo(model.GeoIP)) }),
 	read("UpdateGeoSite", func(a *app.App) (bool, error) { return done(a.Runtime.UpdateGeo(model.GeoSite)) }),
+	method("MatchRule", func(a *app.App, target string) (model.RouteMatch, error) { return a.Runtime.MatchRule(target) }),
+	read("FreeMemory", func(a *app.App) (uint64, error) { return a.Runtime.FreeMemory() }),
 	read("Rules", func(a *app.App) ([]model.Rule, error) { return a.Monitor.Rules() }),
 	method("SetRule", func(a *app.App, c model.RuleChange) (bool, error) { return done(a.Runtime.SetRule(c)) }),
 	read("Sample", func(a *app.App) (model.TrafficStats, error) { return a.Traffic.NextTraffic() }),

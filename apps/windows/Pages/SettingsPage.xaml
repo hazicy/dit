@@ -12,6 +12,7 @@
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="22" Margin="0,0,12,12">
+                <!-- 1. 常规 -->
                 <StackPanel Spacing="10">
                     <TextBlock Text="常规" Style="{StaticResource DitSectionTitleStyle}"/>
                     <Border Style="{StaticResource DitSettingCardStyle}">
@@ -47,8 +48,9 @@
                     </Border>
                 </StackPanel>
 
+                <!-- 2. 网络与 TUN -->
                 <StackPanel Spacing="10">
-                    <TextBlock Text="网络" Style="{StaticResource DitSectionTitleStyle}"/>
+                    <TextBlock Text="网络与 TUN" Style="{StaticResource DitSectionTitleStyle}"/>
                     <Border Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
@@ -84,12 +86,8 @@
                             <ToggleSwitch x:Name="AllowLanToggle" AutomationProperties.Name="允许局域网连接" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
                         </Grid>
                     </Border>
-                </StackPanel>
 
-                <StackPanel Spacing="10">
-                    <TextBlock Text="内核" Style="{StaticResource DitSectionTitleStyle}"/>
-                    <Button x:Name="RuntimeButton" Content="运行时管理" HorizontalAlignment="Stretch"/>
-                    <Border Style="{StaticResource DitSettingCardStyle}">
+                    <Border x:Name="TunCard" Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -98,11 +96,174 @@
                             </Grid.ColumnDefinitions>
                             <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE038;" FontSize="16" VerticalAlignment="Center"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="内核维护" Style="{StaticResource DitBodyStrongStyle}"/>
-                                <TextBlock x:Name="KernelMemoryText" Text="内核未运行" Style="{StaticResource DitCaptionStyle}"/>
+                                <TextBlock Text="TUN 协议栈与 MTU" Style="{StaticResource DitBodyStrongStyle}"/>
+                                <TextBlock x:Name="TunSummaryText" Text="启动内核后可调整" Style="{StaticResource DitCaptionStyle}"/>
                             </StackPanel>
-                            <Button x:Name="FlushDnsButton" Grid.Column="2" Content="清空 DNS" MinHeight="{StaticResource ControlHeightCompact}"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <ComboBox x:Name="TunStackBox" Width="108" VerticalAlignment="Center"/>
+                                <NumberBox x:Name="TunMtuBox" Width="96" Minimum="1280" Maximum="65535" Value="1500" VerticalAlignment="Center"/>
+                                <Button x:Name="SaveMtuButton" Content="应用" MinHeight="{StaticResource ControlHeightCompact}"/>
+                            </StackPanel>
                         </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- 3. 内核与性能 -->
+                <StackPanel Spacing="10">
+                    <TextBlock Text="内核与性能" Style="{StaticResource DitSectionTitleStyle}"/>
+                    <Border Style="{StaticResource DitSettingCardStyle}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE0E8;" FontSize="16" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="TCP 并发" Style="{StaticResource DitBodyStrongStyle}"/>
+                                <TextBlock Text="并发建立多条 TCP 连接以降低握手延迟" Style="{StaticResource DitCaptionStyle}"/>
+                            </StackPanel>
+                            <ToggleSwitch x:Name="TcpConcurrentToggle" AutomationProperties.Name="TCP 并发" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource DitSettingCardStyle}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE0E8;" FontSize="16" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="统一延迟" Style="{StaticResource DitBodyStrongStyle}"/>
+                                <TextBlock Text="测速时排除握手差异，更准确对比节点延迟" Style="{StaticResource DitCaptionStyle}"/>
+                            </StackPanel>
+                            <ToggleSwitch x:Name="UnifiedDelayToggle" AutomationProperties.Name="统一延迟" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource DitSettingCardStyle}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE0CC;" FontSize="16" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="日志等级" Style="{StaticResource DitBodyStrongStyle}"/>
+                                <TextBlock Text="控制内核输出的日志详细程度" Style="{StaticResource DitCaptionStyle}"/>
+                            </StackPanel>
+                            <ComboBox x:Name="LogLevelBox" Grid.Column="2" Width="120" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource DitSettingCardStyle}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE0E8;" FontSize="16" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="测速地址" Style="{StaticResource DitBodyStrongStyle}"/>
+                                <TextBlock Text="用于节点延迟测速与健康检查的 HTTP 204 URL" Style="{StaticResource DitCaptionStyle}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBox x:Name="TestUrlInput" Width="260" PlaceholderText="https://www.gstatic.com/generate_204" VerticalAlignment="Center"/>
+                                <Button x:Name="SaveTestUrlButton" Content="保存" MinHeight="{StaticResource ControlHeightCompact}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- 4. DNS 与嗅探 -->
+                <StackPanel Spacing="10">
+                    <TextBlock Text="DNS 与嗅探" Style="{StaticResource DitSectionTitleStyle}"/>
+                    <Expander x:Name="DnsExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <Expander.Header>
+                            <Grid ColumnSpacing="12" Padding="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE125;" FontSize="16" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="DNS、FakeIP 与域名嗅探" Style="{StaticResource DitBodyStrongStyle}"/>
+                                    <TextBlock x:Name="DnsSummaryText" Text="启动内核后可配置" Style="{StaticResource DitCaptionStyle}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Expander.Header>
+                        <StackPanel Spacing="14" Padding="4,8">
+                            <Grid ColumnSpacing="16" RowSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <ToggleSwitch x:Name="DnsEnableToggle" Header="内置 DNS" Grid.Row="0" Grid.Column="0"/>
+                                <ToggleSwitch x:Name="DnsIpv6Toggle" Header="DNS IPv6" Grid.Row="0" Grid.Column="1"/>
+                                <ToggleSwitch x:Name="FakeIpToggle" Header="FakeIP 模式" Grid.Row="1" Grid.Column="0"/>
+                                <ToggleSwitch x:Name="SnifferToggle" Header="域名嗅探" Grid.Row="1" Grid.Column="1"/>
+                                <ToggleSwitch x:Name="OverrideDestToggle" Header="覆盖目标地址" Grid.Row="2" Grid.Column="0"/>
+                            </Grid>
+
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="DnsServersInput" PlaceholderText="自定义上游 DNS，多个地址用逗号分隔（如 223.5.5.5, 1.1.1.1）"/>
+                                <Button x:Name="SaveDnsServersButton" Grid.Column="1" Content="替换上游" MinHeight="{StaticResource ControlHeightCompact}"/>
+                            </Grid>
+
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="DNS 解析 / FakeIP 反查" Style="{StaticResource DitCaptionStyle}"/>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="DnsLookupInput" PlaceholderText="输入域名（如 example.com）或 FakeIP 地址"/>
+                                    <Button x:Name="DnsLookupButton" Grid.Column="1" Content="查询" MinHeight="{StaticResource ControlHeightCompact}"/>
+                                </Grid>
+                                <TextBlock x:Name="DnsLookupResult" Visibility="Collapsed" TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource DitCaptionStyle}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+
+                <!-- 5. 维护与数据库 -->
+                <StackPanel Spacing="10">
+                    <TextBlock Text="维护与数据库" Style="{StaticResource DitSectionTitleStyle}"/>
+                    <Border Style="{StaticResource DitSettingCardStyle}">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <FontIcon FontFamily="{StaticResource LucideFont}" Foreground="{ThemeResource DitGroupBadgeFgBrush}" Glyph="&#xE038;" FontSize="16" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="内核状态与维护" Style="{StaticResource DitBodyStrongStyle}"/>
+                                    <TextBlock x:Name="KernelMemoryText" Text="内核未运行" Style="{StaticResource DitCaptionStyle}"/>
+                                </StackPanel>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="FlushDnsButton" Content="清空 DNS 缓存" MinHeight="{StaticResource ControlHeightCompact}"/>
+                                <Button x:Name="ClearFakeIpButton" Content="清空 FakeIP 映射" MinHeight="{StaticResource ControlHeightCompact}"/>
+                                <Button x:Name="FreeMemoryButton" Content="释放内存" MinHeight="{StaticResource ControlHeightCompact}"/>
+                                <Button x:Name="UpdateGeoIpButton" Content="更新 GeoIP / MMDB" MinHeight="{StaticResource ControlHeightCompact}"/>
+                                <Button x:Name="UpdateGeoSiteButton" Content="更新 GeoSite" MinHeight="{StaticResource ControlHeightCompact}"/>
+                                <Button x:Name="UpdateProvidersButton" Content="更新全部提供者" MinHeight="{StaticResource ControlHeightCompact}"/>
+                            </StackPanel>
+                        </StackPanel>
                     </Border>
                 </StackPanel>
             </StackPanel>

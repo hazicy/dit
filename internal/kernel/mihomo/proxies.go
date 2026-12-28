@@ -19,6 +19,19 @@ const (
 	defaultDelayTimeout = 5 * time.Second
 )
 
+func (e *EmbeddedEngine) testURLLocked() string {
+	if e.overrides.TestURL != "" {
+		return e.overrides.TestURL
+	}
+	return defaultDelayTestURL
+}
+
+func (e *EmbeddedEngine) testURL() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.testURLLocked()
+}
+
 type groupMeta struct {
 	Type    string   `json:"type"`
 	Now     string   `json:"now"`
@@ -190,7 +203,7 @@ func (e *EmbeddedEngine) TestGroupDelay(group string) (map[string]int64, error) 
 	}
 	testURL := meta.TestURL
 	if testURL == "" {
-		testURL = defaultDelayTestURL
+		testURL = e.testURL()
 	}
 
 	g, ok := p.Adapter().(outboundgroup.ProxyGroup)
@@ -246,7 +259,7 @@ func (e *EmbeddedEngine) TestProxyDelay(name string) (int64, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), defaultDelayTimeout)
 	defer cancel()
-	delay, err := p.URLTest(ctx, defaultDelayTestURL, nil)
+	delay, err := p.URLTest(ctx, e.testURL(), nil)
 	if err != nil {
 		return -1, err
 	}

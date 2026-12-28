@@ -136,6 +136,7 @@ struct RtOverrides: Codable, Sendable {
     var servers: [String]? = nil
     var stack: String? = nil
     var mtu: Int? = nil
+    var testURL: String? = nil
     enum CodingKeys: String, CodingKey {
         case log = "log"
         case tcp = "tcp"
@@ -148,6 +149,7 @@ struct RtOverrides: Codable, Sendable {
         case servers = "servers"
         case stack = "stack"
         case mtu = "mtu"
+        case testURL = "test_url"
     }
 }
 
@@ -228,6 +230,19 @@ struct RtQuota: Codable, Sendable {
     }
 }
 
+struct RtRouteMatch: Codable, Sendable {
+    let ruleType: String
+    let rulePayload: String
+    let proxy: String
+    let resolved: String
+    enum CodingKeys: String, CodingKey {
+        case ruleType = "RuleType"
+        case rulePayload = "RulePayload"
+        case proxy = "Proxy"
+        case resolved = "Resolved"
+    }
+}
+
 struct RtRule: Codable, Sendable {
     let index: Int
     let generation: UInt64
@@ -268,6 +283,7 @@ struct RtRuntime: Codable, Sendable {
     let stack: String
     let dnsMode: String
     let fakeRange: String
+    let testURL: String
     let mixedPort: Int
     let mtu: Int
     let servers: Int
@@ -286,6 +302,7 @@ struct RtRuntime: Codable, Sendable {
         case stack = "Stack"
         case dnsMode = "DNSMode"
         case fakeRange = "FakeRange"
+        case testURL = "TestURL"
         case mixedPort = "MixedPort"
         case mtu = "MTU"
         case servers = "Servers"
@@ -351,6 +368,8 @@ extension CoreStore {
     func apiClearFakeIP() async throws -> Bool { try await runtimeCall("ClearFakeIP") }
     func apiUpdateGeoIP() async throws -> Bool { try await runtimeCall("UpdateGeoIP") }
     func apiUpdateGeoSite() async throws -> Bool { try await runtimeCall("UpdateGeoSite") }
+    func apiMatchRule(_ value: String) async throws -> RtRouteMatch { try await runtimeCall("MatchRule", value) }
+    func apiFreeMemory() async throws -> UInt64 { try await runtimeCall("FreeMemory") }
     func apiRules() async throws -> [RtRule] { try await runtimeCall("Rules") }
     func apiSetRule(_ value: RtRuleChange) async throws -> Bool { try await runtimeCall("SetRule", value) }
     func apiSample() async throws -> RtTrafficStats { try await runtimeCall("Sample") }

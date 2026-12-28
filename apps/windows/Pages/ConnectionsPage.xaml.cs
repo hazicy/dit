@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Dit.Pages;
 
@@ -31,27 +32,55 @@ internal sealed class ConnectionRowItem
     }
 }
 
+internal sealed class UsageRowItem
+{
+    public string Kind { get; }
+    public string Name { get; }
+    public string UploadText { get; }
+    public string DownloadText { get; }
+
+    public UsageRowItem(RtUsage u)
+    {
+        Kind = u.Dimension switch { "total" => "合计", "node" => "节点", "group" => "策略组", _ => "进程" };
+        Name = string.IsNullOrEmpty(u.Name) ? "全部流量" : u.Name;
+        UploadText = $"↑ {TrafficMonitor.FormatBytes(u.Upload)}";
+        DownloadText = $"↓ {TrafficMonitor.FormatBytes(u.Download)}";
+    }
+}
+
 public sealed partial class ConnectionsPage : UserControl
 {
     private readonly AppState state = AppState.Current;
     private readonly DispatcherTimer pollTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly long visibilityToken;
     private bool paused;
+    private bool showingTraffic;
+    private bool liveTraffic = true;
+    private int trafficVersion;
 
     public ConnectionsPage()
     {
         InitializeComponent();
+        PeriodInput.Text = DateTime.Today.ToString("yyyy-MM-dd");
+
+        TabActive.Click += (_, _) => SwitchTab(false);
+        TabTraffic.Click += (_, _) => SwitchTab(true);
+        TrafficLiveBtn.Click += (_, _) => SetTrafficMode(true, null);
+        TrafficTodayBtn.Click += (_, _) => SetTrafficMode(false, DateTime.Today.ToString("yyyy-MM-dd"));
+        TrafficMonthBtn.Click += (_, _) => SetTrafficMode(false, DateTime.Today.ToString("yyyy-MM"));
+        QueryPeriodBtn.Click += (_, _) => SetTrafficMode(false, PeriodInput.Text.Trim());
+
         SearchBox.TextChanged += _ => Render();
         PauseButton.Click += async (_, _) =>
         {
             paused = PauseButton.IsChecked == true;
             PauseButton.Content = paused ? "继续" : "暂停";
-            if (!paused && Visibility == Visibility.Visible)
+            if (!paused && Visibility == Visibility.Visible && !showingTraffic)
                 await state.ReloadConnections();
         };
         pollTimer.Tick += async (_, _) =>
         {
-            if (Visibility == Visibility.Visible && !paused)
+            if (Visibility == Visibility.Visible && !paused && !showingTraffic)
                 await state.ReloadConnections();
         };
 
@@ -61,6 +90,7 @@ public sealed partial class ConnectionsPage : UserControl
         Loaded += (_, _) => OnVisibilityChanged();
         Unloaded += (_, _) =>
         {
+            trafficVersion++;
             pollTimer.Stop();
             UnregisterPropertyChangedCallback(VisibilityProperty, visibilityToken);
             state.ConnectionsChanged -= Render;
@@ -69,15 +99,106 @@ public sealed partial class ConnectionsPage : UserControl
         Render();
     }
 
+    private void SwitchTab(bool traffic)
+    {
+        TabActive.IsChecked = !traffic;
+        TabTraffic.IsChecked = traffic;
+        if (showingTraffic == traffic) return;
+        showingTraffic = traffic;
+        ActiveView.Visibility = traffic ? Visibility.Collapsed : Visibility.Visible;
+        ActiveActions.Visibility = traffic ? Visibility.Collapsed : Visibility.Visible;
+        CountBadge.Visibility = !traffic && state.Connections.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TrafficView.Visibility = traffic ? Visibility.Visible : Visibility.Collapsed;
+        TrafficActions.Visibility = traffic ? Visibility.Visible : Visibility.Collapsed;
+        if (traffic)
+        {
+            _ = LoadTraffic();
+        }
+        else
+        {
+            trafficVersion++;
+            Render();
+        }
+    }
+
+    private void SetTrafficMode(bool live, string? period)
+    {
+        liveTraffic = live;
+        TrafficLiveBtn.IsChecked = live;
+        TrafficTodayBtn.IsChecked = !live && period == DateTime.Today.ToString("yyyy-MM-dd");
+        TrafficMonthBtn.IsChecked = !live && period == DateTime.Today.ToString("yyyy-MM");
+        if (!string.IsNullOrEmpty(period)) PeriodInput.Text = period;
+        _ = LoadTraffic();
+    }
+
+    private async Task LoadTraffic()
+    {
+        int token = ++trafficVersion;
+        if (liveTraffic)
+        {
+            TrafficSummaryText.Text = "等待实时流量采样…";
+            try
+            {
+                while (token == trafficVersion && Visibility == Visibility.Visible && showingTraffic && liveTraffic)
+                {
+                    var live = await RuntimeApi.Live();
+                    if (token != trafficVersion) return;
+                    TrafficSummaryText.Text = $"实时速率  ↑ {TrafficMonitor.FormatBytes(live.Rates.UploadRate)}/s    ↓ {TrafficMonitor.FormatBytes(live.Rates.DownloadRate)}/s";
+                    var rows = live.Entries.Select(u => new UsageRowItem(u)).ToArray();
+                    TrafficRepeater.ItemsSource = rows;
+                    EmptyTrafficText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                }
+            }
+            catch (Exception ex)
+            {
+                if (token == trafficVersion)
+                {
+                    TrafficSummaryText.Text = ex.Message;
+                    TrafficRepeater.ItemsSource = Array.Empty<UsageRowItem>();
+                    EmptyTrafficText.Visibility = Visibility.Visible;
+                }
+            }
+            return;
+        }
+
+        var query = PeriodInput.Text.Trim();
+        TrafficSummaryText.Text = $"历史统计（{query}）· 分类按活跃连接采样，策略组统计可重叠";
+        try
+        {
+            var history = await RuntimeApi.History(query);
+            if (token != trafficVersion) return;
+            var rows = history.Select(u => new UsageRowItem(u)).ToArray();
+            TrafficRepeater.ItemsSource = rows;
+            EmptyTrafficText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception ex)
+        {
+            if (token == trafficVersion)
+            {
+                TrafficSummaryText.Text = ex.Message;
+                TrafficRepeater.ItemsSource = Array.Empty<UsageRowItem>();
+                EmptyTrafficText.Visibility = Visibility.Visible;
+            }
+        }
+    }
+
     private async void OnVisibilityChanged()
     {
         if (Visibility == Visibility.Visible)
         {
-            await state.ReloadConnections();
-            if (!pollTimer.IsEnabled) pollTimer.Start();
+            if (showingTraffic)
+            {
+                _ = LoadTraffic();
+            }
+            else
+            {
+                await state.ReloadConnections();
+                if (!pollTimer.IsEnabled) pollTimer.Start();
+            }
         }
         else
         {
+            trafficVersion++;
             pollTimer.Stop();
             ConnectionsRepeater.ItemsSource = null;
         }
@@ -85,6 +206,7 @@ public sealed partial class ConnectionsPage : UserControl
 
     private void Render()
     {
+        if (showingTraffic) return;
         var query = SearchBox.Text.Trim();
         var all = state.Connections;
         var filtered = string.IsNullOrEmpty(query)

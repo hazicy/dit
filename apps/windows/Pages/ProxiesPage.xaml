@@ -18,7 +18,7 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <Button x:Name="HealthButton" Grid.Column="5" Content="健康" MinHeight="32"/>
+            <ToggleButton x:Name="HealthButton" Grid.Column="5" Content="健康历史" MinHeight="32"/>
             <TextBlock Text="代理" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
             <controls:SearchToggle x:Name="SearchBox" Grid.Column="1" PlaceholderText="搜索分组或节点"/>
             <Button x:Name="SortModeButton" Grid.Column="2" MinHeight="{StaticResource ControlHeightStandard}" Padding="10,0" FontSize="12" VerticalAlignment="Center" ToolTipService.ToolTip="切换排序方式（默认 / 按延迟 / 按名称）">
@@ -33,7 +33,7 @@
             </Button>
         </Grid>
 
-        <ScrollViewer Grid.Row="1">
+        <ScrollViewer x:Name="GroupsScroll" Grid.Row="1">
             <Grid>
                 <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
                     <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE0E8;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
@@ -178,6 +178,34 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+            </Grid>
+        </ScrollViewer>
+
+        <ScrollViewer x:Name="HealthScroll" Grid.Row="1" Visibility="Collapsed">
+            <Grid>
+                <TextBlock x:Name="EmptyHealthText" Text="暂无健康记录" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center" Margin="0,48,0,0" Visibility="Collapsed"/>
+                <ItemsRepeater x:Name="HealthRepeater" Margin="0,0,12,12">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="6"/>
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="14,10" CornerRadius="{StaticResource RadiusMedium}" Background="{ThemeResource DitSurfaceCardBrush}" BorderBrush="{ThemeResource DitBorderSubtleBrush}" BorderThickness="1">
+                                <StackPanel Spacing="4">
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource DitBodyStrongStyle}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Status}" Style="{StaticResource DitCaptionStyle}"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding SamplesText}" Visibility="{Binding SamplesVisibility}" Style="{StaticResource DitCaptionStyle}" TextWrapping="Wrap" Typography.NumeralAlignment="Tabular"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
             </Grid>
         </ScrollViewer>
     </Grid>

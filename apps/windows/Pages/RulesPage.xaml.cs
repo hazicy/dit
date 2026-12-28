@@ -18,6 +18,23 @@ public sealed partial class RulesPage : UserControl
         InitializeComponent();
         SearchBox.TextChanged += _ => Render();
         RefreshButton.Click += async (_, _) => await ReloadAsync();
+        MatchButton.Click += async (_, _) =>
+        {
+            var target = MatchInput.Text.Trim();
+            if (string.IsNullOrEmpty(target)) return;
+            MatchButton.IsEnabled = false;
+            MatchResultText.Visibility = Visibility.Visible;
+            MatchResultText.Text = "匹配中…";
+            try
+            {
+                var m = await RuntimeApi.MatchRule(target);
+                var rule = string.IsNullOrEmpty(m.RulePayload) ? m.RuleType : $"{m.RuleType}, {m.RulePayload}";
+                var chain = string.IsNullOrEmpty(m.Resolved) || m.Resolved == m.Proxy ? m.Proxy : $"{m.Proxy} → {m.Resolved}";
+                MatchResultText.Text = $"命中规则：{rule}   →   {chain}";
+            }
+            catch (Exception ex) { MatchResultText.Text = ex.Message; }
+            finally { MatchButton.IsEnabled = true; }
+        };
         state.StateChanged += async () =>
         {
             if (Visibility == Visibility.Visible) await ReloadAsync();

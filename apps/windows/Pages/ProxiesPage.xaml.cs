@@ -203,7 +203,7 @@ public sealed partial class ProxiesPage : UserControl
     public ProxiesPage()
     {
         InitializeComponent();
-        HealthButton.Click += async (_, _) => await RuntimeDialog.Show(this, RuntimeSection.Health);
+        HealthButton.Click += async (_, _) => await ToggleHealthView();
         sortMode = DitCore.GetSetting("proxy_sort", "default");
         if (sortMode is not ("default" or "delay" or "name")) sortMode = "default";
 
@@ -482,5 +482,37 @@ public sealed partial class ProxiesPage : UserControl
             menu.Items.Add(option);
         }
         menu.ShowAt(button);
+    }
+
+    private sealed record HealthRowItem(string Name, string Status, string SamplesText)
+    {
+        public Visibility SamplesVisibility => string.IsNullOrEmpty(SamplesText) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async System.Threading.Tasks.Task ToggleHealthView()
+    {
+        var show = HealthButton.IsChecked == true;
+        GroupsScroll.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        HealthScroll.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+        try
+        {
+            var nodes = await RuntimeApi.Health();
+            var rows = nodes.Select(n => new HealthRowItem(
+                n.Name,
+                n.Samples.Length == 0 ? "未测速" : n.Alive ? "可用" : "不可用",
+                n.Samples.Length == 0 ? "" : string.Join("   ", n.Samples.Select(h =>
+                    $"{DateTimeOffset.FromUnixTimeSeconds(h.At).LocalDateTime:T} {(h.Delay > 0 ? h.Delay + " ms" : "失败")}"))
+            )).ToArray();
+            HealthRepeater.ItemsSource = rows;
+            EmptyHealthText.Text = "暂无健康记录";
+            EmptyHealthText.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception ex)
+        {
+            HealthRepeater.ItemsSource = Array.Empty<HealthRowItem>();
+            EmptyHealthText.Text = ex.Message;
+            EmptyHealthText.Visibility = Visibility.Visible;
+        }
     }
 }

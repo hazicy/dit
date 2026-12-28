@@ -91,6 +91,7 @@ func (e *EmbeddedEngine) Inspect() (model.Runtime, error) {
 		TCP: dialer.GetTcpConcurrent(), Unified: adapter.UnifiedDelay.Load(), VPN: e.opts.VPN,
 		Stack: strings.ToLower(t.Stack.String()), MTU: int(t.MTU), Hijack: append([]string{}, t.DNSHijack...),
 		DNSMode: d.EnhancedMode.String(), Servers: len(d.NameServer), FakeRange: d.FakeIPRange,
+		TestURL: e.testURLLocked(),
 		DNS: d.Enable, IPv6: d.IPv6, Fake: d.EnhancedMode == constant.DNSFakeIP,
 		Sniffer: tunnel.IsSniffing(), Override: cfg.Sniffer.OverrideDest}, nil
 }

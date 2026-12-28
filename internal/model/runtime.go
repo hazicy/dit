@@ -26,13 +26,17 @@ type Overrides struct {
 	Servers  []string `json:"servers,omitempty"`
 	Stack    string   `json:"stack,omitempty"`
 	MTU      int      `json:"mtu,omitempty"`
+	TestURL  string   `json:"test_url,omitempty"`
 }
 
 type Runtime struct {
-	Mode, Log, Stack, DNSMode, FakeRange                  string
+	Mode, Log, Stack, DNSMode, FakeRange, TestURL         string
 	MixedPort, MTU, Servers                               int
 	Hijack                                                []string
 	VPN, TCP, Unified, DNS, IPv6, Fake, Sniffer, Override bool
+}
+type RouteMatch struct {
+	RuleType, RulePayload, Proxy, Resolved string
 }
 type Probe struct {
 	At    int64

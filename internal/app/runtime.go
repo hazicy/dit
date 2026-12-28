@@ -66,6 +66,18 @@ func (s *RuntimeService) UpdateGeo(db model.GeoDatabase) error {
 	}
 	return s.engine.UpdateGeo(db)
 }
+func (s *RuntimeService) MatchRule(target string) (model.RouteMatch, error) {
+	if err := s.ready(); err != nil {
+		return model.RouteMatch{}, err
+	}
+	return s.engine.MatchRule(strings.TrimSpace(target))
+}
+func (s *RuntimeService) FreeMemory() (uint64, error) {
+	if err := s.ready(); err != nil {
+		return 0, err
+	}
+	return s.engine.FreeMemory(), nil
+}
 func (s *RuntimeService) Providers() ([]model.Provider, error) {
 	if err := s.ready(); err != nil {
 		return nil, err

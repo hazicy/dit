@@ -5,8 +5,12 @@ import (
 	"dit/internal/model"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
+	"runtime"
+	"runtime/debug"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -105,8 +109,9 @@ func (e *EmbeddedEngine) Health() []model.Health {
 	}
 
 	out := make([]model.Health, 0, len(nodes))
+	testURL := e.testURL()
 	for name, p := range nodes {
-		h := model.Health{Name: name, Alive: p.AliveForTestUrl(""), Samples: []model.Probe{}}
+		h := model.Health{Name: name, Alive: p.AliveForTestUrl(testURL), Samples: []model.Probe{}}
 		for _, s := range p.DelayHistory() {
 			h.Samples = append(h.Samples, model.Probe{At: s.Time.Unix(), Delay: s.Delay})
 		}
@@ -114,4 +119,80 @@ func (e *EmbeddedEngine) Health() []model.Health {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+func (e *EmbeddedEngine) FreeMemory() uint64 {
+	runtime.GC()
+	debug.FreeOSMemory()
+	return e.Memory()
+}
+
+func (e *EmbeddedEngine) MatchRule(target string) (model.RouteMatch, error) {
+	if target == "" || strings.ContainsAny(target, " /") {
+		return model.RouteMatch{}, errors.New("invalid target host or IP")
+	}
+	e.mu.Lock()
+	active := e.active
+	e.mu.Unlock()
+	if !active {
+		return model.RouteMatch{}, errors.New("kernel is offline")
+	}
+
+	resolve := func(proxy string) string {
+		proxies := tunnel.Proxies()
+		cur := proxy
+		visited := map[string]struct{}{}
+		for cur != "" {
+			if _, ok := visited[cur]; ok {
+				break
+			}
+			visited[cur] = struct{}{}
+			p, ok := proxies[cur]
+			if !ok {
+				break
+			}
+			meta, ok := parseGroupMeta(p)
+			if !ok || meta.Now == "" || meta.Now == cur {
+				break
+			}
+			cur = meta.Now
+		}
+		return cur
+	}
+
+	switch tunnel.Mode() {
+	case tunnel.Direct:
+		return model.RouteMatch{RuleType: "MODE", RulePayload: "direct", Proxy: "DIRECT", Resolved: "DIRECT"}, nil
+	case tunnel.Global:
+		return model.RouteMatch{RuleType: "MODE", RulePayload: "global", Proxy: "GLOBAL", Resolved: resolve("GLOBAL")}, nil
+	}
+
+	meta := constant.Metadata{NetWork: constant.TCP, DstPort: 443}
+	host := target
+	if h, p, err := net.SplitHostPort(target); err == nil {
+		if port, err := strconv.ParseUint(p, 10, 16); err == nil && port > 0 {
+			host = h
+			meta.DstPort = uint16(port)
+		}
+	}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		meta.DstIP = ip
+	} else {
+		meta.Host = host
+	}
+
+	for _, r := range tunnel.Rules() {
+		if w, ok := r.(constant.RuleWrapper); ok && w.IsDisabled() {
+			continue
+		}
+		if matched, adapter := r.Match(&meta, constant.RuleMatchHelper{}); matched {
+			return model.RouteMatch{
+				RuleType:    r.RuleType().String(),
+				RulePayload: r.Payload(),
+				Proxy:       adapter,
+				Resolved:    resolve(adapter),
+			}, nil
+		}
+	}
+	return model.RouteMatch{RuleType: "MATCH", Proxy: "DIRECT", Resolved: "DIRECT"}, nil
 }

@@ -55,6 +55,13 @@ func (s *SettingsService) Apply(p model.Overrides) (model.Runtime, error) {
 	if p.MTU != 0 && (p.MTU < 1280 || p.MTU > 65535) {
 		return empty, errors.New("MTU must be between 1280 and 65535")
 	}
+	if p.TestURL != "" {
+		u := strings.TrimSpace(p.TestURL)
+		if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+			return empty, errors.New("test URL must start with http:// or https://")
+		}
+		p.TestURL = u
+	}
 	if (p.Stack != "" || p.MTU != 0) && s.engine.RuntimeOptions().VPN {
 		return empty, errors.New("system VPN owns the tunnel")
 	}
@@ -77,6 +84,9 @@ func (s *SettingsService) Apply(p model.Overrides) (model.Runtime, error) {
 	}
 	if p.MTU != 0 {
 		next.MTU = p.MTU
+	}
+	if p.TestURL != "" {
+		next.TestURL = p.TestURL
 	}
 	if p.Servers != nil {
 		next.Servers = slices.Clone(p.Servers)

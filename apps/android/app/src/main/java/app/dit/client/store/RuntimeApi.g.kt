@@ -161,7 +161,8 @@ internal data class RtOverrides(
     val overrideDest: Boolean? = null,
     val servers: List<String>? = null,
     val stack: String? = null,
-    val mtu: Int? = null
+    val mtu: Int? = null,
+    val testURL: String? = null
 ) {
     fun json() = JSONObject().apply {
         if (log != null) put("log", log)
@@ -175,6 +176,7 @@ internal data class RtOverrides(
         if (servers != null) put("servers", JSONArray(servers))
         if (stack != null) put("stack", stack)
         if (mtu != null) put("mtu", mtu)
+        if (testURL != null) put("test_url", testURL)
     }
 }
 
@@ -268,6 +270,22 @@ internal data class RtQuota(
     }
 }
 
+internal data class RtRouteMatch(
+    val ruleType: String,
+    val rulePayload: String,
+    val proxy: String,
+    val resolved: String
+) {
+    companion object {
+        fun decode(o: JSONObject) = RtRouteMatch(
+            ruleType = o.get("RuleType") as String,
+            rulePayload = o.get("RulePayload") as String,
+            proxy = o.get("Proxy") as String,
+            resolved = o.get("Resolved") as String
+        )
+    }
+}
+
 internal data class RtRule(
     val index: Int,
     val generation: Long,
@@ -312,6 +330,7 @@ internal data class RtRuntime(
     val stack: String,
     val dnsMode: String,
     val fakeRange: String,
+    val testURL: String,
     val mixedPort: Int,
     val mtu: Int,
     val servers: Int,
@@ -332,6 +351,7 @@ internal data class RtRuntime(
             stack = o.get("Stack") as String,
             dnsMode = o.get("DNSMode") as String,
             fakeRange = o.get("FakeRange") as String,
+            testURL = o.get("TestURL") as String,
             mixedPort = (o.get("MixedPort") as Number).toInt(),
             mtu = (o.get("MTU") as Number).toInt(),
             servers = (o.get("Servers") as Number).toInt(),
@@ -405,6 +425,8 @@ internal object RuntimeApi {
     fun clearFakeIP(): Boolean = Core.call("ClearFakeIP") as Boolean
     fun updateGeoIP(): Boolean = Core.call("UpdateGeoIP") as Boolean
     fun updateGeoSite(): Boolean = Core.call("UpdateGeoSite") as Boolean
+    fun matchRule(value: String): RtRouteMatch = RtRouteMatch.decode(Core.call("MatchRule", value) as JSONObject)
+    fun freeMemory(): Long = (Core.call("FreeMemory") as Number).toLong()
     fun rules(): List<RtRule> = (Core.call("Rules") as JSONArray).let { arr -> List(arr.length()) { i -> RtRule.decode(arr.get(i) as JSONObject) } }
     fun setRule(value: RtRuleChange): Boolean = Core.call("SetRule", value.json()) as Boolean
     fun sample(): RtTrafficStats = RtTrafficStats.decode(Core.call("Sample") as JSONObject)

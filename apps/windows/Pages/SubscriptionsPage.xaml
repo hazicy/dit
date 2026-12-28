@@ -9,9 +9,14 @@
         </Grid.RowDefinitions>
 
         <Grid Margin="0,0,12,0">
-            <TextBlock Text="订阅" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-                <Button x:Name="ProvidersButton" Content="提供者" MinHeight="{StaticResource ControlHeightStandard}"/>
+            <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                <TextBlock Text="订阅" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <ToggleButton x:Name="TabSubs" Content="订阅源" IsChecked="True" MinHeight="{StaticResource ControlHeightCompact}"/>
+                    <ToggleButton x:Name="TabProviders" Content="外部提供者" MinHeight="{StaticResource ControlHeightCompact}"/>
+                </StackPanel>
+            </StackPanel>
+            <StackPanel x:Name="SubActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                 <Button x:Name="AutoUpdateButton" MinHeight="{StaticResource ControlHeightStandard}" ToolTipService.ToolTip="设置远程订阅自动更新频率">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE145;" FontSize="13"/>
@@ -29,9 +34,15 @@
                 <Button x:Name="RefreshAllButton" Content="全部更新" MinHeight="{StaticResource ControlHeightStandard}"/>
                 <Button x:Name="AddSubButton" Content="添加订阅" Style="{StaticResource AccentButtonStyle}" MinHeight="{StaticResource ControlHeightStandard}"/>
             </StackPanel>
+            <StackPanel x:Name="ProviderActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Visibility="Collapsed">
+                <Button x:Name="RefreshProvidersButton" Content="刷新列表" MinHeight="{StaticResource ControlHeightStandard}"/>
+                <Button x:Name="UpdateAllProvidersButton" Content="更新全部" Style="{StaticResource AccentButtonStyle}" MinHeight="{StaticResource ControlHeightStandard}"/>
+            </StackPanel>
         </Grid>
 
         <ProgressBar x:Name="UpdateProgress" VerticalAlignment="Bottom" Margin="0,0,12,-12" Visibility="Collapsed"/>
+
+        <!-- 订阅源列表 -->
         <ScrollViewer x:Name="SubscriptionList" Grid.Row="1">
             <Grid>
                 <StackPanel x:Name="EmptySubsText" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
@@ -75,6 +86,43 @@
                                             </MenuFlyout>
                                         </Button.Flyout>
                                     </Button>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- 外部提供者列表 -->
+        <ScrollViewer x:Name="ProvidersList" Grid.Row="1" Visibility="Collapsed">
+            <Grid>
+                <StackPanel x:Name="EmptyProvidersText" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
+                    <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE102;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="EmptyProvidersTitle" Text="暂无外部提供者" Style="{StaticResource DitBodyStrongStyle}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="配置中的 Proxy / Rule Provider 将在此展示" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center"/>
+                </StackPanel>
+                <ItemsRepeater x:Name="ProvidersRepeater" Margin="0,0,12,12">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="12"/>
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource DitCardStyle}" Padding="20,18" MinHeight="56">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource DitBodyStrongStyle}"/>
+                                        <TextBlock Text="{Binding MetaText}" Style="{StaticResource DitCaptionStyle}"/>
+                                        <TextBlock Text="{Binding Usage}" Visibility="{Binding UsageVisibility}" Style="{StaticResource DitCaptionStyle}" Margin="0,4,0,0"/>
+                                        <TextBlock Text="{Binding LastError}" Visibility="{Binding ErrorVisibility}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Style="{StaticResource DitCaptionStyle}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="健康检查" Visibility="{Binding CheckVisibility}" Tag="{Binding Name}" Click="ProviderCheck_Click" MinHeight="{StaticResource ControlHeightCompact}"/>
+                                    <Button Grid.Column="2" Content="更新" Visibility="{Binding UpdateVisibility}" Tag="{Binding}" Click="ProviderUpdate_Click" MinHeight="{StaticResource ControlHeightCompact}"/>
                                 </Grid>
                             </Border>
                         </DataTemplate>

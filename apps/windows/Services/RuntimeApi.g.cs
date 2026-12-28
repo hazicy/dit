@@ -73,7 +73,8 @@ internal sealed record RtOverrides(
     [property: JsonPropertyName("override")] bool? Override = null,
     [property: JsonPropertyName("servers")] string[]? Servers = null,
     [property: JsonPropertyName("stack")] string? Stack = null,
-    [property: JsonPropertyName("mtu")] int? MTU = null);
+    [property: JsonPropertyName("mtu")] int? MTU = null,
+    [property: JsonPropertyName("test_url")] string? TestURL = null);
 
 internal sealed record RtProbe(
     [property: JsonPropertyName("At")] long At,
@@ -111,6 +112,12 @@ internal sealed record RtQuota(
     [property: JsonPropertyName("Total")] long Total,
     [property: JsonPropertyName("Expire")] long Expire);
 
+internal sealed record RtRouteMatch(
+    [property: JsonPropertyName("RuleType")] string RuleType,
+    [property: JsonPropertyName("RulePayload")] string RulePayload,
+    [property: JsonPropertyName("Proxy")] string Proxy,
+    [property: JsonPropertyName("Resolved")] string Resolved);
+
 internal sealed record RtRule(
     [property: JsonPropertyName("index")] int Index,
     [property: JsonPropertyName("generation")] ulong Generation,
@@ -133,6 +140,7 @@ internal sealed record RtRuntime(
     [property: JsonPropertyName("Stack")] string Stack,
     [property: JsonPropertyName("DNSMode")] string DNSMode,
     [property: JsonPropertyName("FakeRange")] string FakeRange,
+    [property: JsonPropertyName("TestURL")] string TestURL,
     [property: JsonPropertyName("MixedPort")] int MixedPort,
     [property: JsonPropertyName("MTU")] int MTU,
     [property: JsonPropertyName("Servers")] int Servers,
@@ -177,6 +185,8 @@ internal static class RuntimeApi
     internal static Task<bool> ClearFakeIP() => DitCore.Call<bool>("ClearFakeIP");
     internal static Task<bool> UpdateGeoIP() => DitCore.Call<bool>("UpdateGeoIP");
     internal static Task<bool> UpdateGeoSite() => DitCore.Call<bool>("UpdateGeoSite");
+    internal static Task<RtRouteMatch> MatchRule(string value) => DitCore.Call<RtRouteMatch>("MatchRule", value);
+    internal static Task<ulong> FreeMemory() => DitCore.Call<ulong>("FreeMemory");
     internal static Task<RtRule[]> Rules() => DitCore.Call<RtRule[]>("Rules");
     internal static Task<bool> SetRule(RtRuleChange value) => DitCore.Call<bool>("SetRule", value);
     internal static Task<RtTrafficStats> Sample() => DitCore.Call<RtTrafficStats>("Sample");

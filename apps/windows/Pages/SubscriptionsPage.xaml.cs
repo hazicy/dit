@@ -37,14 +37,60 @@ internal sealed class SubRowItem
     }
 }
 
+internal sealed class ProviderRowItem
+{
+    public string Name { get; }
+    public string Kind { get; }
+    public string MetaText { get; }
+    public string Usage { get; } = "";
+    public string LastError { get; }
+    public Visibility UsageVisibility => Usage.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility ErrorVisibility => !string.IsNullOrEmpty(LastError) ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility UpdateVisibility { get; }
+    public Visibility CheckVisibility { get; }
+
+    public ProviderRowItem(RtProvider p)
+    {
+        Name = p.Name;
+        Kind = p.Kind;
+        LastError = p.LastError ?? "";
+        var updated = DateTimeOffset.TryParse(p.UpdatedAt, out var dt) && dt.Year > 1 ? $" · 更新于 {dt.LocalDateTime:g}" : "";
+        MetaText = $"{p.Kind} · {p.Vehicle} · {p.Count} 项{updated}";
+        if (p.SubscriptionInfo is { } q)
+        {
+            var used = TrafficMonitor.FormatBytes(q.Upload + q.Download);
+            var total = q.Total > 0 ? TrafficMonitor.FormatBytes(q.Total) : "不限";
+            Usage = $"已用 {used} / {total}";
+            if (q.Expire > 0) Usage += $" · 到期 {DateTimeOffset.FromUnixTimeSeconds(q.Expire).LocalDateTime:yyyy-MM-dd}";
+        }
+        UpdateVisibility = p.Vehicle != "Inline" ? Visibility.Visible : Visibility.Collapsed;
+        CheckVisibility = p.Kind == "Proxy" ? Visibility.Visible : Visibility.Collapsed;
+    }
+}
+
 public sealed partial class SubscriptionsPage : UserControl
 {
     private readonly AppState state = AppState.Current;
+    private bool showingProviders;
 
     public SubscriptionsPage()
     {
         InitializeComponent();
-        ProvidersButton.Click += async (_, _) => await RuntimeDialog.Show(this, RuntimeSection.Providers);
+        TabSubs.Click += (_, _) => SwitchTab(false);
+        TabProviders.Click += (_, _) => SwitchTab(true);
+        RefreshProvidersButton.Click += async (_, _) => await RefreshProviders();
+        UpdateAllProvidersButton.Click += async (_, _) =>
+        {
+            UpdateAllProvidersButton.IsEnabled = false;
+            try
+            {
+                await DitCore.UpdateProviders();
+                state.Toast("已更新全部外部提供者");
+                await RefreshProviders();
+            }
+            catch (Exception ex) { state.Toast(ex.Message); }
+            finally { UpdateAllProvidersButton.IsEnabled = true; }
+        };
         ImportButton.Click += async (_, _) => await ShowAddDialog();
         AddSubButton.Click += async (_, _) => await ShowAddDialog();
         RefreshAllButton.Click += async (_, _) =>
@@ -67,6 +113,64 @@ public sealed partial class SubscriptionsPage : UserControl
         Sync();
     }
 
+    private void SwitchTab(bool providers)
+    {
+        TabSubs.IsChecked = !providers;
+        TabProviders.IsChecked = providers;
+        if (showingProviders == providers) return;
+        showingProviders = providers;
+        SubscriptionList.Visibility = providers ? Visibility.Collapsed : Visibility.Visible;
+        SubActions.Visibility = providers ? Visibility.Collapsed : Visibility.Visible;
+        ProvidersList.Visibility = providers ? Visibility.Visible : Visibility.Collapsed;
+        ProviderActions.Visibility = providers ? Visibility.Visible : Visibility.Collapsed;
+        if (providers) _ = RefreshProviders();
+    }
+
+    private async Task RefreshProviders()
+    {
+        try
+        {
+            var items = (await RuntimeApi.Providers()).Select(p => new ProviderRowItem(p)).ToArray();
+            ProvidersRepeater.ItemsSource = items;
+            EmptyProvidersTitle.Text = "暂无外部提供者";
+            EmptyProvidersText.Visibility = items.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception ex)
+        {
+            ProvidersRepeater.ItemsSource = Array.Empty<ProviderRowItem>();
+            EmptyProvidersTitle.Text = ex.Message;
+            EmptyProvidersText.Visibility = Visibility.Visible;
+        }
+    }
+
+    private async void ProviderUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: ProviderRowItem item } btn) return;
+        btn.IsEnabled = false;
+        try
+        {
+            await RuntimeApi.UpdateProvider(new RtProviderRef(item.Kind, item.Name));
+            state.Toast($"已更新 {item.Name}");
+            await RefreshProviders();
+        }
+        catch (Exception ex) { state.Toast(ex.Message); }
+        finally { btn.IsEnabled = true; }
+    }
+
+    private async void ProviderCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string name } btn) return;
+        btn.IsEnabled = false;
+        try
+        {
+            await RuntimeApi.CheckProvider(name);
+            state.Toast($"已完成 {name} 健康检查");
+            await RefreshProviders();
+        }
+        catch (Exception ex) { state.Toast(ex.Message); }
+        finally { btn.IsEnabled = true; }
+    }
+
     private void RefreshRows()
     {
         var list = state.Nodes
@@ -85,6 +189,7 @@ public sealed partial class SubscriptionsPage : UserControl
         UpdateProgress.IsIndeterminate = state.UpdatingSubscriptions;
         UpdateProgress.Visibility = state.UpdatingSubscriptions ? Visibility.Visible : Visibility.Collapsed;
         SyncAutoUpdate();
+        if (showingProviders) _ = RefreshProviders();
     }
 
     private void SyncAutoUpdate()

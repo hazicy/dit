@@ -14,24 +14,40 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="连接" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
-            <Border x:Name="CountBadge" Grid.Column="1" HorizontalAlignment="Left" Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" MinHeight="22" Padding="7,3" VerticalAlignment="Center" Visibility="Collapsed">
-                <TextBlock x:Name="CountText" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center" TextLineBounds="Tight"/>
-            </Border>
-            <controls:SearchToggle x:Name="SearchBox" Grid.Column="2" PlaceholderText="搜索域名、规则或节点"/>
-            <ToggleButton x:Name="PauseButton" Grid.Column="3" Content="暂停" FontSize="12" MinHeight="32" ToolTipService.ToolTip="暂停 / 恢复实时刷新"/>
-            <Button x:Name="CloseAllButton" Grid.Column="4" Click="CloseAll_Click" FontSize="12" MinHeight="32" ToolTipService.ToolTip="断开全部活跃连接" Visibility="Collapsed">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE18E;" FontSize="13"/>
-                    <TextBlock Text="断开全部" VerticalAlignment="Center" TextLineBounds="Tight"/>
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <TextBlock Text="连接" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <ToggleButton x:Name="TabActive" Content="活跃连接" IsChecked="True" MinHeight="{StaticResource ControlHeightCompact}"/>
+                    <ToggleButton x:Name="TabTraffic" Content="流量统计" MinHeight="{StaticResource ControlHeightCompact}"/>
                 </StackPanel>
-            </Button>
+                <Border x:Name="CountBadge" Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="{StaticResource RadiusSmall}" MinHeight="22" Padding="7,3" VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="CountText" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center" TextLineBounds="Tight"/>
+                </Border>
+            </StackPanel>
+
+            <StackPanel x:Name="ActiveActions" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <controls:SearchToggle x:Name="SearchBox" PlaceholderText="搜索域名、规则或节点"/>
+                <ToggleButton x:Name="PauseButton" Content="暂停" FontSize="12" MinHeight="32" ToolTipService.ToolTip="暂停 / 恢复实时刷新"/>
+                <Button x:Name="CloseAllButton" Click="CloseAll_Click" FontSize="12" MinHeight="32" ToolTipService.ToolTip="断开全部活跃连接" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE18E;" FontSize="13"/>
+                        <TextBlock Text="断开全部" VerticalAlignment="Center" TextLineBounds="Tight"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <StackPanel x:Name="TrafficActions" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Visibility="Collapsed">
+                <ToggleButton x:Name="TrafficLiveBtn" Content="实时" IsChecked="True" MinHeight="{StaticResource ControlHeightCompact}"/>
+                <ToggleButton x:Name="TrafficTodayBtn" Content="今日" MinHeight="{StaticResource ControlHeightCompact}"/>
+                <ToggleButton x:Name="TrafficMonthBtn" Content="本月" MinHeight="{StaticResource ControlHeightCompact}"/>
+                <TextBox x:Name="PeriodInput" Width="116" PlaceholderText="yyyy-MM-dd" VerticalAlignment="Center"/>
+                <Button x:Name="QueryPeriodBtn" Content="查询" MinHeight="{StaticResource ControlHeightCompact}"/>
+            </StackPanel>
         </Grid>
 
-        <ScrollViewer Grid.Row="1">
+        <!-- 活跃连接视图 -->
+        <ScrollViewer x:Name="ActiveView" Grid.Row="1">
             <Grid>
                 <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="0,48,0,0" Visibility="Collapsed">
                     <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE038;" FontSize="28" Foreground="{ThemeResource DitStatusMutedBrush}" HorizontalAlignment="Center"/>
@@ -93,5 +109,50 @@
                 </ItemsRepeater>
             </Grid>
         </ScrollViewer>
+
+        <!-- 流量统计视图 -->
+        <Grid x:Name="TrafficView" Grid.Row="1" RowSpacing="12" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="TrafficSummaryText" Style="{StaticResource DitCaptionStyle}" Margin="0,0,12,0"/>
+            <ScrollViewer Grid.Row="1">
+                <Grid>
+                    <TextBlock x:Name="EmptyTrafficText" Text="暂无流量记录" Style="{StaticResource DitCaptionStyle}" HorizontalAlignment="Center" Margin="0,48,0,0" Visibility="Collapsed"/>
+                    <ItemsRepeater x:Name="TrafficRepeater" Margin="0,0,12,12">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Spacing="6"/>
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate>
+                                <Border
+                                    Padding="14,10"
+                                    CornerRadius="{StaticResource RadiusMedium}"
+                                    Background="{ThemeResource DitSurfaceCardBrush}"
+                                    BorderBrush="{ThemeResource DitBorderSubtleBrush}"
+                                    BorderThickness="1">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Background="{ThemeResource DitBadgeBgBrush}" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Kind}" Style="{StaticResource DitCaptionStyle}" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" Style="{StaticResource DitBodyStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding UploadText}" Style="{StaticResource DitCaptionStyle}" Typography.NumeralAlignment="Tabular"/>
+                                            <TextBlock Text="{Binding DownloadText}" Style="{StaticResource DitBodyStyle}" Typography.NumeralAlignment="Tabular"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </Grid>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>
