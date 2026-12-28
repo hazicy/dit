@@ -6,10 +6,10 @@ struct DashboardView: View {
     var body: some View {
         Form {
             Section {
-                heroCard
+                heroSection
             }
 
-            Section("分流模式") {
+            Section {
                 Picker("分流策略", selection: Binding(
                     get: { store.routingMode },
                     set: { store.setRoutingMode($0) }
@@ -20,6 +20,10 @@ struct DashboardView: View {
                 }
                 .pickerStyle(.segmented)
                 .disabled(store.busy)
+            } header: {
+                Text("分流模式")
+            } footer: {
+                Text(store.routingMode.hint)
             }
 
             Section("流量接管") {
@@ -27,19 +31,36 @@ struct DashboardView: View {
                     get: { store.systemProxyEnabled },
                     set: { store.setSystemProxy($0) }
                 )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("系统代理")
-                        Text("127.0.0.1:\(String(store.mixedPort))")
-                            .font(.caption)
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("系统代理")
+                            Button {
+                                Clipboard.copy(store.mixedProxyAddress)
+                                store.showToast("已复制 \(store.mixedProxyAddress)")
+                            } label: {
+                                Text("127.0.0.1:\(String(store.mixedPort))")
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("点击复制代理地址")
+                        }
+                    } icon: {
+                        Image(systemName: "network")
                             .foregroundStyle(.secondary)
                     }
                 }
 
                 Toggle(isOn: $store.tunEnabled) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("TUN 模式")
-                        Text("通过 Network Extension 接管全局流量")
-                            .font(.caption)
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("TUN 模式")
+                            Text("通过 Network Extension 接管全局流量")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "shield.lefthalf.filled")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -49,20 +70,22 @@ struct DashboardView: View {
         .navigationTitle("概览")
     }
 
-    private var heroCard: some View {
+    private var heroSection: some View {
         VStack(spacing: 14) {
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
-                        StatusDot(isConnected: store.isConnected, size: 10)
+                        StatusDot(isConnected: store.isConnected)
                         Text(store.statusText)
                             .font(.title2.weight(.semibold))
                     }
                     Text(store.connectionHint)
-                        .font(.caption)
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                 }
+
                 Spacer()
+
                 Button {
                     if !store.isConnected && store.nodes.isEmpty {
                         store.selectedTab = .subscriptions
@@ -76,20 +99,19 @@ struct DashboardView: View {
                         }
                         Text(
                             store.isTransitioning ? "连接中…" :
-                            store.isConnected ? "断开" :
-                            (store.nodes.isEmpty ? "导入订阅" : "连接")
+                            store.isConnected ? "断开连接" :
+                            (store.nodes.isEmpty ? "导入订阅" : "立即连接")
                         )
-                        .fontWeight(.semibold)
                     }
-                    .frame(minWidth: 92, minHeight: 28)
+                    .padding(.horizontal, 6)
                 }
+                .controlSize(.large)
                 .ditProminentButton(tint: store.isConnected ? .red : .accentColor)
                 .disabled(store.busy)
             }
 
             if store.isConnected {
                 Divider()
-
                 HStack(spacing: 24) {
                     trafficMetric(
                         label: "↓ 下载",
@@ -106,7 +128,7 @@ struct DashboardView: View {
                 }
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
     }
 
     private func trafficMetric(label: String, speed: String, samples: [Double], color: Color) -> some View {

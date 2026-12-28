@@ -16,47 +16,45 @@ enum Clipboard {
     }
 }
 
-struct DitCard<Content: View>: View {
-    var cornerRadius: CGFloat = 12
-    var padding: EdgeInsets = EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18)
-    @ViewBuilder let content: Content
-
-    private var surfaceColor: Color {
-        #if os(macOS)
-        Color(nsColor: .controlBackgroundColor)
-        #else
-        Color(uiColor: .secondarySystemGroupedBackground)
-        #endif
-    }
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        content
-            .padding(padding)
-            .background(surfaceColor, in: shape)
-            .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-    }
-}
-
 extension View {
     @ViewBuilder
     func ditProminentButton(tint: Color = .accentColor) -> some View {
         if #available(macOS 26.0, iOS 26.0, *) {
-            self.buttonStyle(.glassProminent).tint(tint)
+            self
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.roundedRectangle)
+                .tint(tint)
         } else {
-            self.buttonStyle(.borderedProminent).tint(tint)
+            self
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle)
+                .tint(tint)
         }
     }
 }
 
 struct StatusDot: View {
     let isConnected: Bool
-    var size: CGFloat = 10
+    var size: CGFloat = 9
+    @State private var pulse = false
 
     var body: some View {
-        Circle()
-            .fill(isConnected ? Color.green : Color.secondary.opacity(0.45))
-            .frame(width: size, height: size)
+        ZStack {
+            if isConnected {
+                Circle()
+                    .fill(.green.opacity(0.3))
+                    .frame(width: size * 2, height: size * 2)
+                    .scaleEffect(pulse ? 1.15 : 0.75)
+                    .opacity(pulse ? 0.15 : 0.65)
+                    .animation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true), value: pulse)
+            }
+            Circle()
+                .fill(isConnected ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
+                .frame(width: size, height: size)
+        }
+        .frame(width: size * 1.6, height: size * 1.6)
+        .onAppear { pulse = isConnected }
+        .onChange(of: isConnected) { _, newValue in pulse = newValue }
     }
 }
 
@@ -70,30 +68,28 @@ struct DelayBadge: View {
     }
 
     private var color: Color {
-        guard let delay else { return .secondary }
-        if delay <= 0 { return .secondary }
+        guard let delay, delay > 0 else { return .secondary }
         if delay < 150 { return .green }
         if delay < 400 { return .orange }
         return .red
     }
 
+    private var label: some View {
+        Text(text)
+            .font(.caption2.weight(.medium))
+            .monospacedDigit()
+            .foregroundStyle(color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
+    }
+
     var body: some View {
         if let action {
-            Button(action: action) {
-                Text(text)
-                    .font(.caption.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(color)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            Button(action: action) { label }
+                .buttonStyle(.plain)
         } else {
-            Text(text)
-                .font(.caption.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(color)
+            label
         }
     }
 }
@@ -105,17 +101,17 @@ struct ToastBanner: View {
         if #available(macOS 26.0, iOS 26.0, *) {
             Text(message)
                 .font(.callout.weight(.medium))
-                .padding(.horizontal, 18)
-                .padding(.vertical, 9)
-                .glassEffect(.regular, in: Capsule())
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .glassEffect(.regular, in: .capsule)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         } else {
             Text(message)
                 .font(.callout.weight(.medium))
                 .foregroundStyle(.background)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 9)
-                .background(Color.primary.opacity(0.88), in: Capsule())
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(.primary.opacity(0.88), in: .capsule)
                 .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }

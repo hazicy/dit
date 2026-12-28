@@ -8,7 +8,7 @@ struct ProxiesView: View {
     @State private var initializedExpansion = false
 
     private let gridColumns = [
-        GridItem(.adaptive(minimum: 200), spacing: 10)
+        GridItem(.adaptive(minimum: 205), spacing: 10)
     ]
 
     private var filteredGroups: [(group: ProxyGroup, proxies: [String])] {
@@ -38,29 +38,87 @@ struct ProxiesView: View {
         }
     }
 
+    private var filteredStandaloneNodes: [Node] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var list = query.isEmpty
+            ? store.nodes
+            : store.nodes.filter {
+                $0.name.lowercased().contains(query) || $0.protocolName.lowercased().contains(query)
+            }
+        switch sortMode {
+        case .default:
+            break
+        case .delay:
+            list.sort { a, b in
+                let da = store.delays[a.id] ?? Int64.max
+                let db = store.delays[b.id] ?? Int64.max
+                let va = da > 0 ? da : Int64.max - 1
+                let vb = db > 0 ? db : Int64.max - 1
+                return va < vb
+            }
+        case .name:
+            list.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
+        return list
+    }
+
     private var allExpanded: Bool {
         !filteredGroups.isEmpty && filteredGroups.allSatisfy { expandedGroups.contains($0.group.name) }
     }
 
     var body: some View {
         Group {
-            if filteredGroups.isEmpty {
-                emptyState
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 12) {
-                        ForEach(filteredGroups, id: \.group.id) { item in
-                            groupCard(item.group, proxies: item.proxies)
+            if !store.groups.isEmpty {
+                if filteredGroups.isEmpty {
+                    searchEmptyState
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 12) {
+                            ForEach(filteredGroups, id: \.group.id) { item in
+                                groupCard(item.group, proxies: item.proxies)
+                            }
                         }
+                        .padding(20)
                     }
-                    .padding(20)
                 }
+            } else if !store.nodes.isEmpty {
+                if filteredStandaloneNodes.isEmpty {
+                    searchEmptyState
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Text("全部节点")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text("共 \(filteredStandaloneNodes.count) 个")
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                            }
+                            LazyVGrid(columns: gridColumns, spacing: 10) {
+                                ForEach(filteredStandaloneNodes) { node in
+                                    StandaloneNodeCard(
+                                        node: node,
+                                        isSelected: store.selectedNodeID == node.id,
+                                        delay: store.delays[node.id],
+                                        onSelect: { store.selectedNodeID = node.id },
+                                        onTestDelay: { Task { await store.testDelay(for: node.id) } }
+                                    )
+                                }
+                            }
+                        }
+                        .padding(20)
+                    }
+                }
+            } else {
+                emptyState
             }
         }
         .navigationTitle("代理")
         .searchable(text: $searchText, prompt: "搜索分组或节点")
         .toolbar {
-            if !store.groups.isEmpty {
+            if !store.groups.isEmpty || !store.nodes.isEmpty {
                 ToolbarItemGroup {
                     Button {
                         sortMode = sortMode.next
@@ -80,14 +138,16 @@ struct ProxiesView: View {
                     }
                     .disabled(store.isTestingAll)
 
-                    Button {
-                        if allExpanded {
-                            expandedGroups.removeAll()
-                        } else {
-                            expandedGroups = Set(filteredGroups.map(\.group.name))
+                    if !store.groups.isEmpty {
+                        Button {
+                            if allExpanded {
+                                expandedGroups.removeAll()
+                            } else {
+                                expandedGroups = Set(filteredGroups.map(\.group.name))
+                            }
+                        } label: {
+                            Label(allExpanded ? "折叠全部" : "展开全部", systemImage: allExpanded ? "chevron.up" : "chevron.down")
                         }
-                    } label: {
-                        Label(allExpanded ? "折叠全部" : "展开全部", systemImage: allExpanded ? "chevron.up" : "chevron.down")
                     }
                 }
             }
@@ -102,16 +162,22 @@ struct ProxiesView: View {
 
     private var emptyState: some View {
         ContentUnavailableView {
-            Label(searchText.isEmpty ? "暂无代理分组" : "没有匹配结果", systemImage: "globe")
+            Label("暂无可用节点", systemImage: "globe")
         } description: {
-            Text(searchText.isEmpty ? "导入订阅后即可在此选择和测速节点" : "尝试修改搜索关键词")
+            Text("导入订阅后即可在此选择和测速节点")
         } actions: {
-            if store.groups.isEmpty {
-                Button("添加订阅") {
-                    store.selectedTab = .subscriptions
-                }
-                .ditProminentButton()
+            Button("添加订阅") {
+                store.selectedTab = .subscriptions
             }
+            .ditProminentButton()
+        }
+    }
+
+    private var searchEmptyState: some View {
+        ContentUnavailableView {
+            Label("没有匹配结果", systemImage: "magnifyingglass")
+        } description: {
+            Text("尝试修改搜索关键词")
         }
     }
 
@@ -125,7 +191,7 @@ struct ProxiesView: View {
         )
         let isTesting = store.testingGroups.contains(group.name)
 
-        return DitCard(padding: EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)) {
+        return GroupBox {
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
                     Button {
@@ -142,13 +208,13 @@ struct ProxiesView: View {
                                 .font(.body.weight(.semibold))
                                 .lineLimit(1)
                             Text(group.metaLabel)
-                                .font(.caption)
+                                .font(.caption2.weight(.medium))
                                 .foregroundStyle(.secondary)
-                                .padding(.horizontal, 7)
+                                .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5))
+                                .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
                         }
-                        .contentShape(Rectangle())
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
 
@@ -161,46 +227,78 @@ struct ProxiesView: View {
                             ProgressView().controlSize(.small)
                         } else {
                             Image(systemName: "bolt")
-                                .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.borderless)
                     .disabled(isTesting)
                     .help("测试该组延迟")
 
                     if !group.now.isEmpty {
                         Text(group.now)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.accentColor)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.tint)
                             .lineLimit(1)
                             .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 6))
+                            .padding(.vertical, 3)
+                            .background(.tint.opacity(0.12), in: .rect(cornerRadius: 5))
                     }
                 }
 
                 if isExpanded.wrappedValue {
                     LazyVGrid(columns: gridColumns, spacing: 10) {
                         ForEach(proxies, id: \.self) { name in
-                            nodeCard(name: name, in: group)
+                            let node = store.node(named: name)
+                            let typeLabel = node?.protocolName.uppercased() ?? group.memberTypes?[name] ?? "策略"
+                            let delay = store.delay(forProxy: name, in: group)
+                            ProxyNodeCard(
+                                name: name,
+                                typeLabel: typeLabel,
+                                isSelected: group.now == name,
+                                delay: delay,
+                                onSelect: { store.selectGroupProxy(group.name, name: name) },
+                                onTestDelay: node.map { n in { Task { await store.testDelay(for: n.id) } } }
+                            )
                         }
                     }
                 }
             }
         }
     }
+}
 
-    private func nodeCard(name: String, in group: ProxyGroup) -> some View {
-        let isSelected = group.now == name
-        let node = store.node(named: name)
-        let typeLabel = node?.protocolName.uppercased() ?? group.memberTypes?[name] ?? "策略"
-        let delay = store.delay(forProxy: name, in: group)
+private struct StandaloneNodeCard: View {
+    let node: Node
+    let isSelected: Bool
+    let delay: Int64?
+    let onSelect: () -> Void
+    let onTestDelay: () -> Void
 
-        return Button {
-            store.selectGroupProxy(group.name, name: name)
-        } label: {
-            VStack(alignment: .leading, spacing: 8) {
+    var body: some View {
+        ProxyNodeCard(
+            name: node.name,
+            typeLabel: node.protocolName.uppercased(),
+            isSelected: isSelected,
+            delay: delay,
+            onSelect: onSelect,
+            onTestDelay: onTestDelay
+        )
+    }
+}
+
+private struct ProxyNodeCard: View {
+    let name: String
+    let typeLabel: String
+    let isSelected: Bool
+    let delay: Int64?
+    let onSelect: () -> Void
+    let onTestDelay: (() -> Void)?
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: onSelect) {
+            VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 6) {
                     Text(name)
                         .font(.callout.weight(.medium))
@@ -208,41 +306,45 @@ struct ProxiesView: View {
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     if isSelected {
-                        Image(systemName: "checkmark")
-                            .font(.caption.weight(.bold))
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.caption)
                             .foregroundStyle(Color.accentColor)
                     }
                 }
 
-                HStack {
+                HStack(spacing: 6) {
                     Text(typeLabel)
-                        .font(.caption)
+                        .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                     Spacer()
-                    if let id = node?.id {
-                        DelayBadge(delay: delay) {
-                            Task { await store.testDelay(for: id) }
-                        }
+                    if let onTestDelay {
+                        DelayBadge(delay: delay, action: onTestDelay)
                     } else if let delay {
                         DelayBadge(delay: delay)
                     }
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.03))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.08),
-                        lineWidth: 1
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        isSelected
+                            ? AnyShapeStyle(.tint.opacity(0.12))
+                            : (isHovered ? AnyShapeStyle(.quaternary.opacity(0.6)) : AnyShapeStyle(.quinary.opacity(0.6)))
                     )
             )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? AnyShapeStyle(.tint.opacity(0.45)) : AnyShapeStyle(.separator),
+                        lineWidth: 0.5
+                    )
+            )
+            .contentShape(.rect(cornerRadius: 8))
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
     }
 }

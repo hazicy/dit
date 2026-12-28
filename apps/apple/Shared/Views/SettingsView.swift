@@ -5,23 +5,41 @@ struct SettingsView: View {
     @State private var portInput: String = ""
     @State private var showingLogs = false
 
+    private var isPortDirty: Bool {
+        Int(portInput.trimmingCharacters(in: .whitespaces)) != store.mixedPort
+    }
+
     var body: some View {
         Form {
             #if os(macOS)
             Section("常规") {
-                Toggle("开机自启", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { store.launchAtLogin },
                     set: { store.setLaunchAtLogin($0) }
-                ))
+                )) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("开机自启")
+                            Text("登录 macOS 时自动启动 dit")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "power")
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             #endif
 
             Section("网络") {
-                LabeledContent("混合监听端口") {
+                LabeledContent {
                     HStack(spacing: 8) {
-                        TextField("2080", text: $portInput)
+                        TextField("", text: $portInput, prompt: Text("2080"))
+                            .labelsHidden()
                             .textFieldStyle(.roundedBorder)
-                            .frame(width: 76)
+                            .monospacedDigit()
+                            .frame(width: 80)
                             .multilineTextAlignment(.trailing)
                         Button("保存") {
                             if let port = Int(portInput.trimmingCharacters(in: .whitespaces)) {
@@ -30,26 +48,53 @@ struct SettingsView: View {
                                 store.errorMessage = "请输入有效端口号（1024–65535）"
                             }
                         }
-                        .disabled(Int(portInput.trimmingCharacters(in: .whitespaces)) == store.mixedPort)
+                        .disabled(!isPortDirty)
+                    }
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("混合监听端口")
+                            Text("同时提供 HTTP 与 SOCKS5 代理服务")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .foregroundStyle(.secondary)
                     }
                 }
 
-                LabeledContent("代理地址") {
+                LabeledContent {
                     HStack(spacing: 8) {
                         Text(store.mixedProxyAddress)
                             .font(.callout.monospaced())
                             .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
                         Button("复制") {
                             Clipboard.copy(store.mixedProxyAddress)
                             store.showToast("已复制 \(store.mixedProxyAddress)")
                         }
                     }
+                } label: {
+                    Label {
+                        Text("代理地址")
+                    } icon: {
+                        Image(systemName: "link")
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
 
             Section("诊断") {
-                LabeledContent("运行日志") {
+                LabeledContent {
                     Button("查看") { showingLogs = true }
+                } label: {
+                    Label {
+                        Text("运行日志")
+                    } icon: {
+                        Image(systemName: "doc.text.magnifyingglass")
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }

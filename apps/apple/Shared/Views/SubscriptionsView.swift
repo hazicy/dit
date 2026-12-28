@@ -23,18 +23,20 @@ struct SubscriptionsView: View {
                     .disabled(store.busy || store.isConnected)
                 }
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 12) {
-                        if store.busy {
+                Form {
+                    if store.busy {
+                        Section {
                             ProgressView()
                                 .progressViewStyle(.linear)
                         }
+                    }
+                    Section {
                         ForEach(store.subscriptions, id: \.self) { id in
-                            subscriptionCard(id)
+                            subscriptionRow(id)
                         }
                     }
-                    .padding(20)
                 }
+                .formStyle(.grouped)
             }
         }
         .navigationTitle("订阅")
@@ -96,45 +98,45 @@ struct SubscriptionsView: View {
         }
     }
 
-    private func subscriptionCard(_ id: String) -> some View {
+    private func subscriptionRow(_ id: String) -> some View {
         let count = store.nodeCount(for: id)
         let detail = store.subscriptionDetails[id]
         let isRemote = detail?.isRemote ?? false
 
-        return DitCard(padding: EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20)) {
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                Image(systemName: "link")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20)
+                Label {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            Text(id)
+                                .font(.body.weight(.semibold))
+                                .lineLimit(1)
+                            Text(isRemote ? "远程" : "本地")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
+                        }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(id)
-                        .font(.body.weight(.semibold))
-                        .lineLimit(1)
-                    Text("\(count) 个节点" + (isRemote ? " · 远程订阅" : " · 本地导入"))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-
-                    if let usage = detail?.usageText {
-                        Text(usage)
+                        Text("\(count) 个节点" + (detail?.usageText.map { " · \($0)" } ?? ""))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .padding(.top, 2)
+                            .lineLimit(1)
                     }
-                    if let progress = detail?.usageProgress {
-                        ProgressView(value: progress)
-                            .progressViewStyle(.linear)
-                            .padding(.top, 2)
-                            .padding(.trailing, 12)
-                    }
+                } icon: {
+                    Image(systemName: isRemote ? "link" : "doc.text")
+                        .foregroundStyle(.secondary)
                 }
 
                 Spacer()
 
-                Button("更新") {
-                    Task { await store.refreshFeed(id) }
+                if isRemote {
+                    Button("更新") {
+                        Task { await store.refreshFeed(id) }
+                    }
+                    .disabled(store.busy || store.isConnected)
                 }
-                .disabled(store.busy || store.isConnected || !isRemote)
 
                 Menu {
                     Button("编辑订阅") {
@@ -142,13 +144,14 @@ struct SubscriptionsView: View {
                     }
                     .disabled(store.busy || store.isConnected)
 
-                    Button("复制订阅地址") {
-                        if let src = detail?.source, !src.isEmpty {
-                            Clipboard.copy(src)
-                            store.showToast("已复制订阅地址")
+                    if isRemote {
+                        Button("复制订阅地址") {
+                            if let src = detail?.source, !src.isEmpty {
+                                Clipboard.copy(src)
+                                store.showToast("已复制订阅地址")
+                            }
                         }
                     }
-                    .disabled(!isRemote)
 
                     Divider()
 
@@ -157,13 +160,21 @@ struct SubscriptionsView: View {
                     }
                     .disabled(store.busy || store.isConnected)
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .frame(width: 24, height: 24)
+                    Image(systemName: "ellipsis.circle")
+                        .foregroundStyle(.secondary)
                 }
                 .menuStyle(.borderlessButton)
-                .frame(width: 28)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            }
+
+            if let progress = detail?.usageProgress {
+                ProgressView(value: progress)
+                    .progressViewStyle(.linear)
+                    .tint(progress > 0.85 ? .red : (progress > 0.65 ? .orange : .accentColor))
             }
         }
+        .padding(.vertical, 2)
     }
 
     private var editorSheet: some View {
@@ -186,11 +197,11 @@ struct SubscriptionsView: View {
                     .foregroundStyle(.secondary)
                 TextEditor(text: $feedInput)
                     .font(.body.monospaced())
-                    .frame(minHeight: 100)
+                    .frame(minHeight: 110)
                     .padding(6)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 6)
-                            .strokeBorder(Color.primary.opacity(0.15), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(.separator, lineWidth: 1)
                     )
             }
 
@@ -217,7 +228,7 @@ struct SubscriptionsView: View {
             }
         }
         .padding(22)
-        .frame(minWidth: 420)
+        .frame(minWidth: 440)
     }
 
     private func openEditor(id: String, source: String, editing: Bool) {
