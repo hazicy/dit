@@ -280,54 +280,52 @@ private struct ProxyNodeCard: View {
     @State private var isHovered = false
 
     var body: some View {
-        Button(action: onSelect) {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 6) {
-                    Text(name)
-                        .font(.callout.weight(.medium))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    if isSelected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(Color.accentColor)
-                    }
-                }
-
-                HStack(spacing: 6) {
-                    Text(typeLabel)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer()
-                    if let onTestDelay {
-                        DelayBadge(delay: delay, action: onTestDelay)
-                    } else if let delay {
-                        DelayBadge(delay: delay)
-                    }
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Text(name)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.accentColor)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(
-                        isSelected
-                            ? AnyShapeStyle(.tint.opacity(0.12))
-                            : (isHovered ? AnyShapeStyle(.quaternary.opacity(0.6)) : AnyShapeStyle(.quinary.opacity(0.6)))
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? AnyShapeStyle(.tint.opacity(0.45)) : AnyShapeStyle(.separator),
-                        lineWidth: 0.5
-                    )
-            )
-            .contentShape(.rect(cornerRadius: 8))
+
+            HStack(spacing: 6) {
+                Text(typeLabel)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer()
+                if let onTestDelay {
+                    DelayBadge(delay: delay, action: onTestDelay)
+                } else if let delay {
+                    DelayBadge(delay: delay)
+                }
+            }
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(
+                    isSelected
+                        ? AnyShapeStyle(.tint.opacity(0.12))
+                        : (isHovered ? AnyShapeStyle(.quaternary.opacity(0.6)) : AnyShapeStyle(.quinary.opacity(0.6)))
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(
+                    isSelected ? AnyShapeStyle(.tint.opacity(0.45)) : AnyShapeStyle(.separator),
+                    lineWidth: 0.5
+                )
+        )
+        .contentShape(.rect(cornerRadius: 8))
+        .onTapGesture(perform: onSelect)
         .onHover { isHovered = $0 }
     }
 }

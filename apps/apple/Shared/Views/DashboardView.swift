@@ -6,7 +6,8 @@ struct DashboardView: View {
     var body: some View {
         Form {
             Section {
-                heroSection
+                heroHeader
+                trafficRow
             }
 
             Section("代理控制") {
@@ -74,64 +75,63 @@ struct DashboardView: View {
         .navigationTitle("概览")
     }
 
-    private var heroSection: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) {
-                        StatusDot(isConnected: store.isConnected)
-                        Text(store.statusText)
-                            .font(.title2.weight(.semibold))
-                    }
-                    Text(store.connectionHint)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+    private var heroHeader: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    StatusDot(isConnected: store.isConnected)
+                    Text(store.statusText)
+                        .font(.title2.weight(.semibold))
                 }
-
-                Spacer()
-
-                Button {
-                    if !store.isConnected && store.nodes.isEmpty {
-                        store.selectedTab = .subscriptions
-                    } else {
-                        Task { await store.toggleConnection() }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        if store.isTransitioning {
-                            ProgressView().controlSize(.small)
-                        }
-                        Text(
-                            store.isTransitioning ? "连接中…" :
-                            store.isConnected ? "断开连接" :
-                            (store.nodes.isEmpty ? "导入订阅" : "立即连接")
-                        )
-                    }
-                    .padding(.horizontal, 6)
-                }
-                .controlSize(.large)
-                .ditProminentButton(tint: store.isConnected ? .red : .accentColor)
-                .disabled(store.busy)
+                Text(store.connectionHint)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
 
-            Divider()
+            Spacer()
 
-            HStack(spacing: 24) {
-                trafficMetric(
-                    label: "↓ 下载",
-                    speed: store.isConnected ? store.traffic.downloadSpeed : "0 B/s",
-                    samples: store.isConnected ? store.traffic.downloadHistory : [],
-                    color: .accentColor
-                )
-                trafficMetric(
-                    label: "↑ 上传",
-                    speed: store.isConnected ? store.traffic.uploadSpeed : "0 B/s",
-                    samples: store.isConnected ? store.traffic.uploadHistory : [],
-                    color: .green
-                )
+            Button {
+                if !store.isConnected && store.nodes.isEmpty {
+                    store.selectedTab = .subscriptions
+                } else {
+                    Task { await store.toggleConnection() }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if store.isTransitioning {
+                        ProgressView().controlSize(.small)
+                    }
+                    Text(
+                        store.isTransitioning ? "连接中…" :
+                        store.isConnected ? "断开连接" :
+                        (store.nodes.isEmpty ? "导入订阅" : "立即连接")
+                    )
+                }
+                .padding(.horizontal, 6)
             }
-            .opacity(store.isConnected ? 1 : 0.45)
+            .controlSize(.large)
+            .ditProminentButton(tint: store.isConnected ? .red : .accentColor)
+            .disabled(store.busy)
         }
+        .padding(.vertical, 4)
+    }
+
+    private var trafficRow: some View {
+        HStack(spacing: 24) {
+            trafficMetric(
+                label: "↓ 下载",
+                speed: store.isConnected ? store.traffic.downloadSpeed : "0 B/s",
+                samples: store.isConnected ? store.traffic.downloadHistory : [],
+                color: .accentColor
+            )
+            trafficMetric(
+                label: "↑ 上传",
+                speed: store.isConnected ? store.traffic.uploadSpeed : "0 B/s",
+                samples: store.isConnected ? store.traffic.uploadHistory : [],
+                color: .green
+            )
+        }
+        .opacity(store.isConnected ? 1 : 0.45)
         .padding(.vertical, 4)
     }
 
