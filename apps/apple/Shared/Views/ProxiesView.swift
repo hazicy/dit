@@ -98,8 +98,9 @@ struct ProxiesView: View {
                             }
                             LazyVGrid(columns: gridColumns, spacing: 10) {
                                 ForEach(filteredStandaloneNodes) { node in
-                                    StandaloneNodeCard(
-                                        node: node,
+                                    ProxyNodeCard(
+                                        name: node.name,
+                                        typeLabel: node.protocolName.uppercased(),
                                         isSelected: store.selectedNodeID == node.id,
                                         delay: store.delays[node.id],
                                         onSelect: { store.selectedNodeID = node.id },
@@ -192,31 +193,34 @@ struct ProxiesView: View {
         let isTesting = store.testingGroups.contains(group.name)
 
         return GroupBox {
-            VStack(spacing: 12) {
-                HStack(spacing: 10) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.16)) {
-                            isExpanded.wrappedValue.toggle()
-                        }
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: isExpanded.wrappedValue ? "chevron.down" : "chevron.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 12)
-                            Text(group.name)
-                                .font(.body.weight(.semibold))
-                                .lineLimit(1)
-                            Text(group.metaLabel)
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
-                        }
-                        .contentShape(.rect)
+            DisclosureGroup(isExpanded: isExpanded) {
+                LazyVGrid(columns: gridColumns, spacing: 10) {
+                    ForEach(proxies, id: \.self) { name in
+                        let node = store.node(named: name)
+                        let typeLabel = node?.protocolName.uppercased() ?? group.memberTypes?[name] ?? "策略"
+                        let delay = store.delay(forProxy: name, in: group)
+                        ProxyNodeCard(
+                            name: name,
+                            typeLabel: typeLabel,
+                            isSelected: group.now == name,
+                            delay: delay,
+                            onSelect: { store.selectGroupProxy(group.name, name: name) },
+                            onTestDelay: node.map { n in { Task { await store.testDelay(for: n.id) } } }
+                        )
                     }
-                    .buttonStyle(.plain)
+                }
+                .padding(.top, 10)
+            } label: {
+                HStack(spacing: 10) {
+                    Text(group.name)
+                        .font(.body.weight(.semibold))
+                        .lineLimit(1)
+                    Text(group.metaLabel)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
 
                     Spacer()
 
@@ -244,45 +248,8 @@ struct ProxiesView: View {
                             .background(.tint.opacity(0.12), in: .rect(cornerRadius: 5))
                     }
                 }
-
-                if isExpanded.wrappedValue {
-                    LazyVGrid(columns: gridColumns, spacing: 10) {
-                        ForEach(proxies, id: \.self) { name in
-                            let node = store.node(named: name)
-                            let typeLabel = node?.protocolName.uppercased() ?? group.memberTypes?[name] ?? "策略"
-                            let delay = store.delay(forProxy: name, in: group)
-                            ProxyNodeCard(
-                                name: name,
-                                typeLabel: typeLabel,
-                                isSelected: group.now == name,
-                                delay: delay,
-                                onSelect: { store.selectGroupProxy(group.name, name: name) },
-                                onTestDelay: node.map { n in { Task { await store.testDelay(for: n.id) } } }
-                            )
-                        }
-                    }
-                }
             }
         }
-    }
-}
-
-private struct StandaloneNodeCard: View {
-    let node: Node
-    let isSelected: Bool
-    let delay: Int64?
-    let onSelect: () -> Void
-    let onTestDelay: () -> Void
-
-    var body: some View {
-        ProxyNodeCard(
-            name: node.name,
-            typeLabel: node.protocolName.uppercased(),
-            isSelected: isSelected,
-            delay: delay,
-            onSelect: onSelect,
-            onTestDelay: onTestDelay
-        )
     }
 }
 
