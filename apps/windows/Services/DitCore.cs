@@ -10,6 +10,7 @@ namespace Dit.Services;
 
 internal sealed record SubscriptionDetail(string Source, long? Upload, long? Download, long? Total, long? Expire);
 internal sealed record LogEntry(string Time, string Level, string Message);
+internal sealed record RuleInfo(string Type, string Payload, string Proxy);
 internal sealed class SubscriptionReloadException(string message) : Exception(message);
 internal sealed record Node(long Id, string Name, string Subscription, string Protocol);
 
@@ -83,6 +84,18 @@ internal static class DitCore
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr dit_connections();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr dit_rules();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern ulong dit_memory();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int dit_flush_dns();
+
+    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int dit_update_providers();
 
     [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int dit_close_connection(
@@ -294,6 +307,31 @@ internal static class DitCore
             return JsonSerializer.Deserialize<LogEntry[]>(json, JsonOpts) ?? Array.Empty<LogEntry>();
         }
         finally { dit_free(ptr); }
+    });
+
+    internal static Task<RuleInfo[]> Rules() => Task.Run(() =>
+    {
+        var ptr = dit_rules();
+        try
+        {
+            var json = Marshal.PtrToStringUTF8(ptr) ?? "[]";
+            return JsonSerializer.Deserialize<RuleInfo[]>(json, JsonOpts) ?? Array.Empty<RuleInfo>();
+        }
+        finally { dit_free(ptr); }
+    });
+
+    internal static ulong KernelMemory() => dit_memory();
+
+    internal static Task FlushDns() => Task.Run(() =>
+    {
+        if (dit_flush_dns() != 0)
+            throw new InvalidOperationException("清空 DNS 缓存失败");
+    });
+
+    internal static Task UpdateProviders() => Task.Run(() =>
+    {
+        if (dit_update_providers() != 0)
+            throw new InvalidOperationException("更新外部 Provider 失败");
     });
 
     internal static Task<Node[]> Request(object request) => RequestData<Node[]>(request);

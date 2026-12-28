@@ -5,7 +5,6 @@ import (
 	"dit/internal/diagnostics"
 	"dit/internal/kernel"
 	"dit/internal/model"
-	"dit/internal/profile"
 	"dit/internal/routing"
 	"dit/internal/storage"
 	"dit/internal/subscription"
@@ -17,11 +16,10 @@ import (
 
 // App is the single cross-platform business facade shared by CLI, desktop FFI, and mobile bindings.
 type App struct {
-	store    *storage.Store
-	profiles *profile.Manager
-	kernel   kernel.Kernel
-	routing  routing.Config
-	logger   *diagnostics.Logger
+	store   *storage.Store
+	kernel  kernel.Kernel
+	routing routing.Config
+	logger  *diagnostics.Logger
 
 	modeMu         sync.Mutex
 	autoUpdateMu   sync.Mutex
@@ -44,25 +42,22 @@ func New(root string, k kernel.Kernel) (*App, error) {
 		}
 	}
 	a := &App{
-		store:    store,
-		profiles: profile.NewManager(root),
-		kernel:   k,
-		routing:  route,
-		logger:   diagnostics.NewLogger(1000),
-		state:    model.StateDisconnected,
+		store:   store,
+		kernel:  k,
+		routing: route,
+		logger:  diagnostics.NewLogger(1000),
+		state:   model.StateDisconnected,
 	}
-	if sink, ok := k.(kernel.LogSink); ok {
-		sink.SetLogHandler(func(level, message string) {
-			switch level {
-			case "error":
-				a.logger.Error(message)
-			case "warn":
-				a.logger.Warn(message)
-			default:
-				a.logger.Info(message)
-			}
-		})
-	}
+	a.kernel.SetLogHandler(func(level, message string) {
+		switch level {
+		case "error":
+			a.logger.Error(message)
+		case "warn":
+			a.logger.Warn(message)
+		default:
+			a.logger.Info(message)
+		}
+	})
 	a.initAutoUpdate()
 	return a, nil
 }
@@ -342,6 +337,30 @@ func (a *App) Traffic() (model.TrafficStats, error) {
 	return a.kernel.Traffic()
 }
 
+func (a *App) Rules() ([]model.Rule, error) {
+	return a.kernel.Rules()
+}
+
+func (a *App) KernelMemory() uint64 {
+	return a.kernel.Memory()
+}
+
+func (a *App) FlushDNS() error {
+	if err := a.kernel.FlushDNS(); err != nil {
+		return err
+	}
+	a.logger.Info("已清空 DNS 与 FakeIP 缓存")
+	return nil
+}
+
+func (a *App) UpdateProviders() error {
+	if err := a.kernel.UpdateProviders(); err != nil {
+		return err
+	}
+	a.logger.Info("已更新全部外部 Provider")
+	return nil
+}
+
 // Subscriptions & Nodes
 
 func (a *App) ListNodes() ([]model.NodeSummary, error) {
@@ -443,10 +462,7 @@ func (a *App) SetMixedPort(port int) error {
 	}
 	a.logger.Info(fmt.Sprintf("已更新混合监听端口为 %d", port))
 	if a.Active() {
-		if updater, ok := a.kernel.(kernel.PortUpdater); ok {
-			return updater.SetMixedPort(port)
-		}
-		return a.ReloadCore()
+		return a.kernel.SetMixedPort(port)
 	}
 	return nil
 }
@@ -604,36 +620,4 @@ func (a *App) SwitchNode(nodeID int64, opts kernel.StartOptions) error {
 		}
 	}
 	return a.Connect(nodeID, opts)
-}
-
-// Local Profiles (Desktop / CLI)
-
-func (a *App) ListProfiles() ([]string, error) {
-	return a.profiles.List()
-}
-
-func (a *App) ImportProfile(id string, data []byte) error {
-	runner, ok := a.kernel.(kernel.ProfileRunner)
-	if !ok {
-		return errors.New("profiles not supported by this engine")
-	}
-	return a.profiles.Import(id, data, runner.ValidateFile)
-}
-
-func (a *App) RunProfile(id string) error {
-	runner, ok := a.kernel.(kernel.ProfileRunner)
-	if !ok {
-		return errors.New("profiles not supported by this engine")
-	}
-	path, err := a.profiles.Path(id)
-	if err != nil {
-		return err
-	}
-	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnecting})
-	if err = runner.StartFile(path); err != nil {
-		a.emit(model.Event{Type: model.EventError, State: model.StateError, Message: err.Error()})
-		return err
-	}
-	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateConnected})
-	return nil
 }

@@ -77,6 +77,13 @@ struct Node: Identifiable, Hashable {
     let protocolName: String
 }
 
+struct RuleItem: Identifiable, Hashable, Decodable {
+    var id: String { "\(type)|\(payload)|\(proxy)" }
+    let type: String
+    let payload: String
+    let proxy: String
+}
+
 struct ProxyGroup: Identifiable, Hashable, Decodable {
     var id: String { name }
     let name: String

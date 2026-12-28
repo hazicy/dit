@@ -19,6 +19,8 @@ final class CoreStore {
     var connections: [Connection] = []
     var subscriptionDetails: [String: SubscriptionDetail] = [:]
     var logs: [LogEntry] = []
+    var rules: [RuleItem] = []
+    var kernelMemory: Int64 = 0
     var selectedNodeID: Int64? {
         didSet {
             if let id = selectedNodeID { try? client?.setSelectedNode(id) }
@@ -537,6 +539,42 @@ final class CoreStore {
         defer { busy = false }
         do { try await work() }
         catch { errorMessage = error.localizedDescription }
+    }
+
+    func reloadRules() {
+        guard let client, let raw = try? client.rulesJSON(),
+              let data = raw.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode([RuleItem].self, from: data) else {
+            rules = []
+            return
+        }
+        rules = decoded
+    }
+
+    func reloadKernelMemory() {
+        kernelMemory = client?.kernelMemory() ?? 0
+    }
+
+    func flushDNS() {
+        Task {
+            guard let client else { return }
+            do {
+                try client.flushDNS()
+                showToast("已清空 DNS 与 FakeIP 缓存")
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    func updateProviders() {
+        Task {
+            await perform { [self] in
+                guard let client else { return }
+                try client.updateProviders()
+                showToast("已更新全部外部 Provider")
+            }
+        }
     }
 
     static func sharedContainerURL() -> URL {

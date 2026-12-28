@@ -37,9 +37,7 @@ func dit_init(root *C.char) C.int {
 
 //export dit_active
 func dit_active() C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a != nil && a.Active() {
 		return 1
 	}
@@ -48,9 +46,7 @@ func dit_active() C.int {
 
 //export dit_start_core
 func dit_start_core() C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.StartCore(kernel.StartOptions{}) != nil {
 		return -1
 	}
@@ -59,9 +55,7 @@ func dit_start_core() C.int {
 
 //export dit_pause
 func dit_pause() C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.Pause() != nil {
 		return -1
 	}
@@ -70,21 +64,8 @@ func dit_pause() C.int {
 
 //export dit_disconnect
 func dit_disconnect() C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.Disconnect() != nil {
-		return -1
-	}
-	return 0
-}
-
-//export dit_connect
-func dit_connect(id *C.char) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
-	if a == nil || a.RunProfile(C.GoString(id)) != nil {
 		return -1
 	}
 	return 0
@@ -92,9 +73,7 @@ func dit_connect(id *C.char) C.int {
 
 //export dit_connect_node
 func dit_connect_node(node C.longlong) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.Connect(int64(node), kernel.StartOptions{}) != nil {
 		return -1
 	}
@@ -103,9 +82,7 @@ func dit_connect_node(node C.longlong) C.int {
 
 //export dit_connect_all
 func dit_connect_all() C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.ConnectAll(kernel.StartOptions{}) != nil {
 		return -1
 	}
@@ -114,9 +91,7 @@ func dit_connect_all() C.int {
 
 //export dit_groups
 func dit_groups() *C.char {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return C.CString("[]")
 	}
@@ -130,9 +105,7 @@ func dit_groups() *C.char {
 
 //export dit_select_group_proxy
 func dit_select_group_proxy(group, name *C.char) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.SelectGroupProxy(C.GoString(group), C.GoString(name)) != nil {
 		return -1
 	}
@@ -141,9 +114,7 @@ func dit_select_group_proxy(group, name *C.char) C.int {
 
 //export dit_unfix_group_proxy
 func dit_unfix_group_proxy(group *C.char) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.UnfixGroupProxy(C.GoString(group)) != nil {
 		return -1
 	}
@@ -152,9 +123,7 @@ func dit_unfix_group_proxy(group *C.char) C.int {
 
 //export dit_connections
 func dit_connections() *C.char {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return C.CString("[]")
 	}
@@ -168,9 +137,7 @@ func dit_connections() *C.char {
 
 //export dit_close_connection
 func dit_close_connection(id *C.char) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.CloseConnection(C.GoString(id)) != nil {
 		return -1
 	}
@@ -179,9 +146,7 @@ func dit_close_connection(id *C.char) C.int {
 
 //export dit_close_all_connections
 func dit_close_all_connections() C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.CloseAllConnections() != nil {
 		return -1
 	}
@@ -190,9 +155,7 @@ func dit_close_all_connections() C.int {
 
 //export dit_select_proxy
 func dit_select_proxy(name *C.char) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.SelectProxy(C.GoString(name)) != nil {
 		return -1
 	}
@@ -201,9 +164,7 @@ func dit_select_proxy(name *C.char) C.int {
 
 //export dit_test_all_delays
 func dit_test_all_delays() *C.char {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return C.CString("{}")
 	}
@@ -217,9 +178,7 @@ func dit_test_all_delays() *C.char {
 
 //export dit_test_proxy_delay
 func dit_test_proxy_delay(name *C.char) C.longlong {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return -1
 	}
@@ -232,9 +191,7 @@ func dit_test_proxy_delay(name *C.char) C.longlong {
 
 //export dit_test_group_delay
 func dit_test_group_delay(group *C.char) *C.char {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return C.CString("{}")
 	}
@@ -248,9 +205,7 @@ func dit_test_group_delay(group *C.char) *C.char {
 
 //export dit_set_mode
 func dit_set_mode(mode *C.char) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.SetRoutingMode(routing.Mode(C.GoString(mode))) != nil {
 		return -1
 	}
@@ -259,20 +214,22 @@ func dit_set_mode(mode *C.char) C.int {
 
 //export dit_get_mode
 func dit_get_mode() *C.char {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return C.CString("global")
 	}
 	return C.CString(string(a.RoutingMode()))
 }
 
+func currentApp() *app.App {
+	mu.Lock()
+	defer mu.Unlock()
+	return instance
+}
+
 //export dit_logs
 func dit_logs() *C.char {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return C.CString("[]")
 	}
@@ -283,11 +240,51 @@ func dit_logs() *C.char {
 	return C.CString(string(raw))
 }
 
+//export dit_rules
+func dit_rules() *C.char {
+	a := currentApp()
+	if a == nil {
+		return C.CString("[]")
+	}
+	rules, err := a.Rules()
+	if err != nil || rules == nil {
+		return C.CString("[]")
+	}
+	raw, err := json.Marshal(rules)
+	if err != nil {
+		return C.CString("[]")
+	}
+	return C.CString(string(raw))
+}
+
+//export dit_memory
+func dit_memory() C.ulonglong {
+	a := currentApp()
+	if a == nil {
+		return 0
+	}
+	return C.ulonglong(a.KernelMemory())
+}
+
+//export dit_flush_dns
+func dit_flush_dns() C.int {
+	if a := currentApp(); a == nil || a.FlushDNS() != nil {
+		return -1
+	}
+	return 0
+}
+
+//export dit_update_providers
+func dit_update_providers() C.int {
+	if a := currentApp(); a == nil || a.UpdateProviders() != nil {
+		return -1
+	}
+	return 0
+}
+
 //export dit_get_auto_update_hours
 func dit_get_auto_update_hours() C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return 0
 	}
@@ -296,9 +293,7 @@ func dit_get_auto_update_hours() C.int {
 
 //export dit_set_auto_update_hours
 func dit_set_auto_update_hours(hours C.int) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.SetAutoUpdateHours(int(hours)) != nil {
 		return -1
 	}
@@ -307,9 +302,7 @@ func dit_set_auto_update_hours(hours C.int) C.int {
 
 //export dit_get_mixed_port
 func dit_get_mixed_port() C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return 2080
 	}
@@ -318,9 +311,7 @@ func dit_get_mixed_port() C.int {
 
 //export dit_set_mixed_port
 func dit_set_mixed_port(port C.int) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.SetMixedPort(int(port)) != nil {
 		return -1
 	}
@@ -329,9 +320,7 @@ func dit_set_mixed_port(port C.int) C.int {
 
 //export dit_get_setting
 func dit_get_setting(key *C.char) *C.char {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return C.CString("")
 	}
@@ -344,9 +333,7 @@ func dit_get_setting(key *C.char) *C.char {
 
 //export dit_set_setting
 func dit_set_setting(key, value *C.char) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.SetPref(C.GoString(key), C.GoString(value)) != nil {
 		return -1
 	}
@@ -355,9 +342,7 @@ func dit_set_setting(key, value *C.char) C.int {
 
 //export dit_get_tun
 func dit_get_tun() C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a != nil && a.TUNEnabled() {
 		return 1
 	}
@@ -366,9 +351,7 @@ func dit_get_tun() C.int {
 
 //export dit_set_tun
 func dit_set_tun(enabled C.int) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.SetTUNEnabled(enabled != 0) != nil {
 		return -1
 	}
@@ -377,9 +360,7 @@ func dit_set_tun(enabled C.int) C.int {
 
 //export dit_selected_node
 func dit_selected_node() C.longlong {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return 0
 	}
@@ -388,9 +369,7 @@ func dit_selected_node() C.longlong {
 
 //export dit_set_selected_node
 func dit_set_selected_node(node C.longlong) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || a.SetSelectedNode(int64(node)) != nil {
 		return -1
 	}
@@ -399,9 +378,7 @@ func dit_set_selected_node(node C.longlong) C.int {
 
 //export dit_delay
 func dit_delay(node C.longlong) C.longlong {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return -1
 	}
@@ -414,9 +391,7 @@ func dit_delay(node C.longlong) C.longlong {
 
 //export dit_traffic
 func dit_traffic(upload, download *C.longlong) C.int {
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil || upload == nil || download == nil {
 		return -1
 	}
@@ -436,9 +411,7 @@ func dispatch(raw string) (any, error) {
 	if err := json.Unmarshal([]byte(raw), &req); err != nil {
 		return nil, err
 	}
-	mu.Lock()
-	a := instance
-	mu.Unlock()
+	a := currentApp()
 	if a == nil {
 		return nil, errors.New("not initialized")
 	}

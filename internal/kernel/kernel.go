@@ -33,20 +33,10 @@ type Kernel interface {
 	CloseAllConnections() error
 	SetMode(mode routing.Mode) error
 	SetTUN(enabled bool) error
-}
-
-// ProfileRunner is an optional capability for kernels that can validate and run local profile files.
-type ProfileRunner interface {
-	ValidateFile(path string) error
-	StartFile(path string) error
-}
-
-// LogSink is an optional capability for kernels that emit runtime diagnostic logs.
-type LogSink interface {
-	SetLogHandler(fn func(level, message string))
-}
-
-// PortUpdater is an optional capability for kernels that can hot-reload the mixed inbound port.
-type PortUpdater interface {
 	SetMixedPort(port int) error
+	SetLogHandler(fn func(level, message string))
+	Rules() ([]model.Rule, error)
+	Memory() uint64
+	FlushDNS() error
+	UpdateProviders() error
 }

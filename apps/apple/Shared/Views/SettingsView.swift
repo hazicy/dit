@@ -4,6 +4,8 @@ struct SettingsView: View {
     @Bindable var store: CoreStore
     @State private var portInput: String = ""
     @State private var showingLogs = false
+    @State private var showingRules = false
+    @State private var ruleSearch = ""
 
     private var isPortDirty: Bool {
         Int(portInput.trimmingCharacters(in: .whitespaces)) != store.mixedPort
@@ -96,11 +98,52 @@ struct SettingsView: View {
                         Text("运行日志")
                     }
                 }
+
+                LabeledContent {
+                    Button("查看") {
+                        store.reloadRules()
+                        showingRules = true
+                    }
+                    .disabled(!store.isConnected && store.kernelMemory == 0)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image("lucide-route")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        Text("分流规则")
+                    }
+                }
+
+                LabeledContent {
+                    HStack(spacing: 8) {
+                        Button("清空 DNS") { store.flushDNS() }
+                            .disabled(!store.isConnected && store.kernelMemory == 0)
+                        Button("更新 Provider") { store.updateProviders() }
+                            .disabled(store.busy || (!store.isConnected && store.kernelMemory == 0))
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image("lucide-activity")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("内核维护")
+                            Text(store.kernelMemory > 0
+                                 ? "内核内存占用：\(TrafficMonitor.formatBytes(Double(store.kernelMemory)))"
+                                 : "内核未运行")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
         }
         .formStyle(.grouped)
         .navigationTitle("设置")
-        .onAppear { portInput = "\(store.mixedPort)" }
+        .onAppear {
+            portInput = "\(store.mixedPort)"
+            store.reloadKernelMemory()
+        }
         .onChange(of: store.mixedPort) { _, newValue in portInput = "\(newValue)" }
         .sheet(isPresented: $showingLogs) {
             VStack(spacing: 0) {
@@ -116,5 +159,62 @@ struct SettingsView: View {
             }
             .frame(minWidth: 640, minHeight: 440)
         }
+        .sheet(isPresented: $showingRules) {
+            rulesSheet
+        }
+    }
+
+    private var filteredRules: [RuleItem] {
+        let q = ruleSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let list = q.isEmpty ? store.rules : store.rules.filter {
+            $0.type.lowercased().contains(q)
+                || $0.payload.lowercased().contains(q)
+                || $0.proxy.lowercased().contains(q)
+        }
+        return Array(list.prefix(300))
+    }
+
+    private var rulesSheet: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text("分流规则（共 \(store.rules.count) 条）")
+                    .font(.headline)
+                Spacer()
+                TextField("搜索类型、域名或策略", text: $ruleSearch)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 240)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+
+            Divider()
+
+            List(filteredRules) { rule in
+                HStack(spacing: 8) {
+                    Text(rule.type)
+                        .font(.caption.monospaced().weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    if !rule.payload.isEmpty {
+                        Text(rule.payload)
+                            .font(.callout.monospaced())
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    Text(rule.proxy)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.tint)
+                }
+            }
+
+            Divider()
+            HStack {
+                Spacer()
+                Button("关闭") { showingRules = false }
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+        }
+        .frame(minWidth: 600, minHeight: 440)
     }
 }

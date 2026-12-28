@@ -198,6 +198,30 @@ func (c *Client) LogsJSON() (string, error) {
 	return string(raw), nil
 }
 
+func (c *Client) RulesJSON() (string, error) {
+	rules, err := c.app.Rules()
+	if err != nil {
+		return "[]", err
+	}
+	raw, err := json.Marshal(rules)
+	if err != nil {
+		return "[]", err
+	}
+	return string(raw), nil
+}
+
+func (c *Client) KernelMemory() int64 {
+	return int64(c.app.KernelMemory())
+}
+
+func (c *Client) FlushDNS() error {
+	return c.app.FlushDNS()
+}
+
+func (c *Client) UpdateProviders() error {
+	return c.app.UpdateProviders()
+}
+
 func (c *Client) AutoUpdateHours() int32 {
 	return int32(c.app.AutoUpdateHours())
 }

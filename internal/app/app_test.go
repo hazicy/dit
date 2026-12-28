@@ -69,11 +69,15 @@ func TestRoutingModePersistenceAndDelay(t *testing.T) {
 }
 
 type stubKernel struct {
-	stats            model.TrafficStats
-	modeErr, stopErr error
-	proxyDelay       int64
-	updatedPort      int
-	logHandler       func(level, message string)
+	stats             model.TrafficStats
+	modeErr, stopErr  error
+	proxyDelay        int64
+	updatedPort       int
+	logHandler        func(level, message string)
+	rules             []model.Rule
+	memory            uint64
+	flushedDNS        bool
+	updatedProviders  bool
 }
 
 func (s *stubKernel) Compile(model.Node, routing.Config, kernel.StartOptions) (string, error) {
@@ -111,6 +115,16 @@ func (s *stubKernel) SetMixedPort(port int) error {
 }
 func (s *stubKernel) SetLogHandler(fn func(level, message string)) {
 	s.logHandler = fn
+}
+func (s *stubKernel) Rules() ([]model.Rule, error) { return s.rules, nil }
+func (s *stubKernel) Memory() uint64               { return s.memory }
+func (s *stubKernel) FlushDNS() error {
+	s.flushedDNS = true
+	return nil
+}
+func (s *stubKernel) UpdateProviders() error {
+	s.updatedProviders = true
+	return nil
 }
 
 func TestAppTrafficDelegation(t *testing.T) {
@@ -208,5 +222,22 @@ func TestKernelCapabilities(t *testing.T) {
 	delay, err := a.TestDelay(context.Background(), 1)
 	if err != nil || delay != 42 {
 		t.Fatalf("expected kernel delay 42, got %d (%v)", delay, err)
+	}
+
+	// 4. RuntimeInspector: Rules, Memory, FlushDNS, UpdateProviders.
+	k.rules = []model.Rule{{Type: "DOMAIN-SUFFIX", Payload: "example.com", Proxy: "PROXY"}}
+	k.memory = 64 * 1024 * 1024
+	rules, err := a.Rules()
+	if err != nil || len(rules) != 1 || rules[0].Payload != "example.com" {
+		t.Fatalf("unexpected rules: %+v (%v)", rules, err)
+	}
+	if a.KernelMemory() != 64*1024*1024 {
+		t.Fatalf("unexpected memory: %d", a.KernelMemory())
+	}
+	if err := a.FlushDNS(); err != nil || !k.flushedDNS {
+		t.Fatalf("FlushDNS failed: %v", err)
+	}
+	if err := a.UpdateProviders(); err != nil || !k.updatedProviders {
+		t.Fatalf("UpdateProviders failed: %v", err)
 	}
 }

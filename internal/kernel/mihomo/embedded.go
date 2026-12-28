@@ -13,7 +13,9 @@ import (
 
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/common/observable"
+	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/constant"
+	"github.com/metacubex/mihomo/constant/provider"
 	"github.com/metacubex/mihomo/hub"
 	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/listener"
@@ -567,4 +569,80 @@ func (e *EmbeddedEngine) SetMixedPort(port int) error {
 	}
 	listener.ReCreateMixed(port, tunnel.Tunnel)
 	return nil
+}
+
+func (e *EmbeddedEngine) Rules() ([]model.Rule, error) {
+	if !e.Active() {
+		return nil, nil
+	}
+	rules := tunnel.Rules()
+	out := make([]model.Rule, 0, len(rules))
+	for _, r := range rules {
+		out = append(out, model.Rule{
+			Type:    r.RuleType().String(),
+			Payload: r.Payload(),
+			Proxy:   r.Adapter(),
+		})
+	}
+	return out, nil
+}
+
+func (e *EmbeddedEngine) Memory() uint64 {
+	if !e.Active() {
+		return 0
+	}
+	return statistic.DefaultManager.Memory()
+}
+
+func (e *EmbeddedEngine) FlushDNS() error {
+	if !e.Active() {
+		return nil
+	}
+	resolver.ClearCache()
+	if resolver.DefaultHostMapper != nil {
+		return resolver.DefaultHostMapper.FlushFakeIP()
+	}
+	return nil
+}
+
+func (e *EmbeddedEngine) UpdateProviders() error {
+	if !e.Active() {
+		return nil
+	}
+	var targets []provider.Provider
+	for _, p := range tunnel.Providers() {
+		if p.VehicleType() != provider.Compatible {
+			targets = append(targets, p)
+		}
+	}
+	for _, p := range tunnel.RuleProviders() {
+		if p.VehicleType() != provider.Compatible {
+			targets = append(targets, p)
+		}
+	}
+	if len(targets) == 0 {
+		return nil
+	}
+
+	var (
+		wg    sync.WaitGroup
+		errMu sync.Mutex
+		errs  []error
+	)
+	sem := make(chan struct{}, 8)
+	for _, p := range targets {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(pr provider.Provider) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			if err := pr.Update(); err != nil {
+				errMu.Lock()
+				errs = append(errs, err)
+				errMu.Unlock()
+			}
+		}(p)
+	}
+	wg.Wait()
+	return errors.Join(errs...)
 }
