@@ -134,25 +134,23 @@ fun MainScreen() {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar {
-                NavTab.entries.forEach { tab ->
-                    val icon = when (tab) {
-                        NavTab.Dashboard -> Lucide.House
-                        NavTab.Proxies -> Lucide.Globe
-                        NavTab.Connections -> Lucide.Activity
-                        NavTab.Subscriptions -> Lucide.Library
-                        NavTab.Settings -> Lucide.Settings
+            if (!showingLogs && !showingRules) {
+                NavigationBar {
+                    NavTab.entries.forEach { tab ->
+                        val icon = when (tab) {
+                            NavTab.Dashboard -> Lucide.House
+                            NavTab.Proxies -> Lucide.Globe
+                            NavTab.Connections -> Lucide.Activity
+                            NavTab.Subscriptions -> Lucide.Library
+                            NavTab.Settings -> Lucide.Settings
+                        }
+                        NavigationBarItem(
+                            selected = currentTab == tab,
+                            onClick = { currentTab = tab },
+                            icon = { Icon(icon, contentDescription = tab.label) },
+                            label = { Text(tab.label) }
+                        )
                     }
-                    NavigationBarItem(
-                        selected = !showingLogs && !showingRules && currentTab == tab,
-                        onClick = {
-                            showingLogs = false
-                            showingRules = false
-                            currentTab = tab
-                        },
-                        icon = { Icon(icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) }
-                    )
                 }
             }
         }
@@ -166,12 +164,14 @@ fun MainScreen() {
             if (showingLogs) {
                 LogsScreen(
                     logs = store.logs,
+                    onBack = { showingLogs = false },
                     onRefresh = store::reloadLogs,
                     onCopyLogs = { text, count -> copyText(text, "已复制 $count 条日志") }
                 )
             } else if (showingRules) {
                 RulesScreen(
                     rules = store.rules,
+                    onBack = { showingRules = false },
                     onRefresh = store::reloadRules
                 )
             } else when (currentTab) {

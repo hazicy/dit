@@ -9,19 +9,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Search
-import com.composables.icons.lucide.X
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,12 +35,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.dit.client.model.LogEntry
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.X
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogsScreen(
     logs: List<LogEntry>,
+    onBack: () -> Unit,
     onRefresh: () -> Unit,
     onCopyLogs: (String, Int) -> Unit
 ) {
@@ -73,44 +80,40 @@ fun LogsScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text("运行日志", fontWeight = FontWeight.SemiBold) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Lucide.ArrowLeft, contentDescription = "返回")
+                }
+            },
+            actions = {
+                TextButton(onClick = {
+                    isPaused = !isPaused
+                    if (!isPaused) onRefresh()
+                }) { Text(if (isPaused) "继续" else "暂停") }
+                IconButton(
+                    enabled = filtered.isNotEmpty(),
+                    onClick = {
+                        val text = filtered.joinToString("\n") {
+                            "[${it.shortTime}] [${it.level.uppercase()}] ${it.message}"
+                        }
+                        onCopyLogs(text, filtered.size)
+                    }
+                ) { Icon(Lucide.Copy, contentDescription = "复制") }
+                IconButton(
+                    enabled = filtered.isNotEmpty(),
+                    onClick = { clearedAt = logs.firstOrNull()?.time ?: "9" }
+                ) { Icon(Lucide.Trash2, contentDescription = "清空") }
+            }
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("日志", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = {
-                            isPaused = !isPaused
-                            if (!isPaused) onRefresh()
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
-                    ) { Text(if (isPaused) "继续" else "暂停") }
-                    OutlinedButton(
-                        enabled = filtered.isNotEmpty(),
-                        onClick = {
-                            val text = filtered.joinToString("\n") {
-                                "[${it.shortTime}] [${it.level.uppercase()}] ${it.message}"
-                            }
-                            onCopyLogs(text, filtered.size)
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
-                    ) { Text("复制") }
-                    OutlinedButton(
-                        enabled = filtered.isNotEmpty(),
-                        onClick = { clearedAt = logs.firstOrNull()?.time ?: "9" },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
-                    ) { Text("清空") }
-                }
-            }
-
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
@@ -149,11 +152,19 @@ fun LogsScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                contentPadding = PaddingValues(16.dp)
             ) {
-                itemsIndexed(filtered) { _, entry ->
-                    LogRow(entry)
+                item {
+                    OutlinedCard(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            filtered.forEachIndexed { idx, entry ->
+                                LogRow(entry)
+                                if (idx < filtered.lastIndex) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -168,31 +179,27 @@ private fun LogRow(entry: LogEntry) {
         else -> MaterialTheme.colorScheme.primary
     }
 
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-        modifier = Modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Text(
-                entry.shortTime,
-                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                entry.level.uppercase(),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = levelColor
-            )
-            Text(
-                entry.message,
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                modifier = Modifier.weight(1f)
-            )
-        }
+        Text(
+            entry.shortTime,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            entry.level.uppercase(),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace),
+            color = levelColor
+        )
+        Text(
+            entry.message,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            modifier = Modifier.weight(1f)
+        )
     }
 }
