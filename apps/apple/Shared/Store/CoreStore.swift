@@ -136,10 +136,9 @@ final class CoreStore {
             daemonInstalled = DaemonClient.isInstalled
             if let ping = DaemonClient.ping(), ping.active {
                 daemonRunning = true
-                tunEnabled = true
                 startTrafficUpdates()
                 reloadGroups()
-            } else if !nodes.isEmpty {
+            } else if !daemonInstalled && !nodes.isEmpty {
                 Task { [weak self] in
                     _ = try? await self?.apiStartCore()
                     self?.reloadGroups()
@@ -448,11 +447,7 @@ final class CoreStore {
                     try await self.performThrowing {
                         self.localRunning = false
                         self.stopTrafficUpdates()
-                        _ = try? await self.apiPause()
-                        try await self.startDaemonTUN()
-                        if self.systemProxyEnabled {
-                            try? await SystemProxyService.apply(enabled: true, port: self.mixedPort)
-                        }
+                        try await self.startDaemon(enableTUN: true)
                         self.showToast("已开启 TUN 模式")
                     }
                 }
@@ -484,10 +479,10 @@ final class CoreStore {
         self.reloadGroups()
     }
 
-    private func startDaemonTUN() async throws {
+    private func startDaemon(enableTUN: Bool) async throws {
         self.localConnecting = true
         defer { self.localConnecting = false }
-        _ = try? await self.apiPause()
+        self.client?.stop()
         try await DaemonClient.ensureInstalledAndRunning()
         self.daemonInstalled = DaemonClient.isInstalled
         let root = Self.sharedContainerURL().path
@@ -496,7 +491,7 @@ final class CoreStore {
         }.value
         self.daemonRunning = true
         do {
-            _ = try await self.apiSetTUNEnabled(true)
+            _ = try await self.apiSetTUNEnabled(enableTUN)
             _ = try await self.apiConnectAll()
         } catch {
             self.daemonRunning = false
@@ -504,6 +499,9 @@ final class CoreStore {
                 try DaemonClient.stop()
             }.value
             throw error
+        }
+        if self.systemProxyEnabled {
+            try await SystemProxyService.apply(enabled: true, port: self.mixedPort)
         }
         self.traffic.reset()
         self.startTrafficUpdates()
@@ -561,11 +559,11 @@ final class CoreStore {
             guard !self.nodes.isEmpty else { return }
 
             #if os(macOS)
-            if !self.tunEnabled {
-                try await self.startLocalCore()
+            if self.tunEnabled || self.daemonInstalled {
+                try await self.startDaemon(enableTUN: self.tunEnabled)
                 return
             } else {
-                try await self.startDaemonTUN()
+                try await self.startLocalCore()
                 return
             }
             #endif

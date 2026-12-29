@@ -25,6 +25,7 @@ type daemon struct {
 	home    string
 	homeUID int
 	homeGID int
+	onStop  func()
 }
 
 type pingReply struct {
@@ -69,6 +70,9 @@ func (d *daemon) handleRaw(raw []byte) []byte {
 	case "_daemon_stop":
 		if err := d.closeApp(); err != nil {
 			return encodeError(err.Error())
+		}
+		if d.onStop != nil {
+			go d.onStop()
 		}
 		return encodeData(true)
 
@@ -226,14 +230,22 @@ func run(socketPath string, ownerUID int) error {
 	}
 
 	d := &daemon{}
+	shutdown := func() {
+		_ = d.closeApp()
+		_ = ln.Close()
+		_ = os.Remove(socketPath)
+	}
+	d.onStop = func() {
+		_ = ln.Close()
+		_ = os.Remove(socketPath)
+	}
+
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 
 	go func() {
 		<-sigCh
-		_ = d.closeApp()
-		_ = ln.Close()
-		_ = os.Remove(socketPath)
+		shutdown()
 	}()
 
 	for {
