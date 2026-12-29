@@ -209,29 +209,33 @@ struct ProxiesView: View {
         return GroupBox {
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        Image(isExpanded.wrappedValue ? "lucide-chevron-down" : "lucide-chevron-right")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 14)
-                        if let icon = group.icon, let url = URL(string: icon), !icon.isEmpty {
-                            CachedIconView(url: url)
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            isExpanded.wrappedValue.toggle()
                         }
-                        Text(group.name)
-                            .font(.body.weight(.semibold))
-                            .lineLimit(1)
-                        Text(group.metaLabel)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(isExpanded.wrappedValue ? "lucide-chevron-down" : "lucide-chevron-right")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 14)
+                            if let icon = group.icon, let url = URL(string: icon), !icon.isEmpty {
+                                CachedIconView(url: url)
+                            }
+                            Text(group.name)
+                                .font(.body.weight(.semibold))
+                                .lineLimit(1)
+                            Text(group.metaLabel)
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
 
-                        Spacer()
+                            Spacer()
+                        }
+                        .contentShape(.rect)
                     }
-                    .contentShape(.rect)
-                    .onTapGesture {
-                        isExpanded.wrappedValue.toggle()
-                    }
+                    .buttonStyle(.plain)
 
                     Button {
                         Task { await store.testGroupDelays(group) }
