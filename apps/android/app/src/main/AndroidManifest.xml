@@ -13,9 +13,18 @@
             </intent-filter>
         </activity>
         <service android:name=".Tunnel" android:permission="android.permission.BIND_VPN_SERVICE"
-            android:exported="true" android:foregroundServiceType="systemExempted">
+            android:exported="true" android:stopWithTask="false" android:foregroundServiceType="systemExempted">
             <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
-            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false"/>
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="true"/>
+        </service>
+        <service android:name=".DitTileService"
+            android:label="dit"
+            android:icon="@drawable/ic_dit"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
         </service>
     </application>
 </manifest>

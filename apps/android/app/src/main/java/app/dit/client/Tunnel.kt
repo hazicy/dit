@@ -24,12 +24,23 @@ class Tunnel : VpnService() {
     @Volatile private var closing = false
 
     @Synchronized override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val node = intent?.getLongExtra("node",0) ?: 0L
-        if (node <= 0) {
+        if (intent?.action == "STOP") {
             if (ownsSession) finishSession() else stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (closing || state.value.node != 0L) return START_NOT_STICKY
+        val explicit = intent?.getLongExtra("node", 0L) ?: 0L
+        val node = if (explicit > 0L) {
+            explicit
+        } else {
+            runCatching {
+                Core.selectedNode().takeIf { it > 0L } ?: Core.nodes().firstOrNull()?.id ?: 0L
+            }.getOrDefault(0L)
+        }
+        if (node <= 0L) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (closing || state.value.node != 0L) return START_STICKY
         ownsSession = true
         state.value = Session(node)
         val manager = getSystemService(NotificationManager::class.java)
@@ -59,7 +70,7 @@ class Tunnel : VpnService() {
                 finishSession(e.message ?: "无法启动 VPN")
             }
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     @Synchronized private fun finishSession(message: String? = null) {
