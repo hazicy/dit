@@ -100,6 +100,7 @@ func applyRuntime(cfg map[string]any, route routing.Config, opts kernel.StartOpt
 			tun["file-descriptor"] = int(opts.TunFD)
 		}
 		cfg["tun"] = tun
+		ensureTUNDefaults(cfg)
 	} else {
 		cfg["mixed-port"] = mixedPort
 		if opts.DesktopTUN {
@@ -108,11 +109,36 @@ func applyRuntime(cfg map[string]any, route routing.Config, opts kernel.StartOpt
 				"stack":                 "mixed",
 				"auto-route":            true,
 				"auto-detect-interface": true,
-				"dns-hijack":            []string{"any:53"},
+				"dns-hijack":            []string{"any:53", "tcp://any:53"},
 			}
+			ensureTUNDefaults(cfg)
 		} else {
 			delete(cfg, "tun")
 		}
 	}
 	return nil
+}
+
+func ensureTUNDefaults(cfg map[string]any) {
+	dnsCfg, _ := cfg["dns"].(map[string]any)
+	dnsEnabled, _ := dnsCfg["enable"].(bool)
+	if !dnsEnabled {
+		cfg["dns"] = map[string]any{
+			"enable":        true,
+			"enhanced-mode": "fake-ip",
+			"fake-ip-range": "198.18.0.1/16",
+			"nameserver":    []string{"223.5.5.5", "119.29.29.29", "1.1.1.1"},
+		}
+	}
+	if _, exists := cfg["sniffer"]; !exists {
+		cfg["sniffer"] = map[string]any{
+			"enable":               true,
+			"override-destination": true,
+			"sniff": map[string]any{
+				"HTTP": map[string]any{"ports": []any{80, "8080-8880"}},
+				"TLS":  map[string]any{"ports": []any{443, 8443}},
+				"QUIC": map[string]any{"ports": []any{443, 8443}},
+			},
+		}
+	}
 }

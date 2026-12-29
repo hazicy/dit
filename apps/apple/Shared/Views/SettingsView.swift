@@ -30,6 +30,32 @@ struct SettingsView: View {
                         }
                     }
                 }
+
+                LabeledContent {
+                    if store.daemonInstalled {
+                        Button("卸载", role: .destructive) {
+                            store.uninstallTUNDaemon()
+                        }
+                        .disabled(store.busy)
+                    } else {
+                        Button("安装") {
+                            store.installTUNDaemon()
+                        }
+                        .disabled(store.busy)
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image("lucide-shield")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("TUN 后台服务")
+                            Text(store.daemonRunning ? "运行中" : (store.daemonInstalled ? "已安装" : "未安装（开启 TUN 时自动安装）"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
             #endif
 

@@ -14,5 +14,6 @@ local.properties
 /apps/android/app/libs/*.aar
 /apps/android/app/libs/*-sources.jar
 /apps/apple/Frameworks/
+/apps/apple/Resources/dit-daemon
 /apps/apple/*.xcodeproj/
 /apps/apple/build/

@@ -56,16 +56,25 @@ struct DashboardView: View {
                     }
                 }
 
-                Toggle(isOn: $store.tunEnabled) {
+                Toggle(isOn: Binding(
+                    get: { store.tunEnabled },
+                    set: { store.setTUNEnabled($0) }
+                )) {
                     HStack(spacing: 10) {
                         Image("lucide-shield")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("TUN 模式")
+                            #if os(macOS)
+                            Text("通过虚拟网卡接管全局流量")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            #else
                             Text("通过 Network Extension 接管全局流量")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
+                            #endif
                         }
                     }
                 }

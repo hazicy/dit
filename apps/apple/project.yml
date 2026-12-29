@@ -6,15 +6,20 @@ options:
     macOS: "14.0"
 
 targets:
-  Dit:
+  Dit_macOS:
     type: application
-    platform: [iOS, macOS]
+    platform: macOS
     sources:
       - path: Shared
+      - path: macOS
+      - path: Resources/dit-daemon
+        buildPhase: resources
+        optional: true
     entitlements:
       path: Shared/Dit.entitlements
     settings:
       base:
+        PRODUCT_NAME: Dit
         PRODUCT_BUNDLE_IDENTIFIER: app.dit.client
         SWIFT_VERSION: "6.0"
         GENERATE_INFOPLIST_FILE: YES
@@ -22,12 +27,30 @@ targets:
     dependencies:
       - framework: Frameworks/Mobile.xcframework
         embed: false
-      - target: TunnelExtension_${platform}
+
+  Dit_iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Shared
+    entitlements:
+      path: Shared/Dit.entitlements
+    settings:
+      base:
+        PRODUCT_NAME: Dit
+        PRODUCT_BUNDLE_IDENTIFIER: app.dit.client
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        OTHER_LDFLAGS: ["$(inherited)", "-lresolv"]
+    dependencies:
+      - framework: Frameworks/Mobile.xcframework
+        embed: false
+      - target: TunnelExtension_iOS
         embed: true
 
-  TunnelExtension:
+  TunnelExtension_iOS:
     type: app-extension
-    platform: [iOS, macOS]
+    platform: iOS
     sources:
       - path: TunnelExtension
     info:
@@ -36,6 +59,7 @@ targets:
       path: TunnelExtension/TunnelExtension.entitlements
     settings:
       base:
+        PRODUCT_NAME: TunnelExtension
         PRODUCT_BUNDLE_IDENTIFIER: app.dit.client.tunnel
         SWIFT_VERSION: "6.0"
         OTHER_LDFLAGS: ["$(inherited)", "-lresolv"]

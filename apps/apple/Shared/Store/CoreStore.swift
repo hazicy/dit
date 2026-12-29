@@ -33,13 +33,11 @@ final class CoreStore {
     var allowLAN: Bool = false
     var launchAtLogin: Bool = false
     var tunEnabled: Bool = false
-    #if os(macOS)
-    var systemProxyEnabled: Bool = true
-    #else
     var systemProxyEnabled: Bool = false
-    #endif
     var localRunning: Bool = false
     var localConnecting: Bool = false
+    var daemonRunning: Bool = false
+    var daemonInstalled: Bool = false
     var delays: [Int64: Int64] = [:]
     var testingGroups: Set<String> = []
     var isTestingAll: Bool = false
@@ -58,14 +56,14 @@ final class CoreStore {
 
     var mixedProxyAddress: String { "http://127.0.0.1:\(mixedPort)" }
 
-    var isConnected: Bool { vpnStatus == .connected || localRunning }
+    var isConnected: Bool { vpnStatus == .connected || localRunning || daemonRunning }
     var isTransitioning: Bool {
         localConnecting || vpnStatus == .connecting || vpnStatus == .disconnecting || vpnStatus == .reasserting
     }
 
     var statusText: String {
         if localConnecting { return "正在连接…" }
-        if localRunning { return "已连接" }
+        if localRunning || daemonRunning { return "已连接" }
         switch vpnStatus {
         case .connected: return "已连接"
         case .connecting: return "正在连接…"
@@ -127,19 +125,28 @@ final class CoreStore {
             }
             #if os(macOS)
             launchAtLogin = SMAppService.mainApp.status == .enabled
+            tunEnabled = (try? await apiTUNEnabled()) ?? false
+            systemProxyEnabled = (try? await apiGetSetting("system_proxy_enabled")) == "true"
             #endif
             if let saved = try? await apiSelectedNode(), saved > 0 {
                 selectedNodeID = saved
             }
             try await reloadNodes()
-            try? await loadTunnelManager()
             #if os(macOS)
-            if !nodes.isEmpty {
+            daemonInstalled = DaemonClient.isInstalled
+            if let ping = DaemonClient.ping(), ping.active {
+                daemonRunning = true
+                tunEnabled = true
+                startTrafficUpdates()
+                reloadGroups()
+            } else if !nodes.isEmpty {
                 Task { [weak self] in
                     _ = try? await self?.apiStartCore()
                     self?.reloadGroups()
                 }
             }
+            #else
+            try? await loadTunnelManager()
             #endif
         } catch {
             errorMessage = error.localizedDescription
@@ -402,6 +409,7 @@ final class CoreStore {
         #if os(macOS)
         guard enabled != systemProxyEnabled else { return }
         systemProxyEnabled = enabled
+        Task { _ = try? await apiSetSetting(RtSetting(key: "system_proxy_enabled", value: enabled ? "true" : "false")) }
         guard isConnected else {
             showToast(enabled ? "连接后将自动开启系统代理" : "已关闭系统代理")
             return
@@ -413,6 +421,7 @@ final class CoreStore {
                 showToast(enabled ? "已开启系统代理" : "已关闭系统代理")
             } catch {
                 systemProxyEnabled = !enabled
+                _ = try? await apiSetSetting(RtSetting(key: "system_proxy_enabled", value: enabled ? "false" : "true"))
                 errorMessage = error.localizedDescription
             }
         }
@@ -421,12 +430,97 @@ final class CoreStore {
         #endif
     }
 
+    func setTUNEnabled(_ enabled: Bool) {
+        guard enabled != tunEnabled else { return }
+        tunEnabled = enabled
+        #if os(macOS)
+        guard isConnected else {
+            Task { _ = try? await apiSetTUNEnabled(enabled) }
+            showToast(enabled ? "连接后将自动开启 TUN 模式" : "已关闭 TUN 模式")
+            return
+        }
+        Task {
+            do {
+                if self.daemonRunning {
+                    _ = try await self.apiSetTUNEnabled(enabled)
+                    self.showToast(enabled ? "已开启 TUN 模式" : "已关闭 TUN 模式")
+                } else if enabled && self.localRunning {
+                    try await self.performThrowing {
+                        self.localRunning = false
+                        self.stopTrafficUpdates()
+                        _ = try? await self.apiPause()
+                        try await self.startDaemonTUN()
+                        if self.systemProxyEnabled {
+                            try? await SystemProxyService.apply(enabled: true, port: self.mixedPort)
+                        }
+                        self.showToast("已开启 TUN 模式")
+                    }
+                }
+            } catch DaemonError.userCanceled {
+                self.tunEnabled = !enabled
+            } catch {
+                self.tunEnabled = !enabled
+                self.errorMessage = error.localizedDescription
+            }
+        }
+        #endif
+    }
+
+    #if os(macOS)
+    private func startLocalCore() async throws {
+        guard let client = self.client else { return }
+        let nodeID = self.selectedNodeID ?? 0
+        self.localConnecting = true
+        defer { self.localConnecting = false }
+        try await Task.detached {
+            try client.start(-1, node: nodeID)
+        }.value
+        if self.systemProxyEnabled {
+            try await SystemProxyService.apply(enabled: true, port: self.mixedPort)
+        }
+        self.localRunning = true
+        self.traffic.reset()
+        self.startTrafficUpdates()
+        self.reloadGroups()
+    }
+
+    private func startDaemonTUN() async throws {
+        self.localConnecting = true
+        defer { self.localConnecting = false }
+        _ = try? await self.apiPause()
+        try await DaemonClient.ensureInstalledAndRunning()
+        self.daemonInstalled = DaemonClient.isInstalled
+        let root = Self.sharedContainerURL().path
+        try await Task.detached {
+            try DaemonClient.open(home: root)
+        }.value
+        self.daemonRunning = true
+        do {
+            _ = try await self.apiSetTUNEnabled(true)
+            _ = try await self.apiConnectAll()
+        } catch {
+            self.daemonRunning = false
+            try? await Task.detached {
+                try DaemonClient.stop()
+            }.value
+            throw error
+        }
+        self.traffic.reset()
+        self.startTrafficUpdates()
+        self.reloadGroups()
+    }
+    #endif
+
     func cleanupOnTerminate() {
         if localRunning {
             client?.stop()
             localRunning = false
         }
         #if os(macOS)
+        if daemonRunning {
+            try? DaemonClient.stop()
+            daemonRunning = false
+        }
         if systemProxyEnabled {
             SystemProxyService.clearSync()
             systemProxyEnabled = false
@@ -436,6 +530,19 @@ final class CoreStore {
 
     func toggleConnection() async {
         await perform {
+            #if os(macOS)
+            if self.daemonRunning {
+                self.daemonRunning = false
+                self.stopTrafficUpdates()
+                if self.systemProxyEnabled {
+                    try? await SystemProxyService.apply(enabled: false)
+                }
+                try? await Task.detached {
+                    try DaemonClient.stop()
+                }.value
+                return
+            }
+            #endif
             if self.localRunning {
                 self.localRunning = false
                 self.stopTrafficUpdates()
@@ -455,20 +562,10 @@ final class CoreStore {
 
             #if os(macOS)
             if !self.tunEnabled {
-                guard let client = self.client else { return }
-                let nodeID = self.selectedNodeID ?? 0
-                self.localConnecting = true
-                defer { self.localConnecting = false }
-                try await Task.detached {
-                    try client.start(-1, node: nodeID)
-                }.value
-                if self.systemProxyEnabled {
-                    try await SystemProxyService.apply(enabled: true, port: self.mixedPort)
-                }
-                self.localRunning = true
-                self.traffic.reset()
-                self.startTrafficUpdates()
-                self.reloadGroups()
+                try await self.startLocalCore()
+                return
+            } else {
+                try await self.startDaemonTUN()
                 return
             }
             #endif
@@ -558,12 +655,21 @@ final class CoreStore {
     }
 
     private func perform(_ work: @escaping () async throws -> Void) async {
+        do {
+            try await performThrowing(work)
+        } catch DaemonError.userCanceled {
+            // Silent cancel when user dismisses the admin password prompt.
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func performThrowing(_ work: @escaping () async throws -> Void) async throws {
         guard !busy else { return }
         busy = true
         errorMessage = nil
         defer { busy = false }
-        do { try await work() }
-        catch { errorMessage = error.localizedDescription }
+        try await work()
     }
 
     func reloadRules() {
@@ -627,6 +733,33 @@ final class CoreStore {
         }
     }
 
+    #if os(macOS)
+    func installTUNDaemon() {
+        Task {
+            await perform { [self] in
+                try await DaemonClient.ensureInstalledAndRunning()
+                daemonInstalled = DaemonClient.isInstalled
+                showToast("已安装 TUN 后台服务")
+            }
+        }
+    }
+
+    func uninstallTUNDaemon() {
+        Task {
+            await perform { [self] in
+                if daemonRunning {
+                    daemonRunning = false
+                    stopTrafficUpdates()
+                }
+                try await DaemonClient.uninstall()
+                daemonInstalled = DaemonClient.isInstalled
+                tunEnabled = false
+                showToast("已卸载 TUN 后台服务")
+            }
+        }
+    }
+    #endif
+
     func runtimeCall<T: Decodable & Sendable>(_ method: String) async throws -> T {
         try await runtimeCall(method, Optional<Int>.none)
     }
@@ -634,6 +767,20 @@ final class CoreStore {
     func runtimeCall<P: Encodable, T: Decodable & Sendable>(_ method: String, _ params: P) async throws -> T {
         let request = try JSONEncoder().encode(Invocation(method: method, params: params))
         let reply: Reply<T>
+        #if os(macOS)
+        if daemonRunning {
+            reply = try await Task.detached {
+                let data = try DaemonClient.send(request)
+                return try JSONDecoder().decode(Reply<T>.self, from: data)
+            }.value
+        } else {
+            guard let client else { throw CocoaError(.fileReadUnknown) }
+            reply = try await Task.detached {
+                let text = client.invoke(String(decoding: request, as: UTF8.self))
+                return try JSONDecoder().decode(Reply<T>.self, from: Data(text.utf8))
+            }.value
+        }
+        #else
         if vpnStatus == .connected, let session = manager?.connection as? NETunnelProviderSession {
             let data: Data = try await withCheckedThrowingContinuation { continuation in
                 do {
@@ -656,6 +803,7 @@ final class CoreStore {
                 return try JSONDecoder().decode(Reply<T>.self, from: Data(text.utf8))
             }.value
         }
+        #endif
         guard let result = reply.data else {
             let message = (reply.saved == true) ? "订阅变更已保存，但内核重载失败" : (reply.error ?? "未收到响应")
             throw NSError(domain: "dit.runtime", code: (reply.saved == true) ? 2 : 1, userInfo: [NSLocalizedDescriptionKey: message])
