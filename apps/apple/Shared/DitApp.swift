@@ -40,6 +40,7 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
     private let popover = NSPopover()
     private var openMainWindow: (() -> Void)?
     private var globalMonitor: Any?
+    private var closeObserver: Any?
 
     func setup(store: CoreStore, openMainWindow: @escaping () -> Void) {
         self.openMainWindow = openMainWindow
@@ -60,6 +61,20 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
         popover.contentViewController = NSHostingController(rootView: MenuBarPanel(store: store))
 
         observeConnectionState(store: store)
+
+        closeObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: nil,
+            queue: .main
+        ) { notification in
+            guard let closing = notification.object as? NSWindow, closing.canBecomeMain else { return }
+            Task { @MainActor in
+                let hasMainWindow = NSApp.windows.contains { $0.canBecomeMain && $0.isVisible }
+                if !hasMainWindow {
+                    NSApp.setActivationPolicy(.accessory)
+                }
+            }
+        }
     }
 
     private func observeConnectionState(store: CoreStore) {
@@ -130,6 +145,7 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     @objc private func openMain() {
+        NSApp.setActivationPolicy(.regular)
         openMainWindow?()
     }
 
