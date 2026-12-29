@@ -218,10 +218,8 @@ fun MainScreen() {
                 NavTab.Subscriptions -> SubscriptionsScreen(
                     nodes = store.nodes,
                     details = store.subscriptionDetails,
-                    autoUpdateHours = store.autoUpdateHours,
                     active = active,
                     busy = store.busy,
-                    onSelectAutoUpdateHours = store::updateAutoUpdateHours,
                     onSaveFeed = store::addOrUpdateFeed,
                     onRefreshFeed = store::refreshFeed,
                     onRefreshAll = store::refreshAllFeeds,

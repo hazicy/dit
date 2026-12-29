@@ -13,20 +13,12 @@
         <Grid Margin="0,0,12,0">
             <TextBlock Text="订阅" Style="{StaticResource DitPageTitleStyle}" VerticalAlignment="Center"/>
             <StackPanel x:Name="SubActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center">
-                <SplitButton x:Name="RefreshAllButton" FontSize="12" MinHeight="32" ToolTipService.ToolTip="点击立即更新全部订阅，下拉设置自动更新频率">
+                <Button x:Name="RefreshAllButton" FontSize="12" MinHeight="32" ToolTipService.ToolTip="立即更新全部订阅">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE145;" FontSize="13"/>
-                        <TextBlock x:Name="AutoUpdateLabel" Text="全部更新" VerticalAlignment="Center" TextLineBounds="Tight"/>
+                        <TextBlock Text="全部更新" VerticalAlignment="Center" TextLineBounds="Tight"/>
                     </StackPanel>
-                    <SplitButton.Flyout>
-                        <MenuFlyout x:Name="AutoUpdateFlyout">
-                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="关闭自动更新" Tag="0" Click="AutoUpdate_Click"/>
-                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 6 小时自动更新" Tag="6" Click="AutoUpdate_Click"/>
-                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 12 小时自动更新" Tag="12" Click="AutoUpdate_Click"/>
-                            <RadioMenuFlyoutItem GroupName="AutoUpdate" Text="每 24 小时自动更新" Tag="24" Click="AutoUpdate_Click"/>
-                        </MenuFlyout>
-                    </SplitButton.Flyout>
-                </SplitButton>
+                </Button>
                 <Button x:Name="AddSubButton" Content="添加订阅" Style="{StaticResource AccentButtonStyle}" FontSize="12" MinHeight="32" Padding="12,0"/>
             </StackPanel>
             <StackPanel x:Name="ProviderActions" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" VerticalAlignment="Center" Visibility="Collapsed">

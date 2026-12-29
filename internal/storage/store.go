@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"time"
 
 	_ "github.com/mattn/go-sqlite3"
 )
@@ -26,7 +27,7 @@ func Open(root string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1)
 	_, err = db.Exec(
-		"CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY, source TEXT);" +
+		"CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY, source TEXT, update_hours INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0);" +
 			"CREATE TABLE IF NOT EXISTS nodes(id INTEGER PRIMARY KEY AUTOINCREMENT, subscription TEXT NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE, name TEXT NOT NULL, protocol TEXT NOT NULL, spec TEXT NOT NULL);" +
 			"CREATE INDEX IF NOT EXISTS by_subscription ON nodes(subscription);" +
 			`CREATE TABLE IF NOT EXISTS traffic(day TEXT, dimension TEXT,name TEXT,up INTEGER NOT NULL,down INTEGER NOT NULL,PRIMARY KEY(day,dimension,name)) WITHOUT ROWID;` +
@@ -36,6 +37,8 @@ func Open(root string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	_, _ = db.Exec("ALTER TABLE subscriptions ADD COLUMN update_hours INTEGER NOT NULL DEFAULT 0")
+	_, _ = db.Exec("ALTER TABLE subscriptions ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
 	return &Store{db: db}, nil
 }
 
@@ -52,10 +55,15 @@ func (s *Store) SubscriptionSource(id string) (string, error) {
 	return url, err
 }
 
-type RemoteSubscription struct{ Source, Info string }
+type RemoteSubscription struct {
+	Source      string
+	Info        string
+	UpdateHours int
+	UpdatedAt   int64
+}
 
 func (s *Store) SubscriptionDetails() (map[string]RemoteSubscription, error) {
-	rows, err := s.db.Query("SELECT id, source, COALESCE(value,'') FROM subscriptions LEFT JOIN settings ON key='usage:'||id WHERE source IS NOT NULL")
+	rows, err := s.db.Query("SELECT id, source, COALESCE(value,''), update_hours, updated_at FROM subscriptions LEFT JOIN settings ON key='usage:'||id WHERE source IS NOT NULL")
 	if err != nil {
 		return nil, err
 	}
@@ -63,12 +71,33 @@ func (s *Store) SubscriptionDetails() (map[string]RemoteSubscription, error) {
 	result := make(map[string]RemoteSubscription)
 	for rows.Next() {
 		var id, source, info string
-		if err := rows.Scan(&id, &source, &info); err != nil {
+		var updateHours int
+		var updatedAt int64
+		if err := rows.Scan(&id, &source, &info, &updateHours, &updatedAt); err != nil {
 			return nil, err
 		}
-		result[id] = RemoteSubscription{Source: source, Info: info}
+		result[id] = RemoteSubscription{
+			Source:      source,
+			Info:        info,
+			UpdateHours: updateHours,
+			UpdatedAt:   updatedAt,
+		}
 	}
 	return result, rows.Err()
+}
+
+func (s *Store) SetSubscriptionUpdateHours(id string, hours int) error {
+	if !model.ValidID(id) {
+		return errors.New("invalid subscription id")
+	}
+	res, err := s.db.Exec("UPDATE subscriptions SET update_hours=? WHERE id=? AND source IS NOT NULL", hours, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("no remote subscription")
+	}
+	return nil
 }
 
 func (s *Store) ReplaceSubscription(id, source string, nodes []model.Node) (int, error) {
@@ -84,9 +113,10 @@ func (s *Store) ReplaceWithInfo(id, source string, nodes []model.Node, info, yam
 		return 0, err
 	}
 	defer tx.Rollback()
+	now := time.Now().Unix()
 	_, err = tx.Exec(
-		"INSERT INTO subscriptions(id,source) VALUES (?,NULLIF(?,'')) ON CONFLICT(id) DO UPDATE SET source=excluded.source",
-		id, source,
+		"INSERT INTO subscriptions(id,source,updated_at) VALUES (?,NULLIF(?,''),?) ON CONFLICT(id) DO UPDATE SET source=excluded.source, updated_at=excluded.updated_at",
+		id, source, now,
 	)
 	if err != nil {
 		return 0, err

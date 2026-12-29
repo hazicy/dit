@@ -42,8 +42,6 @@ class DitStore(
         private set
     var routingMode by mutableStateOf(RoutingMode.fromKey(Core.routingMode()))
         private set
-    var autoUpdateHours by mutableIntStateOf(Core.autoUpdateHours())
-        private set
     var mixedPort by mutableIntStateOf(Core.mixedPort())
         private set
     val mixedProxyAddress: String get() = "http://127.0.0.1:$mixedPort"
@@ -105,12 +103,17 @@ class DitStore(
         }
     }
 
-    fun updateAutoUpdateHours(hours: Int) {
+    fun setSubscriptionUpdateHours(id: String, hours: Int) {
         scope.launch {
-            runCatching { withContext(Dispatchers.IO) { Core.setAutoUpdateHours(hours) } }
-                .onSuccess {
-                    autoUpdateHours = hours
-                    onToast(if (hours > 0) "已开启每 $hours 小时自动更新订阅" else "已关闭订阅自动更新")
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    Core.setSubscriptionUpdateHours(id, hours)
+                    Core.subscriptionDetails()
+                }
+            }
+                .onSuccess { updated ->
+                    subscriptionDetails = updated
+                    onToast(if (hours > 0) "已开启「$id」每 $hours 小时自动更新" else "已关闭「$id」自动更新")
                 }
                 .onFailure { errorMessage = it.message ?: "设置自动更新失败" }
         }

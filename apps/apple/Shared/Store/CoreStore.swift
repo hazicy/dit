@@ -31,7 +31,6 @@ final class CoreStore {
     var routingMode: RoutingMode = .rule
     var mixedPort: Int = listenPort
     var allowLAN: Bool = false
-    var autoUpdateHours: Int = 0
     var launchAtLogin: Bool = false
     var tunEnabled: Bool = false
     #if os(macOS)
@@ -123,9 +122,6 @@ final class CoreStore {
             if let raw = try? await apiRoutingMode(), let mode = RoutingMode(rawValue: raw) {
                 routingMode = mode
             }
-            if let hours = try? await apiAutoUpdateHours() {
-                autoUpdateHours = hours
-            }
             if let port = try? await apiMixedPort(), port > 0 {
                 mixedPort = port
             }
@@ -164,7 +160,15 @@ final class CoreStore {
         Task {
             if let decoded = try? await apiDetails() {
                 subscriptionDetails = decoded.mapValues {
-                    SubscriptionDetail(source: $0.source, upload: $0.upload, download: $0.download, total: $0.total, expire: $0.expire)
+                    SubscriptionDetail(
+                        source: $0.source,
+                        upload: $0.upload,
+                        download: $0.download,
+                        total: $0.total,
+                        expire: $0.expire,
+                        updateHours: $0.updateHours,
+                        updatedAt: $0.updatedAt
+                    )
                 }
             }
         }
@@ -313,12 +317,12 @@ final class CoreStore {
         }
     }
 
-    func setAutoUpdateHours(_ hours: Int) {
+    func setSubscriptionUpdateHours(_ id: String, hours: Int) {
         Task {
             do {
-                _ = try await apiSetAutoUpdateHours(hours)
-                autoUpdateHours = hours
-                showToast(hours > 0 ? "已开启每 \(hours) 小时自动更新订阅" : "已关闭订阅自动更新")
+                _ = try await apiSetSubscriptionUpdateHours(RtSubscriptionUpdate(id: id, hours: hours))
+                reloadSubscriptionDetails()
+                showToast(hours > 0 ? "已开启「\(id)」每 \(hours) 小时自动更新" : "已关闭「\(id)」自动更新")
             } catch {
                 errorMessage = error.localizedDescription
             }

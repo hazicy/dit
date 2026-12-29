@@ -128,9 +128,8 @@ internal static class DitCore
 
     internal static Task<long> TestProxyDelay(string name) => RuntimeApi.TestProxyDelay(name);
 
-    internal static int GetAutoUpdateHours() => CallSync<int>(nameof(RuntimeApi.AutoUpdateHours));
-
-    internal static Task SetAutoUpdateHours(int hours) => RuntimeApi.SetAutoUpdateHours(hours);
+    internal static Task SetSubscriptionUpdateHours(string id, int hours) =>
+        RuntimeApi.SetSubscriptionUpdateHours(new RtSubscriptionUpdate(id, hours));
 
     internal static int GetMixedPort() => CallSync<int>(nameof(RuntimeApi.MixedPort));
 

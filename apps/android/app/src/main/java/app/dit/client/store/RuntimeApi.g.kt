@@ -61,7 +61,9 @@ internal data class RtDetail(
     val upload: Long?,
     val download: Long?,
     val total: Long?,
-    val expire: Long?
+    val expire: Long?,
+    val updateHours: Int,
+    val updatedAt: Long
 ) {
     companion object {
         fun decode(o: JSONObject) = RtDetail(
@@ -69,7 +71,9 @@ internal data class RtDetail(
             upload = if (o.isNull("Upload")) null else (o.get("Upload") as Number).toLong(),
             download = if (o.isNull("Download")) null else (o.get("Download") as Number).toLong(),
             total = if (o.isNull("Total")) null else (o.get("Total") as Number).toLong(),
-            expire = if (o.isNull("Expire")) null else (o.get("Expire") as Number).toLong()
+            expire = if (o.isNull("Expire")) null else (o.get("Expire") as Number).toLong(),
+            updateHours = (o.get("UpdateHours") as Number).toInt(),
+            updatedAt = (o.get("UpdatedAt") as Number).toLong()
         )
     }
 }
@@ -378,6 +382,16 @@ internal data class RtSetting(
     }
 }
 
+internal data class RtSubscriptionUpdate(
+    val id: String,
+    val hours: Int
+) {
+    fun json() = JSONObject().apply {
+        put("ID", id)
+        put("Hours", hours)
+    }
+}
+
 internal data class RtTrafficStats(
     val uploadRate: Long,
     val downloadRate: Long,
@@ -464,8 +478,7 @@ internal object RuntimeApi {
     fun setRoutingMode(value: String): Boolean = Core.call("SetRoutingMode", value) as Boolean
     fun flushDNS(): Boolean = Core.call("FlushDNS") as Boolean
     fun updateProviders(): Boolean = Core.call("UpdateProviders") as Boolean
-    fun autoUpdateHours(): Int = (Core.call("AutoUpdateHours") as Number).toInt()
-    fun setAutoUpdateHours(value: Int): Boolean = Core.call("SetAutoUpdateHours", value) as Boolean
+    fun setSubscriptionUpdateHours(value: RtSubscriptionUpdate): Boolean = Core.call("SetSubscriptionUpdateHours", value.json()) as Boolean
     fun mixedPort(): Int = (Core.call("MixedPort") as Number).toInt()
     fun setMixedPort(value: Int): Boolean = Core.call("SetMixedPort", value) as Boolean
     fun allowLAN(): Boolean = Core.call("AllowLAN") as Boolean

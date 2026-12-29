@@ -3,46 +3,51 @@ package app
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 )
 
-const prefAutoUpdateHours = "auto_update_hours"
-
 func (a *SubscriptionService) initAutoUpdate() {
-	if hours := a.AutoUpdateHours(); hours > 0 {
-		a.restartAutoUpdate(hours)
+	a.autoUpdateMu.Lock()
+	if a.stopped || a.autoUpdateStop != nil {
+		a.autoUpdateMu.Unlock()
+		return
 	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.autoUpdateStop = cancel
+	a.workers.Add(1)
+	a.autoUpdateMu.Unlock()
+
+	go func() {
+		defer a.workers.Done()
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		retryAfter := make(map[string]int64)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				a.refreshDueSubscriptions(ctx, retryAfter)
+			}
+		}
+	}()
 }
 
-func (a *SubscriptionService) AutoUpdateHours() int {
-	val, ok := a.prefs.Pref(prefAutoUpdateHours)
-	if !ok {
-		return 0
-	}
-	hours, err := strconv.Atoi(val)
-	if err != nil || hours > int((1<<63-1)/time.Hour) || hours < 0 {
-		return 0
-	}
-	return hours
-}
-
-func (a *SubscriptionService) SetAutoUpdateHours(hours int) error {
+func (a *SubscriptionService) SetSubscriptionUpdateHours(id string, hours int) error {
 	if hours > int((1<<63-1)/time.Hour) {
 		return fmt.Errorf("invalid update interval")
 	}
 	if hours < 0 {
 		hours = 0
 	}
-	if err := a.prefs.SetPref(prefAutoUpdateHours, strconv.Itoa(hours)); err != nil {
+	if err := a.store.SetSubscriptionUpdateHours(id, hours); err != nil {
 		return err
 	}
-	a.restartAutoUpdate(hours)
 	if hours > 0 {
-		a.logger.Info(fmt.Sprintf("已开启订阅自动更新（每 %d 小时）", hours))
+		a.logger.Info(fmt.Sprintf("已开启订阅「%s」自动更新（每 %d 小时）", id, hours))
 	} else {
-		a.logger.Info("已关闭订阅自动更新")
+		a.logger.Info(fmt.Sprintf("已关闭订阅「%s」自动更新", id))
 	}
 	return nil
 }
@@ -59,54 +64,37 @@ func (a *SubscriptionService) stopAutoUpdate() {
 	a.workers.Wait()
 }
 
-func (a *SubscriptionService) restartAutoUpdate(hours int) {
-	a.autoUpdateMu.Lock()
-	if a.autoUpdateStop != nil {
-		a.autoUpdateStop()
-		a.autoUpdateStop = nil
-	}
-	if a.stopped || hours <= 0 {
-		a.autoUpdateMu.Unlock()
-		return
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	a.autoUpdateStop = cancel
-	a.workers.Add(1)
-	a.autoUpdateMu.Unlock()
-
-	go func() {
-		defer a.workers.Done()
-		ticker := time.NewTicker(time.Duration(hours) * time.Hour)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				a.refreshRemoteSubscriptions(ctx)
-			}
-		}
-	}()
-}
-
-func (a *SubscriptionService) refreshRemoteSubscriptions(ctx context.Context) {
+func (a *SubscriptionService) refreshDueSubscriptions(ctx context.Context, retryAfter map[string]int64) {
 	details, err := a.SubscriptionDetails()
 	if err != nil {
 		a.logger.Warn("自动更新读取订阅列表失败: " + err.Error())
 		return
 	}
+	now := time.Now().Unix()
 	updated := 0
 	for id, detail := range details {
 		if ctx.Err() != nil {
 			return
 		}
+		if detail.UpdateHours <= 0 {
+			continue
+		}
+		if until, ok := retryAfter[id]; ok && now < until {
+			continue
+		}
 		lower := strings.ToLower(strings.TrimSpace(detail.Source))
 		if !strings.HasPrefix(lower, "https://") && !strings.HasPrefix(lower, "http://") {
 			continue
 		}
+		interval := int64(detail.UpdateHours) * 3600
+		if detail.UpdatedAt > 0 && now-detail.UpdatedAt < interval {
+			continue
+		}
 		if _, err := a.subscribe(ctx, id, detail.Source); err != nil {
+			retryAfter[id] = now + 600
 			a.logger.Warn(fmt.Sprintf("自动更新订阅「%s」失败: %v", id, err))
 		} else {
+			delete(retryAfter, id)
 			updated++
 		}
 	}

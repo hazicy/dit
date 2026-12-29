@@ -185,35 +185,7 @@ public sealed partial class SubscriptionsPage : UserControl
         RefreshAllButton.IsEnabled = enabled && state.Subscriptions.Details.Count > 0;
         UpdateProgress.IsIndeterminate = state.UpdatingSubscriptions;
         UpdateProgress.Visibility = state.UpdatingSubscriptions ? Visibility.Visible : Visibility.Collapsed;
-        SyncAutoUpdate();
         if (showingProviders) _ = RefreshProviders();
-    }
-
-    private void SyncAutoUpdate()
-    {
-        var hours = DitCore.GetAutoUpdateHours();
-        AutoUpdateLabel.Text = hours > 0 ? $"全部更新 · 每{hours}h" : "全部更新";
-        foreach (var obj in AutoUpdateFlyout.Items)
-        {
-            if (obj is RadioMenuFlyoutItem item)
-                item.IsChecked = item.Tag?.ToString() == hours.ToString();
-        }
-    }
-
-    private async void AutoUpdate_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not RadioMenuFlyoutItem item || !int.TryParse(item.Tag?.ToString(), out var hours)) return;
-        try
-        {
-            await DitCore.SetAutoUpdateHours(hours);
-            SyncAutoUpdate();
-            state.Toast(hours > 0 ? $"已开启每 {hours} 小时自动更新订阅" : "已关闭订阅自动更新");
-        }
-        catch
-        {
-            SyncAutoUpdate();
-            state.Toast("设置订阅自动更新失败");
-        }
     }
 
     private async Task ShowAddDialog(string? editId = null)

@@ -53,10 +53,8 @@ import java.time.ZoneId
 fun SubscriptionsScreen(
     nodes: List<Node>,
     details: Map<String, SubscriptionDetail>,
-    autoUpdateHours: Int,
     active: Boolean,
     busy: Boolean,
-    onSelectAutoUpdateHours: (Int) -> Unit,
     onSaveFeed: (id: String, input: String) -> Unit,
     onRefreshFeed: (String) -> Unit,
     onRefreshAll: () -> Unit,
@@ -101,25 +99,6 @@ fun SubscriptionsScreen(
                     ) {
                         Text("添加订阅")
                     }
-                }
-            }
-        }
-
-        if (feeds.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("自动更新", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                listOf(0 to "关", 6 to "6h", 12 to "12h", 24 to "24h").forEach { (hours, label) ->
-                    FilterChip(
-                        selected = autoUpdateHours == hours,
-                        onClick = { onSelectAutoUpdateHours(hours) },
-                        label = { Text(label) }
-                    )
                 }
             }
         }

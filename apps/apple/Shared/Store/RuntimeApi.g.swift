@@ -53,12 +53,16 @@ struct RtDetail: Codable, Sendable {
     let download: Int64?
     let total: Int64?
     let expire: Int64?
+    let updateHours: Int
+    let updatedAt: Int64
     enum CodingKeys: String, CodingKey {
         case source = "Source"
         case upload = "Upload"
         case download = "Download"
         case total = "Total"
         case expire = "Expire"
+        case updateHours = "UpdateHours"
+        case updatedAt = "UpdatedAt"
     }
 }
 
@@ -327,6 +331,15 @@ struct RtSetting: Codable, Sendable {
     }
 }
 
+struct RtSubscriptionUpdate: Codable, Sendable {
+    let id: String
+    let hours: Int
+    enum CodingKeys: String, CodingKey {
+        case id = "ID"
+        case hours = "Hours"
+    }
+}
+
 struct RtTrafficStats: Codable, Sendable {
     let uploadRate: Int64
     let downloadRate: Int64
@@ -407,8 +420,7 @@ extension CoreStore {
     func apiSetRoutingMode(_ value: String) async throws -> Bool { try await runtimeCall("SetRoutingMode", value) }
     func apiFlushDNS() async throws -> Bool { try await runtimeCall("FlushDNS") }
     func apiUpdateProviders() async throws -> Bool { try await runtimeCall("UpdateProviders") }
-    func apiAutoUpdateHours() async throws -> Int { try await runtimeCall("AutoUpdateHours") }
-    func apiSetAutoUpdateHours(_ value: Int) async throws -> Bool { try await runtimeCall("SetAutoUpdateHours", value) }
+    func apiSetSubscriptionUpdateHours(_ value: RtSubscriptionUpdate) async throws -> Bool { try await runtimeCall("SetSubscriptionUpdateHours", value) }
     func apiMixedPort() async throws -> Int { try await runtimeCall("MixedPort") }
     func apiSetMixedPort(_ value: Int) async throws -> Bool { try await runtimeCall("SetMixedPort", value) }
     func apiAllowLAN() async throws -> Bool { try await runtimeCall("AllowLAN") }
