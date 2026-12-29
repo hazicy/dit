@@ -20,7 +20,17 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var mainInstance = AppInstance.FindOrRegisterForKey("dit_main_instance");
+        var cmdArgs = Environment.GetCommandLineArgs();
+        var elevatedRelaunch = Array.Exists(cmdArgs, a => string.Equals(a, "--elevated", StringComparison.OrdinalIgnoreCase));
+        AppInstance mainInstance = AppInstance.FindOrRegisterForKey("dit_main_instance");
+        if (!mainInstance.IsCurrent && elevatedRelaunch)
+        {
+            for (int i = 0; i < 15 && !mainInstance.IsCurrent; i++)
+            {
+                await System.Threading.Tasks.Task.Delay(100);
+                mainInstance = AppInstance.FindOrRegisterForKey("dit_main_instance");
+            }
+        }
         if (!mainInstance.IsCurrent)
         {
             await mainInstance.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs());
@@ -29,8 +39,13 @@ public partial class App : Application
         }
         mainInstance.Activated += (_, _) => window?.ShowMain();
 
+        var minimized = Array.Exists(cmdArgs, a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
+
         window = new MainWindow();
-        window.Activate();
+        if (minimized)
+            window.AppWindow.Hide();
+        else
+            window.Activate();
         window.DispatcherQueue.TryEnqueue(async () =>
             await Services.AppState.Current.RunSubscriptionOp(Services.FeedAction.List, "", ""));
     }

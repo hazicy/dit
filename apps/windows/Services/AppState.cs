@@ -200,6 +200,36 @@ internal sealed class AppState
 
     public async Task SetTun(bool enabled)
     {
+        if (enabled && !LaunchAtLogin.IsElevated())
+        {
+            var exe = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exe)) return;
+            try
+            {
+                await DitCore.SetTUN(true);
+                Process.Start(new ProcessStartInfo(exe, "--elevated")
+                {
+                    UseShellExecute = true,
+                    Verb = "runas"
+                });
+                Shutdown();
+                Environment.Exit(0);
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                await DitCore.SetTUN(false);
+                TunEnabled = false;
+                NotifyState();
+            }
+            catch (Exception e)
+            {
+                TunEnabled = false;
+                NotifyState();
+                EmitError(e.Message);
+            }
+            return;
+        }
+
         TunEnabled = enabled;
         NotifyState();
         try { await DitCore.SetTUN(enabled); }
