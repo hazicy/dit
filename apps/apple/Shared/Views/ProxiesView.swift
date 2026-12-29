@@ -235,7 +235,7 @@ struct ProxiesView: View {
                         }
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(StaticButtonStyle())
 
                     Button {
                         Task { await store.testGroupDelays(group) }
@@ -354,6 +354,12 @@ private struct ProxyNodeCard: View {
         .contentShape(.rect(cornerRadius: 8))
         .onTapGesture { onSelect?() }
         .onHover { isHovered = onSelect != nil && $0 }
+    }
+}
+
+private struct StaticButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
     }
 }
 
