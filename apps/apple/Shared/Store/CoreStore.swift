@@ -433,14 +433,14 @@ final class CoreStore {
     func toggleConnection() async {
         await perform {
             if self.localRunning {
+                self.localRunning = false
+                self.stopTrafficUpdates()
                 #if os(macOS)
                 if self.systemProxyEnabled {
                     try? await SystemProxyService.apply(enabled: false)
                 }
                 #endif
                 _ = try? await self.apiPause()
-                self.localRunning = false
-                self.stopTrafficUpdates()
                 return
             }
             if self.vpnStatus == .connected || self.isTransitioning {

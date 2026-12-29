@@ -13,7 +13,7 @@ struct DitApp: App {
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            MainVie w(store: store)
+            MainView(store: store)
                 .task { await store.bootstrap() }
                 #if os(macOS)
                 .onAppear {
@@ -148,27 +148,13 @@ private struct MenuBarPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // 1. 状态与总开关
-            HStack(alignment: .center, spacing: 10) {
-                Circle()
-                    .fill(store.isConnected ? Color.green : Color.secondary.opacity(0.45))
-                    .frame(width: 8, height: 8)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(store.isConnected ? "已连接" : store.statusText)
-                        .font(.headline)
-                    if store.isConnected {
-                        Text("↓ \(store.traffic.downloadSpeed)   ↑ \(store.traffic.uploadSpeed)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    } else if store.nodes.isEmpty {
-                        Text("请先添加订阅")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+            // 1. 顶部总开关（对齐 macOS Wi-Fi / 蓝牙单行标题，零高度抖动）
+            HStack {
+                Text("dit")
+                    .font(.headline)
                 Spacer()
                 Toggle("", isOn: Binding(
-                    get: { store.isConnected },
+                    get: { store.isConnected || store.localConnecting },
                     set: { _ in Task { await store.toggleConnection() } }
                 ))
                 .labelsHidden()
