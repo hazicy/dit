@@ -134,11 +134,14 @@ final class CoreStore {
             try await reloadNodes()
             #if os(macOS)
             daemonInstalled = DaemonClient.isInstalled
-            if let ping = DaemonClient.ping(), ping.active {
+            #if !DEBUG
+            if let ping = DaemonClient.ping(), ping.active, ping.home == root {
                 daemonRunning = true
                 startTrafficUpdates()
                 reloadGroups()
-            } else if !daemonInstalled && !nodes.isEmpty {
+            }
+            #endif
+            if !daemonRunning && !daemonInstalled && !nodes.isEmpty {
                 Task { [weak self] in
                     _ = try? await self?.apiStartCore()
                     self?.reloadGroups()
@@ -655,9 +658,10 @@ final class CoreStore {
     private func perform(_ work: @escaping () async throws -> Void) async {
         do {
             try await performThrowing(work)
-        } catch DaemonError.userCanceled {
-            // Silent cancel when user dismisses the admin password prompt.
         } catch {
+            #if os(macOS)
+            if case DaemonError.userCanceled = error { return }
+            #endif
             errorMessage = error.localizedDescription
         }
     }

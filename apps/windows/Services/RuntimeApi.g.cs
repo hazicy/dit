@@ -146,6 +146,7 @@ internal sealed record RtRuntime(
     [property: JsonPropertyName("MixedPort")] int MixedPort,
     [property: JsonPropertyName("MTU")] int MTU,
     [property: JsonPropertyName("Servers")] int Servers,
+    [property: JsonPropertyName("Upstreams")] string[]? Upstreams,
     [property: JsonPropertyName("Hijack")] string[] Hijack,
     [property: JsonPropertyName("VPN")] bool VPN,
     [property: JsonPropertyName("TCP")] bool TCP,

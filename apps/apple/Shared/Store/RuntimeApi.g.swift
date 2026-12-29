@@ -291,6 +291,7 @@ struct RtRuntime: Codable, Sendable {
     let mixedPort: Int
     let mtu: Int
     let servers: Int
+    let upstreams: [String]?
     let hijack: [String]
     let vpn: Bool
     let tcp: Bool
@@ -310,6 +311,7 @@ struct RtRuntime: Codable, Sendable {
         case mixedPort = "MixedPort"
         case mtu = "MTU"
         case servers = "Servers"
+        case upstreams = "Upstreams"
         case hijack = "Hijack"
         case vpn = "VPN"
         case tcp = "TCP"

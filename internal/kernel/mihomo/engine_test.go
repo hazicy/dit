@@ -7,6 +7,7 @@ import (
 	"dit/internal/subscription"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -68,7 +69,7 @@ func TestReloadPreservesSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	status, err := e.Inspect()
-	if err != nil || status.MTU != 1450 || status.Servers != 2 {
+	if err != nil || status.MTU != 1450 || status.Servers != 2 || !slices.Equal(status.Upstreams, opts.Servers) {
 		t.Fatalf("settings lost: %+v %v", status, err)
 	}
 	if _, err := e.Resolve("127.0.0.1"); err != nil {

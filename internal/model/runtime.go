@@ -32,6 +32,7 @@ type Overrides struct {
 type Runtime struct {
 	Mode, Log, Stack, DNSMode, FakeRange, TestURL         string
 	MixedPort, MTU, Servers                               int
+	Upstreams                                             []string `json:"Upstreams,omitempty"`
 	Hijack                                                []string
 	VPN, TCP, Unified, DNS, IPv6, Fake, Sniffer, Override bool
 }
