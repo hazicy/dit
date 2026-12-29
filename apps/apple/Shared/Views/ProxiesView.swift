@@ -209,26 +209,33 @@ struct ProxiesView: View {
         return GroupBox {
             VStack(spacing: 12) {
                 HStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        Image(isExpanded.wrappedValue ? "lucide-chevron-down" : "lucide-chevron-right")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 14)
-                        Text(group.name)
-                            .font(.body.weight(.semibold))
-                            .lineLimit(1)
-                        Text(group.metaLabel)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
+                    Button {
+                        withAnimation(.snappy(duration: 0.2)) {
+                            isExpanded.wrappedValue.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(isExpanded.wrappedValue ? "lucide-chevron-down" : "lucide-chevron-right")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 14)
+                            if let icon = group.icon, let url = URL(string: icon), !icon.isEmpty {
+                                CachedIconView(url: url)
+                            }
+                            Text(group.name)
+                                .font(.body.weight(.semibold))
+                                .lineLimit(1)
+                            Text(group.metaLabel)
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
 
-                        Spacer()
+                            Spacer()
+                        }
+                        .contentShape(.rect)
                     }
-                    .contentShape(.rect)
-                    .onTapGesture {
-                        isExpanded.wrappedValue.toggle()
-                    }
+                    .buttonStyle(StaticButtonStyle())
 
                     Button {
                         Task { await store.testGroupDelays(group) }
@@ -347,5 +354,60 @@ private struct ProxyNodeCard: View {
         .contentShape(.rect(cornerRadius: 8))
         .onTapGesture { onSelect?() }
         .onHover { isHovered = onSelect != nil && $0 }
+    }
+}
+
+private struct StaticButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+    }
+}
+
+#if os(macOS)
+private typealias PlatformImage = NSImage
+#else
+private typealias PlatformImage = UIImage
+#endif
+
+@MainActor
+private enum GroupIconCache {
+    static let shared = NSCache<NSURL, PlatformImage>()
+}
+
+private struct CachedIconView: View {
+    let url: URL
+    @State private var image: PlatformImage?
+
+    init(url: URL) {
+        self.url = url
+        _image = State(initialValue: GroupIconCache.shared.object(forKey: url as NSURL))
+    }
+
+    var body: some View {
+        ZStack {
+            if let image {
+                #if os(macOS)
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                #else
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                #endif
+            }
+        }
+        .frame(width: 20, height: 20)
+        .clipShape(.rect(cornerRadius: 4))
+        .task(id: url) {
+            if let cached = GroupIconCache.shared.object(forKey: url as NSURL) {
+                image = cached
+                return
+            }
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let decoded = PlatformImage(data: data) else { return }
+            GroupIconCache.shared.setObject(decoded, forKey: url as NSURL)
+            image = decoded
+        }
     }
 }

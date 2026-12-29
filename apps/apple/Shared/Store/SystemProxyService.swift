@@ -19,8 +19,6 @@ enum SystemProxyService {
             if enabled {
                 try runNetworkSetup(["-setwebproxy", service, host, "\(port)"])
                 try runNetworkSetup(["-setsecurewebproxy", service, host, "\(port)"])
-                try runNetworkSetup(["-setwebproxystate", service, "on"])
-                try runNetworkSetup(["-setsecurewebproxystate", service, "on"])
             } else {
                 try runNetworkSetup(["-setwebproxystate", service, "off"])
                 try runNetworkSetup(["-setsecurewebproxystate", service, "off"])

@@ -9,6 +9,8 @@ import (
 type Detail struct {
 	Source                          string
 	Upload, Download, Total, Expire *int64
+	UpdateHours                     int
+	UpdatedAt                       int64
 }
 
 func ParseDetail(source, header string) Detail {

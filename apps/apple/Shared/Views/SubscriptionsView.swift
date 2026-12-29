@@ -8,6 +8,8 @@ struct SubscriptionsView: View {
     @State private var feedName = ""
     @State private var feedInput = ""
     @State private var pendingDelete: String?
+    @State private var refreshingIDs: Set<String> = []
+    @State private var submitting = false
 
     var body: some View {
         Group {
@@ -21,16 +23,10 @@ struct SubscriptionsView: View {
                         openEditor(id: "", source: "", editing: false)
                     }
                     .ditProminentButton()
-                    .disabled(store.busy || store.isConnected)
+                    .disabled(store.busy)
                 }
             } else {
                 Form {
-                    if store.busy {
-                        Section {
-                            ProgressView()
-                                .progressViewStyle(.linear)
-                        }
-                    }
                     Section("生效配置档案") {
                         Picker("配置档案", selection: Binding(
                             get: { store.activeProfile },
@@ -55,28 +51,19 @@ struct SubscriptionsView: View {
         .navigationTitle("订阅")
         .sheet(isPresented: $showDetails) { ProvidersSheetView(store: store) }
         .toolbar {
-            ToolbarItem { Button("提供者") { showDetails = true } }
             if !store.subscriptions.isEmpty {
                 ToolbarItemGroup {
-                    Menu {
-                        Picker("自动更新", selection: Binding(
-                            get: { store.autoUpdateHours },
-                            set: { store.setAutoUpdateHours($0) }
-                        )) {
-                            Text("关闭").tag(0)
-                            Text("每 6 小时").tag(6)
-                            Text("每 12 小时").tag(12)
-                            Text("每 24 小时").tag(24)
-                        }
+                    Button {
+                        showDetails = true
                     } label: {
-                        Label(
-                            store.autoUpdateHours > 0 ? "每 \(store.autoUpdateHours)h" : "自动更新",
-                            image: "lucide-history"
-                        )
+                        Label("外部提供者", image: "lucide-layers")
                     }
 
                     Button {
                         Task {
+                            let remotes = store.subscriptions.filter { store.subscriptionDetails[$0]?.isRemote == true }
+                            refreshingIDs.formUnion(remotes)
+                            defer { refreshingIDs.subtract(remotes) }
                             await store.refreshAllFeeds()
                             if store.isConnected || store.kernelMemory > 0 {
                                 store.updateProviders()
@@ -85,14 +72,14 @@ struct SubscriptionsView: View {
                     } label: {
                         Label("全部更新", image: "lucide-refresh-cw")
                     }
-                    .disabled(store.busy || store.isConnected)
+                    .disabled(store.busy || !refreshingIDs.isEmpty)
 
                     Button {
                         openEditor(id: "", source: "", editing: false)
                     } label: {
                         Label("添加订阅", image: "lucide-plus")
                     }
-                    .disabled(store.busy || store.isConnected)
+                    .disabled(store.busy)
                 }
             }
         }
@@ -122,6 +109,7 @@ struct SubscriptionsView: View {
         let count = store.nodeCount(for: id)
         let detail = store.subscriptionDetails[id]
         let isRemote = detail?.isRemote ?? false
+        let isRefreshing = refreshingIDs.contains(id)
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
@@ -140,31 +128,64 @@ struct SubscriptionsView: View {
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
                                 .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
+                            Text("\(count) 节点")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            if let hours = detail?.updateHours, hours > 0 {
+                                Text("每 \(hours)h")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tint)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(.tint.opacity(0.12), in: .rect(cornerRadius: 4))
+                            }
                         }
 
-                        Text("\(count) 个节点" + (detail?.usageText.map { " · \($0)" } ?? ""))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        if let usage = detail?.usageText {
+                            Text(usage)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                     }
                 }
 
                 Spacer()
 
                 if isRemote {
-                    Button("更新") {
-                        Task { await store.refreshFeed(id) }
+                    Button {
+                        Task {
+                            refreshingIDs.insert(id)
+                            defer { refreshingIDs.remove(id) }
+                            await store.refreshFeed(id)
+                        }
+                    } label: {
+                        if isRefreshing {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Text("更新")
+                        }
                     }
-                    .disabled(store.busy || store.isConnected)
+                    .disabled(store.busy || isRefreshing)
                 }
 
                 Menu {
                     Button("编辑订阅") {
                         openEditor(id: id, source: detail?.source ?? "", editing: true)
                     }
-                    .disabled(store.busy || store.isConnected)
+                    .disabled(store.busy)
 
                     if isRemote {
+                        Picker("自动更新", selection: Binding(
+                            get: { detail?.updateHours ?? 0 },
+                            set: { store.setSubscriptionUpdateHours(id, hours: $0) }
+                        )) {
+                            Text("关闭").tag(0)
+                            Text("每 6 小时").tag(6)
+                            Text("每 12 小时").tag(12)
+                            Text("每 24 小时").tag(24)
+                        }
+
                         Button("复制订阅地址") {
                             if let src = detail?.source, !src.isEmpty {
                                 Clipboard.copy(src)
@@ -178,7 +199,7 @@ struct SubscriptionsView: View {
                     Button("删除订阅", role: .destructive) {
                         pendingDelete = id
                     }
-                    .disabled(store.busy || store.isConnected)
+                    .disabled(store.busy)
                 } label: {
                     Image("lucide-ellipsis")
                         .foregroundStyle(.secondary)
@@ -203,18 +224,21 @@ struct SubscriptionsView: View {
                 .font(.title3.weight(.semibold))
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("订阅名称")
+                HStack {
+                    Text("订阅链接或节点内容")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    #if os(macOS)
+                    Button("粘贴") {
+                        if let text = NSPasteboard.general.string(forType: .string) {
+                            feedInput = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        }
+                    }
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                TextField("例如：home", text: $feedName)
-                    .textFieldStyle(.roundedBorder)
-                    .disabled(editingExisting)
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("订阅链接或节点内容")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .buttonStyle(.borderless)
+                    #endif
+                }
                 TextEditor(text: $feedInput)
                     .font(.body.monospaced())
                     .frame(minHeight: 110)
@@ -225,24 +249,45 @@ struct SubscriptionsView: View {
                     )
             }
 
+            VStack(alignment: .leading, spacing: 6) {
+                Text(editingExisting ? "订阅名称" : "订阅名称（可选，留空自动生成）")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextField("仅支持小写字母、数字、- 和 _", text: $feedName)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(editingExisting)
+            }
+
             HStack {
                 Spacer()
                 Button("取消") { showingEditor = false }
                     .keyboardShortcut(.cancelAction)
-                Button(editingExisting ? "保存" : "添加") {
-                    let id = feedName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    let body = feedInput
+                    .disabled(submitting)
+                Button {
+                    let body = feedInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let id = resolvedFeedID(rawName: feedName, input: body)
+                    submitting = true
                     Task {
+                        defer { submitting = false }
                         if await store.addFeed(id: id, input: body) {
                             showingEditor = false
                         }
+                    }
+                } label: {
+                    if submitting {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text(editingExisting ? "保存中…" : "导入中…")
+                        }
+                    } else {
+                        Text(editingExisting ? "保存" : "添加")
                     }
                 }
                 .ditProminentButton()
                 .keyboardShortcut(.defaultAction)
                 .disabled(
-                    store.busy
-                        || feedName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    submitting
+                        || store.busy
                         || feedInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 )
             }
@@ -253,8 +298,46 @@ struct SubscriptionsView: View {
 
     private func openEditor(id: String, source: String, editing: Bool) {
         feedName = id
-        feedInput = source
         editingExisting = editing
+        if !editing && source.isEmpty {
+            #if os(macOS)
+            let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let looksLikeFeed = clip.hasPrefix("https://") || clip.hasPrefix("http://")
+                || clip.hasPrefix("ss://") || clip.hasPrefix("trojan://") || clip.hasPrefix("vless://")
+            feedInput = looksLikeFeed ? clip : ""
+            #else
+            feedInput = ""
+            #endif
+        } else {
+            feedInput = source
+        }
         showingEditor = true
+    }
+
+    private func resolvedFeedID(rawName: String, input: String) -> String {
+        let sanitized = sanitizeID(rawName)
+        if !sanitized.isEmpty { return sanitized }
+        if let url = URL(string: input), let host = url.host {
+            let parts = host.split(separator: ".").map(String.init)
+            let candidate = parts.count >= 2 ? parts[parts.count - 2] : (parts.first ?? "")
+            let base = sanitizeID(candidate)
+            if !base.isEmpty { return uniqueID(base) }
+        }
+        return uniqueID("sub")
+    }
+
+    private func sanitizeID(_ raw: String) -> String {
+        let lower = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let allowed = lower.unicodeScalars.filter {
+            ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" || $0 == "_"
+        }
+        return String(String.UnicodeScalarView(allowed).prefix(64))
+    }
+
+    private func uniqueID(_ base: String) -> String {
+        if !store.subscriptions.contains(base) { return base }
+        var idx = 2
+        while store.subscriptions.contains("\(base)-\(idx)") { idx += 1 }
+        return "\(base)-\(idx)"
     }
 }

@@ -144,6 +144,8 @@ struct SubscriptionDetail: Hashable, Decodable {
     let download: Int64?
     let total: Int64?
     let expire: Int64?
+    let updateHours: Int
+    let updatedAt: Int64
 
     var isRemote: Bool {
         let lower = source.lowercased()

@@ -63,6 +63,10 @@ func read[O any](name string, f func(*app.App) (O, error)) Method {
 func done(err error) (bool, error) { return err == nil, err }
 
 type Feed struct{ ID, Source string }
+type SubscriptionUpdate struct {
+	ID    string
+	Hours int
+}
 type GroupProxy struct {
 	Group, Name string
 	Revision    uint64 `json:"revision"`
@@ -148,8 +152,9 @@ var Methods = []Method{
 	method("SetRoutingMode", func(a *app.App, mode string) (bool, error) { return done(a.SetRoutingMode(routing.Mode(mode))) }),
 	read("FlushDNS", func(a *app.App) (bool, error) { return done(a.FlushDNS()) }),
 	read("UpdateProviders", func(a *app.App) (bool, error) { return done(a.UpdateProviders()) }),
-	read("AutoUpdateHours", func(a *app.App) (int, error) { return a.Subscriptions.AutoUpdateHours(), nil }),
-	method("SetAutoUpdateHours", func(a *app.App, hours int) (bool, error) { return done(a.Subscriptions.SetAutoUpdateHours(hours)) }),
+	method("SetSubscriptionUpdateHours", func(a *app.App, u SubscriptionUpdate) (bool, error) {
+		return done(a.Subscriptions.SetSubscriptionUpdateHours(u.ID, u.Hours))
+	}),
 	read("MixedPort", func(a *app.App) (int, error) { return a.MixedPort(), nil }),
 	method("SetMixedPort", func(a *app.App, port int) (bool, error) { return done(a.SetMixedPort(port)) }),
 	read("AllowLAN", func(a *app.App) (bool, error) { return a.AllowLAN(), nil }),

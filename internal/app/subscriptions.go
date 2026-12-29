@@ -92,7 +92,10 @@ func (a *SubscriptionService) SubscriptionDetails() (map[string]subscription.Det
 	}
 	result := make(map[string]subscription.Detail, len(rows))
 	for id, row := range rows {
-		result[id] = subscription.ParseDetail(row.Source, row.Info)
+		d := subscription.ParseDetail(row.Source, row.Info)
+		d.UpdateHours = row.UpdateHours
+		d.UpdatedAt = row.UpdatedAt
+		result[id] = d
 	}
 	return result, nil
 }

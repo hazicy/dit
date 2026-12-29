@@ -32,7 +32,9 @@ internal sealed record RtDetail(
     [property: JsonPropertyName("Upload")] long? Upload,
     [property: JsonPropertyName("Download")] long? Download,
     [property: JsonPropertyName("Total")] long? Total,
-    [property: JsonPropertyName("Expire")] long? Expire);
+    [property: JsonPropertyName("Expire")] long? Expire,
+    [property: JsonPropertyName("UpdateHours")] int UpdateHours,
+    [property: JsonPropertyName("UpdatedAt")] long UpdatedAt);
 
 internal sealed record RtFeed(
     [property: JsonPropertyName("ID")] string ID,
@@ -178,6 +180,10 @@ internal sealed record RtSetting(
     [property: JsonPropertyName("Key")] string Key,
     [property: JsonPropertyName("Value")] string Value);
 
+internal sealed record RtSubscriptionUpdate(
+    [property: JsonPropertyName("ID")] string ID,
+    [property: JsonPropertyName("Hours")] int Hours);
+
 internal sealed record RtTrafficStats(
     [property: JsonPropertyName("uploadRate")] long UploadRate,
     [property: JsonPropertyName("downloadRate")] long DownloadRate,
@@ -245,8 +251,7 @@ internal static class RuntimeApi
     internal static Task<bool> SetRoutingMode(string value) => DitCore.Call<bool>("SetRoutingMode", value);
     internal static Task<bool> FlushDNS() => DitCore.Call<bool>("FlushDNS");
     internal static Task<bool> UpdateProviders() => DitCore.Call<bool>("UpdateProviders");
-    internal static Task<int> AutoUpdateHours() => DitCore.Call<int>("AutoUpdateHours");
-    internal static Task<bool> SetAutoUpdateHours(int value) => DitCore.Call<bool>("SetAutoUpdateHours", value);
+    internal static Task<bool> SetSubscriptionUpdateHours(RtSubscriptionUpdate value) => DitCore.Call<bool>("SetSubscriptionUpdateHours", value);
     internal static Task<int> MixedPort() => DitCore.Call<int>("MixedPort");
     internal static Task<bool> SetMixedPort(int value) => DitCore.Call<bool>("SetMixedPort", value);
     internal static Task<bool> AllowLAN() => DitCore.Call<bool>("AllowLAN");

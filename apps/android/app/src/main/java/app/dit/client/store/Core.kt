@@ -29,8 +29,9 @@ object Core {
     fun refresh(id: String) { RuntimeApi.refreshFeed(id) }
     fun routingMode(): String = RuntimeApi.routingMode()
     fun setRoutingMode(mode: String) { RuntimeApi.setRoutingMode(mode) }
-    fun autoUpdateHours(): Int = RuntimeApi.autoUpdateHours()
-    fun setAutoUpdateHours(hours: Int) { RuntimeApi.setAutoUpdateHours(hours) }
+    fun setSubscriptionUpdateHours(id: String, hours: Int) {
+        RuntimeApi.setSubscriptionUpdateHours(RtSubscriptionUpdate(id, hours))
+    }
     fun mixedPort(): Int = RuntimeApi.mixedPort()
     fun setMixedPort(port: Int) { RuntimeApi.setMixedPort(port) }
     fun allowLAN(): Boolean = runCatching { RuntimeApi.allowLAN() }.getOrDefault(false)
