@@ -2,10 +2,15 @@ package app.dit.client
 
 import android.app.*
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.VpnService
-import android.os.ParcelFileDescriptor
+import android.os.Binder
+import android.os.Build
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
+import android.os.Parcel
+import android.os.ParcelFileDescriptor
 import app.dit.client.store.Core
 import kotlinx.coroutines.flow.MutableStateFlow
 import mobile.Mobile
@@ -15,8 +20,60 @@ data class Session(val node: Long = 0, val ready: Boolean = false, val error: St
 
 class Tunnel : VpnService() {
     companion object {
+        const val ACTION_CONTROL = "app.dit.client.TUNNEL_CONTROL"
+        const val ACTION_STATE_CHANGED = "app.dit.client.TUNNEL_STATE"
+        const val CODE_INVOKE = IBinder.FIRST_CALL_TRANSACTION
+        const val CODE_STOP = IBinder.FIRST_CALL_TRANSACTION + 1
+        const val CODE_STATE = IBinder.FIRST_CALL_TRANSACTION + 2
+
         val state = MutableStateFlow(Session())
         private val worker = Executors.newSingleThreadExecutor()
+        @Volatile private var activeInstance: Tunnel? = null
+
+        fun requestStop() {
+            activeInstance?.finishSession()
+        }
+    }
+
+    private val controlBinder = object : Binder() {
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            when (code) {
+                CODE_INVOKE -> {
+                    val req = data.readString() ?: ""
+                    val res = Core.invokeRaw(req)
+                    reply?.writeString(res)
+                    return true
+                }
+                CODE_STOP -> {
+                    requestStop()
+                    return true
+                }
+                CODE_STATE -> {
+                    val s = state.value
+                    reply?.writeLong(s.node)
+                    reply?.writeInt(if (s.ready) 1 else 0)
+                    reply?.writeString(s.error)
+                    reply?.writeInt(if (s.stopping) 1 else 0)
+                    return true
+                }
+            }
+            return super.onTransact(code, data, reply, flags)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? =
+        if (intent?.action == ACTION_CONTROL) controlBinder else super.onBind(intent)
+
+    private fun publishState(session: Session) {
+        state.value = session
+        sendBroadcast(
+            Intent(ACTION_STATE_CHANGED)
+                .setPackage(packageName)
+                .putExtra("node", session.node)
+                .putExtra("ready", session.ready)
+                .putExtra("error", session.error)
+                .putExtra("stopping", session.stopping)
+        )
     }
     private var tun: ParcelFileDescriptor? = null
     private val main = Handler(Looper.getMainLooper())
@@ -42,15 +99,20 @@ class Tunnel : VpnService() {
         }
         if (closing || state.value.node != 0L) return START_STICKY
         ownsSession = true
-        state.value = Session(node)
+        activeInstance = this
+        publishState(Session(node))
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("vpn","VPN 连接",NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
-        val stop = PendingIntent.getService(this,1,Intent(this,Tunnel::class.java).setAction("STOP"),PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this,1,Intent(this,Tunnel::class.java).setAction("STOP"),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notice = Notification.Builder(this,"vpn").setSmallIcon(R.drawable.ic_dit)
             .setContentTitle("dit VPN").setContentText("正在建立隧道").setOngoing(true)
             .setContentIntent(open).addAction(Notification.Action.Builder(null,"断开",stop).build())
-        startForeground(10,notice.build())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(10, notice.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+        } else {
+            startForeground(10, notice.build())
+        }
         worker.execute {
             try {
                 if (closing) return@execute
@@ -63,7 +125,7 @@ class Tunnel : VpnService() {
                 tun = device
                 Core.start(device.fd, node)
                 main.post { if (!closing && ownsSession) {
-                    state.value = Session(node,true)
+                    publishState(Session(node, true))
                     manager.notify(10,notice.setContentText("VPN 隧道已建立").build())
                 } }
             } catch (e: Exception) {
@@ -76,23 +138,25 @@ class Tunnel : VpnService() {
     @Synchronized private fun finishSession(message: String? = null) {
         if (closing || !ownsSession) return
         closing = true
-        state.value = state.value.copy(ready = false, stopping = true)
+        publishState(state.value.copy(ready = false, stopping = true))
         worker.execute {
             try { Core.stop() } finally {
                 runCatching { tun?.close() }
                 tun = null
                 main.post {
                     // Android can keep a VpnService bound after stopSelf.
+                    if (activeInstance === this) activeInstance = null
                     ownsSession = false
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
                     closing = false
-                    state.value = Session(error = message)
+                    publishState(Session(error = message))
                 }
             }
         }
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {}
     override fun onRevoke() = finishSession("VPN 授权已撤销")
     override fun onDestroy() {
         finishSession()

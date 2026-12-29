@@ -7,5 +7,8 @@ class Dit : Application() {
     override fun onCreate() {
         super.onCreate()
         Core.open(filesDir.absolutePath)
+        if (!getProcessName().endsWith(":bg")) {
+            TunnelClient.init(this)
+        }
     }
 }

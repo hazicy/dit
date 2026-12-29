@@ -1,5 +1,6 @@
 package app.dit.client.store
 
+import app.dit.client.TunnelClient
 import app.dit.client.model.Connection
 import app.dit.client.model.LogEntry
 import app.dit.client.model.Node
@@ -37,9 +38,12 @@ object Core {
     fun allowLAN(): Boolean = runCatching { RuntimeApi.allowLAN() }.getOrDefault(false)
     fun setAllowLAN(enabled: Boolean) { RuntimeApi.setAllowLAN(enabled) }
     fun kernelMemory(): Long = runCatching { RuntimeApi.memory() }.getOrDefault(0L)
+    fun invokeRaw(raw: String): String = client.invoke(raw)
+
     internal fun call(method: String, params: Any? = null): Any {
         val request = JSONObject().put("method", method).put("params", params)
-        val reply = JSONObject(client.invoke(request.toString()))
+        val raw = TunnelClient.invokeIfActive(request.toString()) ?: client.invoke(request.toString())
+        val reply = JSONObject(raw)
         if (reply.has("error")) {
             if (reply.optBoolean("saved", false)) {
                 throw SubscriptionReloadException("订阅变更已保存，但内核重载失败")

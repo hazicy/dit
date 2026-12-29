@@ -36,7 +36,7 @@ class DitTileService : TileService() {
         super.onClick()
         val session = Tunnel.state.value
         if (session.node != 0L) {
-            startService(Intent(this, Tunnel::class.java).setAction("STOP"))
+            Tunnel.requestStop()
             return
         }
         if (VpnService.prepare(this) != null) {
