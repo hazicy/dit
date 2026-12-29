@@ -213,6 +213,17 @@ struct ProxiesView: View {
                         Image(isExpanded.wrappedValue ? "lucide-chevron-down" : "lucide-chevron-right")
                             .foregroundStyle(.secondary)
                             .frame(width: 14)
+                        if let icon = group.icon, let url = URL(string: icon), !icon.isEmpty {
+                            AsyncImage(url: url) { phase in
+                                if case .success(let image) = phase {
+                                    image
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: 20, height: 20)
+                                        .clipShape(.rect(cornerRadius: 4))
+                                }
+                            }
+                        }
                         Text(group.name)
                             .font(.body.weight(.semibold))
                             .lineLimit(1)
