@@ -214,15 +214,7 @@ struct ProxiesView: View {
                             .foregroundStyle(.secondary)
                             .frame(width: 14)
                         if let icon = group.icon, let url = URL(string: icon), !icon.isEmpty {
-                            AsyncImage(url: url) { phase in
-                                if case .success(let image) = phase {
-                                    image
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(width: 20, height: 20)
-                                        .clipShape(.rect(cornerRadius: 4))
-                                }
-                            }
+                            CachedIconView(url: url)
                         }
                         Text(group.name)
                             .font(.body.weight(.semibold))
@@ -358,5 +350,54 @@ private struct ProxyNodeCard: View {
         .contentShape(.rect(cornerRadius: 8))
         .onTapGesture { onSelect?() }
         .onHover { isHovered = onSelect != nil && $0 }
+    }
+}
+
+#if os(macOS)
+private typealias PlatformImage = NSImage
+#else
+private typealias PlatformImage = UIImage
+#endif
+
+@MainActor
+private enum GroupIconCache {
+    static let shared = NSCache<NSURL, PlatformImage>()
+}
+
+private struct CachedIconView: View {
+    let url: URL
+    @State private var image: PlatformImage?
+
+    init(url: URL) {
+        self.url = url
+        _image = State(initialValue: GroupIconCache.shared.object(forKey: url as NSURL))
+    }
+
+    var body: some View {
+        ZStack {
+            if let image {
+                #if os(macOS)
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                #else
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                #endif
+            }
+        }
+        .frame(width: 20, height: 20)
+        .clipShape(.rect(cornerRadius: 4))
+        .task(id: url) {
+            if let cached = GroupIconCache.shared.object(forKey: url as NSURL) {
+                image = cached
+                return
+            }
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let decoded = PlatformImage(data: data) else { return }
+            GroupIconCache.shared.setObject(decoded, forKey: url as NSURL)
+            image = decoded
+        }
     }
 }
