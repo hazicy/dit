@@ -58,10 +58,6 @@ object Core {
         }
     }.getOrDefault(emptyList())
     fun selectedNode(): Long = RuntimeApi.selectedNode()
-    fun setSelectedNode(id: Long) { RuntimeApi.setSelectedNode(id) }
-    fun selectProxy(name: String) { RuntimeApi.selectProxy(name) }
-    fun selectGroupProxy(group: String, name: String) { RuntimeApi.selectGroupProxy(RtGroupProxy(group, name)) }
-    fun unfixGroupProxy(group: String) { RuntimeApi.unfixGroupProxy(group) }
 
     fun groups(): List<ProxyGroup> = runCatching {
         RuntimeApi.groups().map { g ->

@@ -26,6 +26,24 @@ dit/
 └── scripts/            # Build & test scripts
 ```
 
+## Profiles
+
+Choose **订阅 → 生效配置档案** to activate a profile. Importing a subscription
+creates a default profile with its own stable ID, independent of the source.
+A Clash YAML profile uses its own groups, rules and configuration; a standalone
+node subscription uses only that subscription's nodes. Native clients read a
+typed profile snapshot and tag selection requests with its revision. The previous automatic
+selection behavior remains available as **自动（兼容）** and is the default for
+existing installations. Selected profiles and their node/group choices survive
+restarts. Offline switches validate the prepared configuration; a live switch
+only commits the active profile and new revision after successful kernel reload.
+A failed switch keeps the previous selection. HTTP proxy- and rule-provider
+caches are namespaced by profile ID; existing local file providers are left intact.
+Switch away from an active profile before deleting its subscription. Inactive
+subscription updates do not reload the selected profile. Device-wide runtime
+overrides, listener and VPN settings remain shared; this does not duplicate them
+per profile.
+
 ## Runtime management
 
 Open **设置 → 运行时管理** while the kernel is running. Windows uses the C ABI, Android uses gomobile, and Apple routes commands to the active Network Extension when the VPN is connected.

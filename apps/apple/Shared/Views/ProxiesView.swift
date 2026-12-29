@@ -47,8 +47,8 @@ struct ProxiesView: View {
     private var filteredStandaloneNodes: [Node] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         var list = query.isEmpty
-            ? store.nodes
-            : store.nodes.filter {
+            ? store.activeNodes
+            : store.activeNodes.filter {
                 $0.name.lowercased().contains(query) || $0.protocolName.lowercased().contains(query)
             }
         switch sortMode {
@@ -87,7 +87,7 @@ struct ProxiesView: View {
                         .padding(20)
                     }
                 }
-            } else if !store.nodes.isEmpty {
+            } else if !store.activeNodes.isEmpty {
                 if filteredStandaloneNodes.isEmpty {
                     searchEmptyState
                 } else {
@@ -127,7 +127,7 @@ struct ProxiesView: View {
         .sheet(isPresented: $showDetails) { HealthSheetView(store: store) }
         .toolbar {
             ToolbarItem { Button("节点健康") { showDetails = true } }
-            if !store.groups.isEmpty || !store.nodes.isEmpty {
+            if !store.groups.isEmpty || !store.activeNodes.isEmpty {
                 ToolbarItemGroup {
                     Button {
                         sortMode = sortMode.next

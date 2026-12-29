@@ -67,7 +67,18 @@ type SubscriptionUpdate struct {
 	ID    string
 	Hours int
 }
-type GroupProxy struct{ Group, Name string }
+type GroupProxy struct {
+	Group, Name string
+	Revision    uint64 `json:"revision"`
+}
+type ProfileGroup struct {
+	Group    string
+	Revision uint64
+}
+type ProfileNode struct {
+	Node     int64
+	Revision uint64
+}
 type Setting struct{ Key, Value string }
 type LogEntry struct {
 	Time    string `json:"time"`
@@ -76,6 +87,8 @@ type LogEntry struct {
 }
 
 var Methods = []Method{
+	read("Profiles", func(a *app.App) (model.ProfileState, error) { return a.Profiles.State() }),
+	method("SelectProfile", func(a *app.App, id string) (bool, error) { return done(a.SelectProfile(id)) }),
 	read("Inspect", func(a *app.App) (model.Runtime, error) { return a.Settings.Inspect() }),
 	method("Apply", (*app.App).ApplySettings),
 	read("Health", func(a *app.App) ([]model.Health, error) { return a.Runtime.Health() }),
@@ -108,15 +121,20 @@ var Methods = []Method{
 	method("ConnectNode", func(a *app.App, node int64) (bool, error) { return done(a.Connect(node, kernel.StartOptions{})) }),
 	read("ConnectAll", func(a *app.App) (bool, error) { return done(a.ConnectAll(kernel.StartOptions{})) }),
 	read("Groups", func(a *app.App) ([]model.ProxyGroup, error) { return a.Proxies.Groups() }),
-	method("SelectGroupProxy", func(a *app.App, gp GroupProxy) (bool, error) { return done(a.Proxies.SelectGroupProxy(gp.Group, gp.Name)) }),
-	method("UnfixGroupProxy", func(a *app.App, group string) (bool, error) { return done(a.Proxies.UnfixGroupProxy(group)) }),
-	method("SelectProxy", func(a *app.App, name string) (bool, error) { return done(a.Proxies.SelectProxy(name)) }),
+	method("SelectGroupProxy", func(a *app.App, gp GroupProxy) (bool, error) {
+		return done(a.Proxies.SelectGroupProxyScoped(gp.Group, gp.Name, &gp.Revision))
+	}),
+	method("UnfixGroupProxy", func(a *app.App, v ProfileGroup) (bool, error) {
+		return done(a.Proxies.UnfixGroupProxyScoped(v.Group, &v.Revision))
+	}),
 	read("TestAllDelays", func(a *app.App) (map[string]int64, error) { return a.Proxies.TestAllDelays(context.Background()) }),
 	method("TestProxyDelay", func(a *app.App, name string) (int64, error) { return a.Proxies.TestProxyDelay(name) }),
 	method("TestGroupDelay", func(a *app.App, group string) (map[string]int64, error) { return a.Proxies.TestGroupDelay(group) }),
 	method("TestDelay", func(a *app.App, node int64) (int64, error) { return a.Proxies.TestDelay(context.Background(), node) }),
 	read("SelectedNode", func(a *app.App) (int64, error) { return a.Proxies.SelectedNode(), nil }),
-	method("SetSelectedNode", func(a *app.App, node int64) (bool, error) { return done(a.Proxies.SetSelectedNode(node)) }),
+	method("SetSelectedNode", func(a *app.App, v ProfileNode) (bool, error) {
+		return done(a.Proxies.SetSelectedNodeScoped(v.Node, &v.Revision))
+	}),
 	read("Connections", func(a *app.App) ([]model.Connection, error) { return a.Monitor.Connections() }),
 	method("CloseConnection", func(a *app.App, id string) (bool, error) { return done(a.Monitor.CloseConnection(id)) }),
 	read("CloseAllConnections", func(a *app.App) (bool, error) { return done(a.Monitor.CloseAllConnections()) }),

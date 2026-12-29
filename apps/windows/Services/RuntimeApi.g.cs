@@ -42,7 +42,8 @@ internal sealed record RtFeed(
 
 internal sealed record RtGroupProxy(
     [property: JsonPropertyName("Group")] string Group,
-    [property: JsonPropertyName("Name")] string Name);
+    [property: JsonPropertyName("Name")] string Name,
+    [property: JsonPropertyName("revision")] ulong Revision);
 
 internal sealed record RtHealth(
     [property: JsonPropertyName("Name")] string Name,
@@ -81,6 +82,25 @@ internal sealed record RtOverrides(
 internal sealed record RtProbe(
     [property: JsonPropertyName("At")] long At,
     [property: JsonPropertyName("Delay")] int Delay);
+
+internal sealed record RtProfile(
+    [property: JsonPropertyName("id")] string ID,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("subscription")] string Subscription);
+
+internal sealed record RtProfileGroup(
+    [property: JsonPropertyName("Group")] string Group,
+    [property: JsonPropertyName("Revision")] ulong Revision);
+
+internal sealed record RtProfileNode(
+    [property: JsonPropertyName("Node")] long Node,
+    [property: JsonPropertyName("Revision")] ulong Revision);
+
+internal sealed record RtProfileState(
+    [property: JsonPropertyName("activeId")] string ActiveID,
+    [property: JsonPropertyName("activeSubscription")] string ActiveSubscription,
+    [property: JsonPropertyName("revision")] ulong Revision,
+    [property: JsonPropertyName("profiles")] RtProfile[] Profiles);
 
 internal sealed record RtProvider(
     [property: JsonPropertyName("updatedAt")] string? UpdatedAt,
@@ -179,6 +199,8 @@ internal sealed record RtUsage(
 
 internal static class RuntimeApi
 {
+    internal static Task<RtProfileState> Profiles() => DitCore.Call<RtProfileState>("Profiles");
+    internal static Task<bool> SelectProfile(string value) => DitCore.Call<bool>("SelectProfile", value);
     internal static Task<RtRuntime> Inspect() => DitCore.Call<RtRuntime>("Inspect");
     internal static Task<RtRuntime> Apply(RtOverrides value) => DitCore.Call<RtRuntime>("Apply", value);
     internal static Task<RtHealth[]> Health() => DitCore.Call<RtHealth[]>("Health");
@@ -212,14 +234,13 @@ internal static class RuntimeApi
     internal static Task<bool> ConnectAll() => DitCore.Call<bool>("ConnectAll");
     internal static Task<RtProxyGroup[]> Groups() => DitCore.Call<RtProxyGroup[]>("Groups");
     internal static Task<bool> SelectGroupProxy(RtGroupProxy value) => DitCore.Call<bool>("SelectGroupProxy", value);
-    internal static Task<bool> UnfixGroupProxy(string value) => DitCore.Call<bool>("UnfixGroupProxy", value);
-    internal static Task<bool> SelectProxy(string value) => DitCore.Call<bool>("SelectProxy", value);
+    internal static Task<bool> UnfixGroupProxy(RtProfileGroup value) => DitCore.Call<bool>("UnfixGroupProxy", value);
     internal static Task<Dictionary<string, long>> TestAllDelays() => DitCore.Call<Dictionary<string, long>>("TestAllDelays");
     internal static Task<long> TestProxyDelay(string value) => DitCore.Call<long>("TestProxyDelay", value);
     internal static Task<Dictionary<string, long>> TestGroupDelay(string value) => DitCore.Call<Dictionary<string, long>>("TestGroupDelay", value);
     internal static Task<long> TestDelay(long value) => DitCore.Call<long>("TestDelay", value);
     internal static Task<long> SelectedNode() => DitCore.Call<long>("SelectedNode");
-    internal static Task<bool> SetSelectedNode(long value) => DitCore.Call<bool>("SetSelectedNode", value);
+    internal static Task<bool> SetSelectedNode(RtProfileNode value) => DitCore.Call<bool>("SetSelectedNode", value);
     internal static Task<RtConnection[]> Connections() => DitCore.Call<RtConnection[]>("Connections");
     internal static Task<bool> CloseConnection(string value) => DitCore.Call<bool>("CloseConnection", value);
     internal static Task<bool> CloseAllConnections() => DitCore.Call<bool>("CloseAllConnections");

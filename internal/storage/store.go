@@ -39,7 +39,12 @@ func Open(root string) (*Store, error) {
 	}
 	_, _ = db.Exec("ALTER TABLE subscriptions ADD COLUMN update_hours INTEGER NOT NULL DEFAULT 0")
 	_, _ = db.Exec("ALTER TABLE subscriptions ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
-	return &Store{db: db}, nil
+	store := &Store{db: db}
+	if err := store.initProfiles(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return store, nil
 }
 
 func (s *Store) Close() error {
@@ -121,6 +126,9 @@ func (s *Store) ReplaceWithInfo(id, source string, nodes []model.Node, info, yam
 	if err != nil {
 		return 0, err
 	}
+	if err = ensureDefaultProfile(tx, id); err != nil {
+		return 0, err
+	}
 	if _, err = tx.Exec("DELETE FROM nodes WHERE subscription=?", id); err != nil {
 		return 0, err
 	}
@@ -160,6 +168,11 @@ func (s *Store) RemoveSubscription(id string) error {
 		return err
 	}
 	defer tx.Rollback()
+	// Remove scoped state before the FK cascades the profile rows.
+	if _, err := tx.Exec(`DELETE FROM settings WHERE EXISTS (SELECT 1 FROM profiles p WHERE p.subscription_id=? AND
+		(settings.key='profile-node:'||lower(hex(p.id)) OR settings.key LIKE 'profile-group:'||lower(hex(p.id))||':%'))`, id); err != nil {
+		return err
+	}
 	r, err := tx.Exec("DELETE FROM subscriptions WHERE id=?", id)
 	if err != nil {
 		return err

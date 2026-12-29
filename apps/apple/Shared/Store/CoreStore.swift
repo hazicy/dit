@@ -15,6 +15,13 @@ final class CoreStore {
 
     var selectedTab: NavTab = .dashboard
     var nodes: [Node] = []
+    private(set) var profileState = RtProfileState(activeID: "", activeSubscription: "", revision: 0, profiles: [])
+    var activeProfile: String { profileState.activeID }
+    var profiles: [RtProfile] { profileState.profiles }
+    var activeNodes: [Node] {
+        activeProfile.isEmpty ? nodes : nodes.filter { $0.subscription == profileState.activeSubscription }
+    }
+    @ObservationIgnored private var applyingProfileSnapshot = false
     var groups: [ProxyGroup] = []
     var connections: [Connection] = []
     var subscriptionDetails: [String: SubscriptionDetail] = [:]
@@ -23,8 +30,9 @@ final class CoreStore {
     var kernelMemory: Int64 = 0
     var selectedNodeID: Int64? {
         didSet {
-            if let id = selectedNodeID {
-                Task { _ = try? await apiSetSelectedNode(id) }
+            if !applyingProfileSnapshot, !busy, let id = selectedNodeID {
+                let revision = profileState.revision
+                Task { _ = try? await apiSetSelectedNode(RtProfileNode(node: id, revision: revision)) }
             }
         }
     }
@@ -79,10 +87,10 @@ final class CoreStore {
         if isConnected {
             return "已运行 \(traffic.duration) · 累计 \(traffic.totalTraffic)"
         }
-        if nodes.isEmpty {
+        if activeNodes.isEmpty {
             return "请先在「订阅」页添加订阅"
         }
-        return "共 \(nodes.count) 个节点 · \(routingMode.title)模式"
+        return "共 \(activeNodes.count) 个节点 · \(routingMode.title)模式"
     }
 
     var subscriptions: [String] {
@@ -94,7 +102,7 @@ final class CoreStore {
     }
 
     func node(named name: String) -> Node? {
-        nodes.first { $0.name == name }
+        activeNodes.first { $0.name == name }
     }
 
     func delay(forProxy name: String, in group: ProxyGroup) -> Int64? {
@@ -128,9 +136,6 @@ final class CoreStore {
             #if os(macOS)
             launchAtLogin = SMAppService.mainApp.status == .enabled
             #endif
-            if let saved = try? await apiSelectedNode(), saved > 0 {
-                selectedNodeID = saved
-            }
             try await reloadNodes()
             try? await loadTunnelManager()
             #if os(macOS)
@@ -149,11 +154,24 @@ final class CoreStore {
     func reloadNodes() async throws {
         let list = try await apiNodes()
         nodes = list.map { Node(id: $0.id, name: $0.name, subscription: $0.subscription, protocolName: $0.protocolName) }
-        if selectedNodeID == nil || !nodes.contains(where: { $0.id == selectedNodeID }) {
-            selectedNodeID = nodes.first?.id
-        }
+        let profile = try await apiProfiles()
+        if profile.revision != profileState.revision { delays.removeAll() }
+        profileState = profile
+        let selected = try await apiSelectedNode()
+        applyingProfileSnapshot = true
+        selectedNodeID = activeNodes.contains(where: { $0.id == selected }) ? selected : activeNodes.first?.id
+        applyingProfileSnapshot = false
         reloadGroups()
         reloadSubscriptionDetails()
+    }
+
+    func selectProfile(_ id: String) async {
+        guard !busy, id != activeProfile else { return }
+        await perform {
+            _ = try await self.apiSelectProfile(id)
+            try await self.reloadNodes()
+            self.showToast(id.isEmpty ? "已切换为自动配置" : "已启用档案「\(self.profiles.first { $0.id == id }?.name ?? id)」")
+        }
     }
 
     func reloadSubscriptionDetails() {
@@ -183,8 +201,9 @@ final class CoreStore {
     }
 
     func reloadGroups() {
+        let revision = profileState.revision
         Task {
-            if let decoded = try? await apiGroups() {
+            if let decoded = try? await apiGroups(), revision == profileState.revision {
                 groups = decoded.map {
                     ProxyGroup(
                         name: $0.name,
@@ -237,9 +256,12 @@ final class CoreStore {
     }
 
     func selectGroupProxy(_ group: String, name: String) {
+        guard !busy else { return }
+        let revision = profileState.revision
         Task {
             do {
-                _ = try await apiSelectGroupProxy(RtGroupProxy(group: group, name: name))
+                _ = try await apiSelectGroupProxy(RtGroupProxy(group: group, name: name, revision: revision))
+                guard !busy, revision == profileState.revision else { return }
                 reloadGroups()
                 showToast("已切换 \(group) → \(name)")
             } catch {
@@ -249,9 +271,12 @@ final class CoreStore {
     }
 
     func unfixGroupProxy(_ group: String) {
+        guard !busy else { return }
+        let revision = profileState.revision
         Task {
             do {
-                _ = try await apiUnfixGroupProxy(group)
+                _ = try await apiUnfixGroupProxy(RtProfileGroup(group: group, revision: revision))
+                guard !busy, revision == profileState.revision else { return }
                 reloadGroups()
                 showToast("已恢复 \(group) 自动选择")
             } catch {
@@ -347,26 +372,31 @@ final class CoreStore {
     }
 
     func testAllDelays() async {
-        guard !isTestingAll else { return }
+        guard !busy, !isTestingAll else { return }
+        let revision = profileState.revision
         isTestingAll = true
         defer { isTestingAll = false }
         if let raw = try? await apiTestAllDelays() {
+            guard !busy, revision == profileState.revision else { return }
             var next = delays
             for (k, v) in raw {
                 if let id = Int64(k) { next[id] = v }
             }
             delays = next
         }
+        guard !busy, revision == profileState.revision else { return }
         reloadGroups()
         showToast("全部节点测速完成")
     }
 
     func testGroupDelays(_ group: ProxyGroup) async {
-        guard !testingGroups.contains(group.name) else { return }
+        guard !busy, !testingGroups.contains(group.name) else { return }
+        let revision = profileState.revision
         testingGroups.insert(group.name)
         defer { testingGroups.remove(group.name) }
 
         if let raw = try? await apiTestGroupDelay(group.name) {
+            guard !busy, revision == profileState.revision else { return }
             var next = delays
             for (name, v) in raw {
                 if let id = node(named: name)?.id { next[id] = v }
@@ -377,7 +407,10 @@ final class CoreStore {
     }
 
     func testDelay(for nodeID: Int64) async {
+        guard !busy else { return }
+        let revision = profileState.revision
         let ms = (try? await apiTestDelay(nodeID)) ?? -1
+        guard !busy, revision == profileState.revision else { return }
         delays[nodeID] = ms
     }
 

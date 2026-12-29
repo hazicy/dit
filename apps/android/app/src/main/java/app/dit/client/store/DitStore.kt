@@ -24,6 +24,10 @@ class DitStore(
 ) {
     var nodes by mutableStateOf(emptyList<Node>())
         private set
+    private var profileState by mutableStateOf(RtProfileState("", "", 0L, emptyList()))
+    val activeProfile: String get() = profileState.activeID
+    val profiles: List<Pair<String, String>> get() = profileState.profiles.map { it.id to it.name }
+    val activeNodes: List<Node> get() = if (activeProfile.isEmpty()) nodes else nodes.filter { it.feed == profileState.activeSubscription }
     var groups by mutableStateOf(emptyList<ProxyGroup>())
         private set
     var connections by mutableStateOf(emptyList<Connection>())
@@ -65,12 +69,16 @@ class DitStore(
                     action()
                     Triple(Core.nodes(), Core.groups(), Core.subscriptionDetails())
                 }
+                val (profile, selected) = withContext(Dispatchers.IO) {
+                    RuntimeApi.profiles() to Core.selectedNode()
+                }
+                if (profileState.revision != profile.revision) delays.clear()
+                profileState = profile
                 nodes = loadedNodes
                 groups = loadedGroups
                 subscriptionDetails = loadedDetails
-                if (nodes.none { it.id == selectedNodeId }) {
-                    setSelectedNode(nodes.firstOrNull()?.id ?: 0L)
-                }
+                selectedNodeId = selected.takeIf { id -> activeNodes.any { it.id == id } }
+                    ?: activeNodes.firstOrNull()?.id ?: 0L
                 onDone()
             } catch (e: Exception) {
                 errorMessage = e.message ?: "操作失败"
@@ -80,10 +88,21 @@ class DitStore(
         }
     }
 
+    fun selectProfile(id: String) {
+        if (busy || id == activeProfile) return
+        reload(
+            action = { RuntimeApi.selectProfile(id) },
+            onDone = { onToast(if (id.isEmpty()) "已切换为自动配置" else "已启用档案「${profiles.firstOrNull { it.first == id }?.second ?: id}」") }
+        )
+    }
+
     fun setSelectedNode(id: Long) {
-        selectedNodeId = id
-        if (id > 0L) {
-            scope.launch(Dispatchers.IO) { Core.setSelectedNode(id) }
+        if (busy || activeNodes.none { it.id == id }) return
+        val revision = profileState.revision
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { RuntimeApi.setSelectedNode(RtProfileNode(id, revision)) } }
+                .onSuccess { if (!busy && revision == profileState.revision) selectedNodeId = id }
+                .onFailure { if (revision == profileState.revision) errorMessage = it.message ?: "节点选择失败" }
         }
     }
 
@@ -131,34 +150,40 @@ class DitStore(
     }
 
     fun selectGroupProxy(group: String, proxy: String) {
+        if (busy) return
+        val revision = profileState.revision
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    Core.selectGroupProxy(group, proxy)
+                    RuntimeApi.selectGroupProxy(RtGroupProxy(group, proxy, revision))
                     Core.groups()
                 }
             }.onSuccess { updated ->
+                if (busy || revision != profileState.revision) return@onSuccess
                 groups = updated
-                nodes.find { it.name == proxy }?.let { setSelectedNode(it.id) }
+                activeNodes.find { it.name == proxy }?.let { setSelectedNode(it.id) }
                 onToast("已切换 $group → $proxy")
             }.onFailure {
-                errorMessage = it.message ?: "切换节点失败"
+                if (!busy && revision == profileState.revision) errorMessage = it.message ?: "切换节点失败"
             }
         }
     }
 
     fun unfixGroupProxy(group: String) {
+        if (busy) return
+        val revision = profileState.revision
         scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    Core.unfixGroupProxy(group)
+                    RuntimeApi.unfixGroupProxy(RtProfileGroup(group, revision))
                     Core.groups()
                 }
             }.onSuccess { updated ->
+                if (busy || revision != profileState.revision) return@onSuccess
                 groups = updated
                 onToast("已恢复 $group 自动选择")
             }.onFailure {
-                errorMessage = it.message ?: "恢复自动失败"
+                if (!busy && revision == profileState.revision) errorMessage = it.message ?: "恢复自动失败"
             }
         }
     }
@@ -249,13 +274,15 @@ class DitStore(
     }
 
     fun testAllDelays() {
-        if (isTestingAll) return
+        if (busy || isTestingAll) return
+        val revision = profileState.revision
         isTestingAll = true
         scope.launch {
             try {
                 val (res, updatedGroups) = withContext(Dispatchers.IO) {
                     Core.testAllDelays() to Core.groups()
                 }
+                if (busy || revision != profileState.revision) return@launch
                 delays.putAll(res)
                 groups = updatedGroups
                 onToast("全部节点测速完成")
@@ -266,14 +293,16 @@ class DitStore(
     }
 
     fun testGroupDelays(group: ProxyGroup) {
-        if (testingGroups.contains(group.name)) return
+        if (busy || testingGroups.contains(group.name)) return
+        val revision = profileState.revision
         testingGroups = testingGroups + group.name
         scope.launch {
             try {
                 val (res, updatedGroups) = withContext(Dispatchers.IO) {
                     Core.testGroupDelays(group.name) to Core.groups()
                 }
-                val byName = nodes.associateBy { it.name }
+                if (busy || revision != profileState.revision) return@launch
+                val byName = activeNodes.associateBy { it.name }
                 res.forEach { (name, ms) ->
                     byName[name]?.let { delays[it.id] = ms }
                 }
@@ -285,8 +314,11 @@ class DitStore(
     }
 
     fun testNodeDelay(id: Long) {
+        if (busy) return
+        val revision = profileState.revision
         scope.launch {
-            delays[id] = withContext(Dispatchers.IO) { Core.testDelay(id) }
+            val delay = withContext(Dispatchers.IO) { Core.testDelay(id) }
+            if (!busy && revision == profileState.revision) delays[id] = delay
         }
     }
 

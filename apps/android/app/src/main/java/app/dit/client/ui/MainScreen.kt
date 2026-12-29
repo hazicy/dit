@@ -112,7 +112,7 @@ fun MainScreen() {
     BackHandler(!showingLogs && !showingRules && currentTab != NavTab.Dashboard) { currentTab = NavTab.Dashboard }
 
     fun startVpn() {
-        val targetNode = store.selectedNodeId.takeIf { it > 0L } ?: store.nodes.firstOrNull()?.id ?: 0L
+        val targetNode = store.selectedNodeId.takeIf { it > 0L } ?: store.activeNodes.firstOrNull()?.id ?: 0L
         if (targetNode > 0L) {
             context.startForegroundService(Intent(context, Tunnel::class.java).putExtra("node", targetNode))
         }
@@ -180,12 +180,12 @@ fun MainScreen() {
                     session = session,
                     traffic = store.traffic,
                     routingMode = store.routingMode,
-                    nodeCount = store.nodes.size,
+                    nodeCount = store.activeNodes.size,
                     busy = store.busy,
                     onToggleConnection = {
                         when {
                             active -> context.startService(Intent(context, Tunnel::class.java).setAction("STOP"))
-                            store.nodes.isEmpty() -> currentTab = NavTab.Subscriptions
+                            store.activeNodes.isEmpty() -> currentTab = NavTab.Subscriptions
                             Build.VERSION.SDK_INT >= 33 -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             else -> prepareVpn()
                         }
@@ -195,7 +195,7 @@ fun MainScreen() {
 
                 NavTab.Proxies -> ProxiesScreen(
                     groups = store.groups,
-                    nodes = store.nodes,
+                    nodes = store.activeNodes,
                     delays = store.delays,
                     testingGroups = store.testingGroups,
                     isTestingAll = store.isTestingAll,
@@ -218,6 +218,9 @@ fun MainScreen() {
                 NavTab.Subscriptions -> SubscriptionsScreen(
                     nodes = store.nodes,
                     details = store.subscriptionDetails,
+                    activeProfile = store.activeProfile,
+                    profiles = store.profiles,
+                    onSelectProfile = store::selectProfile,
                     active = active,
                     busy = store.busy,
                     onSaveFeed = store::addOrUpdateFeed,

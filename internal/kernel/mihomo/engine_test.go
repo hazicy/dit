@@ -128,3 +128,32 @@ func TestOverlayInheritsProfileAndProtectsVPN(t *testing.T) {
 		}
 	}
 }
+
+func TestProfileProviderCachePaths(t *testing.T) {
+	raw := "proxy-providers:\n  remote: {type: http, url: 'https://example.invalid/p', path: './shared.yaml'}\n  file: {type: file, path: './local.yaml'}\nrule-providers:\n  remote: {type: http, url: 'https://example.invalid/r', path: './shared.yaml', behavior: domain}\n"
+	pathFor := func(profile, kind, name string) string {
+		t.Helper()
+		cfg, err := InjectRuntime(raw, routing.Default(), kernel.StartOptions{ProfileID: profile})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]any
+		if err := yaml.Unmarshal([]byte(cfg), &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc[kind].(map[string]any)[name].(map[string]any)["path"].(string)
+	}
+	for _, kind := range []string{"proxy-providers", "rule-providers"} {
+		a := pathFor("p-one", kind, "remote")
+		b := pathFor("p-two", kind, "remote")
+		if a == b || a != pathFor("p-one", kind, "remote") || !strings.HasPrefix(a, "profiles/p-one/") {
+			t.Fatalf("not isolated and stable: %s %s", a, b)
+		}
+	}
+	if pathFor("p-one", "proxy-providers", "file") != "./local.yaml" {
+		t.Fatal("local provider path changed")
+	}
+	if pathFor("", "proxy-providers", "remote") != "./shared.yaml" {
+		t.Fatal("automatic mode changed")
+	}
+}

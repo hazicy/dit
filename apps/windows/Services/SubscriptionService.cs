@@ -9,6 +9,8 @@ internal enum FeedAction { List, Refresh, RefreshAll, Remove, Import, Subscribe 
 
 internal sealed class SubscriptionService
 {
+    public RtProfileState ProfileState { get; private set; } = new("", "", 0, Array.Empty<RtProfile>());
+    public string ActiveProfile => ProfileState.ActiveID;
     public Node[] Nodes { get; private set; } = Array.Empty<Node>();
     public Dictionary<string, SubscriptionDetail> Details { get; private set; } = new();
     private readonly Dictionary<string, string> updated = new();
@@ -59,8 +61,16 @@ internal sealed class SubscriptionService
         DitCore.SetSetting($"sub_updated:{id}", stamp);
     }
 
+    public async Task SelectProfile(string id)
+    {
+        await RuntimeApi.SelectProfile(id);
+        ProfileState = await RuntimeApi.Profiles();
+        Changed?.Invoke();
+    }
+
     public async Task RefreshDetails()
     {
+        ProfileState = await RuntimeApi.Profiles();
         Details = (await RuntimeApi.Details()).ToDictionary(p => p.Key, p =>
             new SubscriptionDetail(p.Value.Source, p.Value.Upload, p.Value.Download, p.Value.Total, p.Value.Expire));
         Changed?.Invoke();

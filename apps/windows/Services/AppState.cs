@@ -213,9 +213,12 @@ internal sealed class AppState
 
     public async Task SelectGroupProxy(string group, string member)
     {
+        if (Busy || closed) return;
+        var revision = Subscriptions.ProfileState.Revision;
         try
         {
-            await DitCore.SelectGroupProxy(group, member);
+            await DitCore.SelectGroupProxy(group, member, revision);
+            if (Busy || revision != Subscriptions.ProfileState.Revision) return;
             await RefreshGroups();
             Toast($"已切换至 {member}");
         }
@@ -224,9 +227,12 @@ internal sealed class AppState
 
     public async Task UnfixGroupProxy(string group)
     {
+        if (Busy || closed) return;
+        var revision = Subscriptions.ProfileState.Revision;
         try
         {
-            await DitCore.UnfixGroupProxy(group);
+            await DitCore.UnfixGroupProxy(group, revision);
+            if (Busy || revision != Subscriptions.ProfileState.Revision) return;
             await RefreshGroups();
             Toast($"已恢复 {group} 自动选择");
         }
@@ -350,11 +356,32 @@ internal sealed class AppState
         }
     }
 
+    public async Task SelectProfile(string id)
+    {
+        if (Busy || SwitchingMode || closed || id == Subscriptions.ActiveProfile) return;
+        Busy = true;
+        NotifyState();
+        try
+        {
+            await Subscriptions.SelectProfile(id);
+            DelayTests.Reset();
+            await RefreshGroups();
+            Toast(id.Length == 0 ? "已切换为自动配置" : $"已启用档案「{Subscriptions.ProfileState.Profiles.FirstOrDefault(p => p.ID == id)?.Name ?? id}」");
+        }
+        catch (Exception e) { EmitError(e.Message); }
+        finally
+        {
+            Busy = false;
+            NotifyState();
+        }
+    }
+
     private async Task RefreshGroups()
     {
         var snapshot = Nodes;
+        var revision = Subscriptions.ProfileState.Revision;
         var groups = await DitCore.Groups();
-        if (closed || snapshot != Nodes) return;
+        if (closed || snapshot != Nodes || revision != Subscriptions.ProfileState.Revision) return;
         Groups = groups;
         DelayTests.Seed(groups);
         NotifyGroups();

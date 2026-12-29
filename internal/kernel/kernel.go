@@ -12,6 +12,7 @@ type StartOptions struct {
 	AllowLAN   bool
 	MixedPort  int
 	TunFD      int32
+	ProfileID  string // empty preserves automatic mode; explicit profiles isolate caches
 }
 
 type Kernel interface {
@@ -25,6 +26,7 @@ type Kernel interface {
 }
 
 type Compiler interface {
+	Validate(string, StartOptions) error
 	Compile(node model.Node, route routing.Config, opts StartOptions) (string, error)
 	CompileAll(nodes []model.Node, route routing.Config, opts StartOptions) (string, error)
 	InjectRuntime(rawConfig string, route routing.Config, opts StartOptions) (string, error)

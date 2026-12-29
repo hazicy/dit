@@ -90,11 +90,13 @@ internal data class RtFeed(
 
 internal data class RtGroupProxy(
     val group: String,
-    val name: String
+    val name: String,
+    val revision: Long
 ) {
     fun json() = JSONObject().apply {
         put("Group", group)
         put("Name", name)
+        put("revision", revision)
     }
 }
 
@@ -192,6 +194,56 @@ internal data class RtProbe(
         fun decode(o: JSONObject) = RtProbe(
             at = (o.get("At") as Number).toLong(),
             delay = (o.get("Delay") as Number).toInt()
+        )
+    }
+}
+
+internal data class RtProfile(
+    val id: String,
+    val name: String,
+    val subscription: String
+) {
+    companion object {
+        fun decode(o: JSONObject) = RtProfile(
+            id = o.get("id") as String,
+            name = o.get("name") as String,
+            subscription = o.get("subscription") as String
+        )
+    }
+}
+
+internal data class RtProfileGroup(
+    val group: String,
+    val revision: Long
+) {
+    fun json() = JSONObject().apply {
+        put("Group", group)
+        put("Revision", revision)
+    }
+}
+
+internal data class RtProfileNode(
+    val node: Long,
+    val revision: Long
+) {
+    fun json() = JSONObject().apply {
+        put("Node", node)
+        put("Revision", revision)
+    }
+}
+
+internal data class RtProfileState(
+    val activeID: String,
+    val activeSubscription: String,
+    val revision: Long,
+    val profiles: List<RtProfile>
+) {
+    companion object {
+        fun decode(o: JSONObject) = RtProfileState(
+            activeID = o.get("activeId") as String,
+            activeSubscription = o.get("activeSubscription") as String,
+            revision = (o.get("revision") as Number).toLong(),
+            profiles = (o.get("profiles") as JSONArray).let { arr -> List(arr.length()) { i -> RtProfile.decode(arr.get(i) as JSONObject) } }
         )
     }
 }
@@ -427,6 +479,8 @@ internal data class RtUsage(
 }
 
 internal object RuntimeApi {
+    fun profiles(): RtProfileState = RtProfileState.decode(Core.call("Profiles") as JSONObject)
+    fun selectProfile(value: String): Boolean = Core.call("SelectProfile", value) as Boolean
     fun inspect(): RtRuntime = RtRuntime.decode(Core.call("Inspect") as JSONObject)
     fun apply(value: RtOverrides): RtRuntime = RtRuntime.decode(Core.call("Apply", value.json()) as JSONObject)
     fun health(): List<RtHealth> = (Core.call("Health") as JSONArray).let { arr -> List(arr.length()) { i -> RtHealth.decode(arr.get(i) as JSONObject) } }
@@ -460,14 +514,13 @@ internal object RuntimeApi {
     fun connectAll(): Boolean = Core.call("ConnectAll") as Boolean
     fun groups(): List<RtProxyGroup> = (Core.call("Groups") as JSONArray).let { arr -> List(arr.length()) { i -> RtProxyGroup.decode(arr.get(i) as JSONObject) } }
     fun selectGroupProxy(value: RtGroupProxy): Boolean = Core.call("SelectGroupProxy", value.json()) as Boolean
-    fun unfixGroupProxy(value: String): Boolean = Core.call("UnfixGroupProxy", value) as Boolean
-    fun selectProxy(value: String): Boolean = Core.call("SelectProxy", value) as Boolean
+    fun unfixGroupProxy(value: RtProfileGroup): Boolean = Core.call("UnfixGroupProxy", value.json()) as Boolean
     fun testAllDelays(): Map<String, Long> = (Core.call("TestAllDelays") as JSONObject).let { obj -> obj.keys().asSequence().associateWith { k -> (obj.get(k) as Number).toLong() } }
     fun testProxyDelay(value: String): Long = (Core.call("TestProxyDelay", value) as Number).toLong()
     fun testGroupDelay(value: String): Map<String, Long> = (Core.call("TestGroupDelay", value) as JSONObject).let { obj -> obj.keys().asSequence().associateWith { k -> (obj.get(k) as Number).toLong() } }
     fun testDelay(value: Long): Long = (Core.call("TestDelay", value) as Number).toLong()
     fun selectedNode(): Long = (Core.call("SelectedNode") as Number).toLong()
-    fun setSelectedNode(value: Long): Boolean = Core.call("SetSelectedNode", value) as Boolean
+    fun setSelectedNode(value: RtProfileNode): Boolean = Core.call("SetSelectedNode", value.json()) as Boolean
     fun connections(): List<RtConnection> = (Core.call("Connections") as JSONArray).let { arr -> List(arr.length()) { i -> RtConnection.decode(arr.get(i) as JSONObject) } }
     fun closeConnection(value: String): Boolean = Core.call("CloseConnection", value) as Boolean
     fun closeAllConnections(): Boolean = Core.call("CloseAllConnections") as Boolean

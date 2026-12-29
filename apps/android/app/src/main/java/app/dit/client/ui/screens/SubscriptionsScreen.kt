@@ -53,6 +53,9 @@ import java.time.ZoneId
 fun SubscriptionsScreen(
     nodes: List<Node>,
     details: Map<String, SubscriptionDetail>,
+    activeProfile: String,
+    profiles: List<Pair<String, String>>,
+    onSelectProfile: (String) -> Unit,
     active: Boolean,
     busy: Boolean,
     onSaveFeed: (id: String, input: String) -> Unit,
@@ -98,6 +101,34 @@ fun SubscriptionsScreen(
                         enabled = editable
                     ) {
                         Text("添加订阅")
+                    }
+                }
+            }
+        }
+
+        if (feeds.isNotEmpty()) {
+            var profileMenu by remember { mutableStateOf(false) }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("生效配置档案", style = MaterialTheme.typography.titleSmall)
+                Box {
+                    OutlinedButton(onClick = { profileMenu = true }, enabled = !busy) {
+                        Text(profiles.firstOrNull { it.first == activeProfile }?.second ?: "自动（兼容）", maxLines = 1)
+                    }
+                    DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
+                        DropdownMenuItem(text = { Text("自动（兼容）") }, onClick = {
+                            profileMenu = false
+                            onSelectProfile("")
+                        })
+                        profiles.forEach { (id, name) ->
+                            DropdownMenuItem(
+                                text = { Text(name + if (id == activeProfile) " ✓" else "") },
+                                onClick = { profileMenu = false; onSelectProfile(id) }
+                            )
+                        }
                     }
                 }
             }

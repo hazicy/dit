@@ -59,6 +59,20 @@ func (e *EmbeddedEngine) InjectRuntime(rawConfig string, route routing.Config, o
 	return InjectRuntime(rawConfig, route, opts)
 }
 
+// Validate performs the same config parse as Start/Reload without applying
+// listeners, tunnel state or the configuration to the running session.
+func (e *EmbeddedEngine) Validate(raw string, opts kernel.StartOptions) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	merged, err := overlay(raw, e.overrides, opts.VPN)
+	if err != nil {
+		return err
+	}
+	constant.SetHomeDir(e.Root)
+	_, err = executor.ParseWithBytes([]byte(merged))
+	return err
+}
+
 func (e *EmbeddedEngine) Start(config string, opts kernel.StartOptions) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
