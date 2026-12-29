@@ -517,6 +517,18 @@ final class CoreStore {
         }
     }
 
+    private var trafficVisible = false
+
+    func setTrafficSamplingActive(_ active: Bool) {
+        trafficVisible = active
+        if active && isConnected {
+            if trafficTask == nil { startTrafficUpdates() }
+        } else {
+            trafficTask?.cancel()
+            trafficTask = nil
+        }
+    }
+
     private func stopTrafficUpdates() {
         trafficTask?.cancel()
         trafficTask = nil
@@ -524,6 +536,7 @@ final class CoreStore {
     }
 
     private func startTrafficUpdates() {
+        guard trafficVisible else { return }
         trafficTask?.cancel()
         trafficTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -616,9 +629,9 @@ final class CoreStore {
 
     func runtimeCall<P: Encodable, T: Decodable & Sendable>(_ method: String, _ params: P) async throws -> T {
         let request = try JSONEncoder().encode(Invocation(method: method, params: params))
-        let data: Data
+        let reply: Reply<T>
         if vpnStatus == .connected, let session = manager?.connection as? NETunnelProviderSession {
-            data = try await withCheckedThrowingContinuation { continuation in
+            let data: Data = try await withCheckedThrowingContinuation { continuation in
                 do {
                     try session.sendProviderMessage(request) { response in
                         if let response {
@@ -629,14 +642,16 @@ final class CoreStore {
                     }
                 } catch { continuation.resume(throwing: error) }
             }
+            reply = try await Task.detached {
+                try JSONDecoder().decode(Reply<T>.self, from: data)
+            }.value
         } else {
             guard let client else { throw CocoaError(.fileReadUnknown) }
-            let text: String = await Task.detached {
-                client.invoke(String(decoding: request, as: UTF8.self))
+            reply = try await Task.detached {
+                let text = client.invoke(String(decoding: request, as: UTF8.self))
+                return try JSONDecoder().decode(Reply<T>.self, from: Data(text.utf8))
             }.value
-            data = Data(text.utf8)
         }
-        let reply = try JSONDecoder().decode(Reply<T>.self, from: data)
         guard let result = reply.data else {
             let message = (reply.saved == true) ? "订阅变更已保存，但内核重载失败" : (reply.error ?? "未收到响应")
             throw NSError(domain: "dit.runtime", code: (reply.saved == true) ? 2 : 1, userInfo: [NSLocalizedDescriptionKey: message])
@@ -662,7 +677,7 @@ private struct Invocation<T: Encodable>: Encodable {
     let params: T
 }
 
-private struct Reply<T: Decodable>: Decodable {
+private struct Reply<T: Decodable & Sendable>: Decodable, Sendable {
     let data: T?
     let error: String?
     let saved: Bool?

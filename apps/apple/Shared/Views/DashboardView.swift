@@ -73,6 +73,8 @@ struct DashboardView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("概览")
+        .onAppear { store.setTrafficSamplingActive(true) }
+        .onDisappear { store.setTrafficSamplingActive(false) }
     }
 
     private var heroHeader: some View {
