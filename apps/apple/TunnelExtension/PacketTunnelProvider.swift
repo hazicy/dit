@@ -6,7 +6,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private static let appGroup = "group.app.dit.client"
     private var client: MobileClient?
 
-    override func startTunnel(options: [String: NSObject]? = nil) async throws {
+    override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
         let nodeID = (options?["nodeID"] as? NSNumber)?.int64Value ?? 0
 
         let settings = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
@@ -21,24 +21,37 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         settings.ipv6Settings = ipv6
 
         settings.dnsSettings = NEDNSSettings(servers: [MobileTunDNS])
-        try await setTunnelNetworkSettings(settings)
+        setTunnelNetworkSettings(settings) { [weak self] error in
+            if let error {
+                completionHandler(error)
+                return
+            }
+            guard let self else {
+                completionHandler(nil)
+                return
+            }
+            do {
+                guard let fd = self.packetFlow.value(forKeyPath: "socket.fileDescriptor") as? Int32, fd >= 0 else {
+                    throw NSError(domain: "app.dit.tunnel", code: 2, userInfo: [
+                        NSLocalizedDescriptionKey: "Unable to obtain TUN file descriptor"
+                    ])
+                }
 
-        guard let fd = packetFlow.value(forKeyPath: "socket.fileDescriptor") as? Int32, fd >= 0 else {
-            throw NSError(domain: "app.dit.tunnel", code: 2, userInfo: [
-                NSLocalizedDescriptionKey: "Unable to obtain TUN file descriptor"
-            ])
+                let root = FileManager.default
+                    .containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)?
+                    .path ?? NSTemporaryDirectory()
+
+                var err: NSError?
+                guard let core = MobileOpen(root, &err) else {
+                    throw err ?? NSError(domain: "app.dit.tunnel", code: 3)
+                }
+                try core.start(fd, node: nodeID)
+                self.client = core
+                completionHandler(nil)
+            } catch {
+                completionHandler(error)
+            }
         }
-
-        let root = FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: Self.appGroup)?
-            .path ?? NSTemporaryDirectory()
-
-        var err: NSError?
-        guard let core = MobileOpen(root, &err) else {
-            throw err ?? NSError(domain: "app.dit.tunnel", code: 3)
-        }
-        try core.start(fd, node: nodeID)
-        client = core
     }
 
     override func handleAppMessage(_ messageData: Data) async -> Data? {
