@@ -1,14 +1,27 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 @main
 struct DitApp: App {
     @State private var store = CoreStore()
+    #if os(macOS)
+    @State private var menuBar = MenuBarController()
+    @Environment(\.openWindow) private var openWindow
+    #endif
 
     var body: some Scene {
-        WindowGroup {
-            MainView(store: store)
+        WindowGroup(id: "main") {
+            MainVie w(store: store)
                 .task { await store.bootstrap() }
                 #if os(macOS)
+                .onAppear {
+                    menuBar.setup(store: store) {
+                        NSApplication.shared.activate(ignoringOtherApps: true)
+                        openWindow(id: "main")
+                    }
+                }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     store.cleanupOnTerminate()
                 }
@@ -17,38 +30,332 @@ struct DitApp: App {
         #if os(macOS)
         .defaultSize(width: 900, height: 620)
         #endif
-
-        #if os(macOS)
-        MenuBarExtra {
-            Text(store.isConnected
-                 ? "dit · ↓ \(store.traffic.downloadSpeed)  ↑ \(store.traffic.uploadSpeed)"
-                 : "dit · \(store.statusText)")
-            Divider()
-            Button(store.isConnected ? "断开连接" : "连接") {
-                Task { await store.toggleConnection() }
-            }
-            .disabled(store.busy || (!store.isConnected && store.nodes.isEmpty))
-
-            Toggle("系统代理", isOn: Binding(
-                get: { store.systemProxyEnabled },
-                set: { store.setSystemProxy($0) }
-            ))
-
-            Picker("分流模式", selection: Binding(
-                get: { store.routingMode },
-                set: { store.setRoutingMode($0) }
-            )) {
-                ForEach(RoutingMode.allCases) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-            Divider()
-            Button("退出 dit") {
-                NSApplication.shared.terminate(nil)
-            }
-        } label: {
-            Image(store.isConnected ? "lucide-shield-check" : "lucide-shield")
-        }
-        #endif
     }
 }
+
+#if os(macOS)
+@MainActor
+private final class MenuBarController: NSObject, NSPopoverDelegate {
+    private var statusItem: NSStatusItem?
+    private let popover = NSPopover()
+    private var openMainWindow: (() -> Void)?
+    private var globalMonitor: Any?
+
+    func setup(store: CoreStore, openMainWindow: @escaping () -> Void) {
+        self.openMainWindow = openMainWindow
+        guard statusItem == nil else { return }
+
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = item.button {
+            button.image = NSImage(named: "lucide-shield")
+            button.image?.isTemplate = true
+            button.action = #selector(handleClick)
+            button.target = self
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        statusItem = item
+
+        popover.behavior = .transient
+        popover.delegate = self
+        popover.contentViewController = NSHostingController(rootView: MenuBarPanel(store: store))
+
+        observeConnectionState(store: store)
+    }
+
+    private func observeConnectionState(store: CoreStore) {
+        let connected = withObservationTracking {
+            store.isConnected
+        } onChange: { [weak self, weak store] in
+            Task { @MainActor in
+                guard let self, let store else { return }
+                self.observeConnectionState(store: store)
+            }
+        }
+        let img = NSImage(named: connected ? "lucide-shield-check" : "lucide-shield")
+        img?.isTemplate = true
+        statusItem?.button?.image = img
+    }
+
+    @objc private func handleClick() {
+        guard let event = NSApp.currentEvent, let button = statusItem?.button else { return }
+        if event.type == .rightMouseUp {
+            closePopover()
+            let menu = NSMenu()
+            let openItem = NSMenuItem(title: "打开主窗口", action: #selector(openMain), keyEquivalent: "")
+            openItem.target = self
+            menu.addItem(openItem)
+            menu.addItem(.separator())
+            let quitItem = NSMenuItem(title: "退出 dit", action: #selector(quitApp), keyEquivalent: "q")
+            quitItem.target = self
+            menu.addItem(quitItem)
+            statusItem?.menu = menu
+            button.performClick(nil)
+            statusItem?.menu = nil
+        } else {
+            if popover.isShown {
+                closePopover()
+            } else {
+                popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+                popover.contentViewController?.view.window?.makeKey()
+                startGlobalMonitor()
+            }
+        }
+    }
+
+    private func closePopover() {
+        popover.performClose(nil)
+        stopGlobalMonitor()
+    }
+
+    private func startGlobalMonitor() {
+        stopGlobalMonitor()
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            Task { @MainActor in
+                self?.closePopover()
+            }
+        }
+    }
+
+    private func stopGlobalMonitor() {
+        if let monitor = globalMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalMonitor = nil
+        }
+    }
+
+    nonisolated func popoverDidClose(_ notification: Notification) {
+        Task { @MainActor in
+            stopGlobalMonitor()
+        }
+    }
+
+    @objc private func openMain() {
+        openMainWindow?()
+    }
+
+    @objc private func quitApp() {
+        NSApplication.shared.terminate(nil)
+    }
+}
+
+private struct MenuBarPanel: View {
+    @Bindable var store: CoreStore
+    @State private var showMoreGroups = false
+
+    private var selectableGroups: [ProxyGroup] {
+        store.groups.filter(\.isSelectable)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // 1. 状态与总开关
+            HStack(alignment: .center, spacing: 10) {
+                Circle()
+                    .fill(store.isConnected ? Color.green : Color.secondary.opacity(0.45))
+                    .frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(store.isConnected ? "已连接" : store.statusText)
+                        .font(.headline)
+                    if store.isConnected {
+                        Text("↓ \(store.traffic.downloadSpeed)   ↑ \(store.traffic.uploadSpeed)")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    } else if store.nodes.isEmpty {
+                        Text("请先添加订阅")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { store.isConnected },
+                    set: { _ in Task { await store.toggleConnection() } }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(store.busy || (!store.isConnected && store.nodes.isEmpty))
+            }
+            .padding(.horizontal, 4)
+
+            Divider()
+
+            // 2. 系统代理 + TUN 模式 + 分流模式
+            HStack {
+                Text("系统代理")
+                    .font(.body)
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { store.systemProxyEnabled },
+                    set: { store.setSystemProxy($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+            .padding(.horizontal, 4)
+
+            HStack {
+                Text("TUN 模式")
+                    .font(.body)
+                Spacer()
+                Toggle("", isOn: $store.tunEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .disabled(store.isConnected)
+            }
+            .padding(.horizontal, 4)
+
+            HStack(spacing: 2) {
+                ForEach(RoutingMode.allCases) { mode in
+                    let active = store.routingMode == mode
+                    Button {
+                        store.setRoutingMode(mode)
+                    } label: {
+                        Text(mode.title)
+                            .font(.subheadline.weight(active ? .semibold : .regular))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(
+                                active ? AnyShapeStyle(.background) : AnyShapeStyle(.clear),
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(active ? .primary : .secondary)
+                }
+            }
+            .padding(2)
+            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+            // 3. 策略组快捷切换
+            if !selectableGroups.isEmpty {
+                Divider()
+                VStack(alignment: .leading, spacing: 2) {
+                    let primary = Array(selectableGroups.prefix(5))
+                    let overflow = Array(selectableGroups.dropFirst(5))
+                    ForEach(primary) { group in
+                        groupRow(group)
+                    }
+                    if !overflow.isEmpty {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.16)) {
+                                showMoreGroups.toggle()
+                            }
+                        } label: {
+                            MenuBarHoverRow {
+                                HStack {
+                                    Text("其他分组")
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                        .rotationEffect(.degrees(showMoreGroups ? 90 : 0))
+                                }
+                                .contentShape(Rectangle())
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 2)
+
+                        if showMoreGroups {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    ForEach(overflow) { group in
+                                        groupRow(group)
+                                    }
+                                }
+                            }
+                            .frame(height: min(CGFloat(overflow.count) * 30, 200))
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: 300)
+    }
+
+    private func conciseNodeLabel(_ group: ProxyGroup) -> String {
+        if let leaf = group.resolvedNow, !leaf.isEmpty {
+            return leaf
+        }
+        return group.now.isEmpty ? "选择" : group.now
+    }
+
+    private func groupRow(_ group: ProxyGroup) -> some View {
+        MenuBarHoverRow {
+            HStack(spacing: 8) {
+                Text(group.name)
+                    .font(.body)
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                Menu {
+                    groupMenuItems(group)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(conciseNodeLabel(group))
+                            .font(.caption)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .frame(maxWidth: 165, alignment: .trailing)
+                }
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func groupMenuItems(_ group: ProxyGroup) -> some View {
+        if group.isFixed {
+            Button("恢复自动") {
+                store.unfixGroupProxy(group.name)
+            }
+            Divider()
+        }
+        ForEach(group.proxies, id: \.self) { name in
+            let delay = store.delay(forProxy: name, in: group)
+            let label = if let delay, delay > 0 {
+                "\(name)  (\(delay) ms)"
+            } else {
+                name
+            }
+            Toggle(label, isOn: Binding(
+                get: { group.now == name },
+                set: { if $0 { store.selectGroupProxy(group.name, name: name) } }
+            ))
+        }
+        Divider()
+        Button("测试该组延迟") {
+            Task { await store.testGroupDelays(group) }
+        }
+        .disabled(store.testingGroups.contains(group.name))
+    }
+}
+
+private struct MenuBarHoverRow<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var hovered = false
+
+    var body: some View {
+        content
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .background(
+                hovered ? AnyShapeStyle(.quaternary.opacity(0.7)) : AnyShapeStyle(.clear),
+                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+            )
+            .onHover { hovered = $0 }
+    }
+}
+#endif
