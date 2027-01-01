@@ -26,16 +26,15 @@ struct RulesView: View {
     }
 
     var body: some View {
-        List {
-            Section("路由模拟测试") {
-                HStack {
-                    TextField("输入域名或 IP:端口（如 openai.com）", text: $matchTarget)
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    TextField("路由模拟测试：输入域名或 IP:端口（如 openai.com）", text: $matchTarget)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { runMatch() }
                     Button("测试") { runMatch() }
                         .disabled(matching || matchTarget.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
-                .listRowSeparator(.hidden)
                 if let m = matchResult {
                     HStack(spacing: 6) {
                         Text(m.ruleType)
@@ -51,83 +50,87 @@ struct RulesView: View {
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(proxyColor(m.proxy))
                     }
-                    .listRowSeparator(.hidden)
                 } else if !matchError.isEmpty {
                     Text(matchError).font(.caption).foregroundStyle(.red)
-                        .listRowSeparator(.hidden)
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+
+            Divider()
+
             if filteredRules.isEmpty {
-                Section {
-                    ContentUnavailableView {
-                        Label(searchText.isEmpty ? "暂无分流规则" : "没有匹配规则", image: searchText.isEmpty ? "lucide-route" : "lucide-search")
-                    } description: {
-                        Text(searchText.isEmpty ? "连接代理后即可查看生效规则" : "尝试修改搜索关键词")
-                    }
+                ContentUnavailableView {
+                    Label(searchText.isEmpty ? "暂无分流规则" : "没有匹配规则", image: searchText.isEmpty ? "lucide-route" : "lucide-search")
+                } description: {
+                    Text(searchText.isEmpty ? "连接代理后即可查看生效规则" : "尝试修改搜索关键词")
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Section(searchText.isEmpty ? "生效规则（共 \(store.rules.count) 条）" : "匹配规则（\(filteredRules.count) / \(store.rules.count)）") {
-                    ForEach(filteredRules) { rule in
-                        HStack(spacing: 10) {
-                            Text(rule.type)
-                                .font(.caption.monospaced().weight(.medium))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 96, alignment: .leading)
-                                .lineLimit(1)
-                            if !rule.payload.isEmpty {
-                                Text(rule.payload)
-                                    .font(.callout.monospaced())
+                List {
+                    Section(searchText.isEmpty ? "生效规则（共 \(store.rules.count) 条）" : "匹配规则（\(filteredRules.count) / \(store.rules.count)）") {
+                        ForEach(filteredRules) { rule in
+                            HStack(spacing: 10) {
+                                Text(rule.type)
+                                    .font(.caption.monospaced().weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 96, alignment: .leading)
                                     .lineLimit(1)
-                                    .truncationMode(.middle)
-                            }
-                            Spacer()
-                            if rule.hits > 0 {
-                                Text("命中 \(rule.hits)")
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
-                            }
-                            if let size = rule.size, size > 0 {
-                                Text("\(size) 条")
-                                    .font(.caption2.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                            }
-                            Text(rule.proxy)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(proxyColor(rule.proxy))
-                            Toggle("", isOn: Binding(
-                                get: { !rule.disabled },
-                                set: { _ in store.toggleRule(rule) }
-                            ))
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .controlSize(.mini)
-                            .help(rule.disabled ? "启用此规则" : "禁用此规则")
-                        }
-                        .padding(.vertical, 2)
-                        .opacity(rule.disabled ? 0.45 : 1)
-                        .contextMenu {
-                            if !rule.payload.isEmpty {
-                                Button("复制内容") {
-                                    Clipboard.copy(rule.payload)
-                                    store.showToast("已复制 \(rule.payload)")
+                                if !rule.payload.isEmpty {
+                                    Text(rule.payload)
+                                        .font(.callout.monospaced())
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
                                 }
-                                Button("模拟测试") {
-                                    matchTarget = rule.payload
-                                    runMatch()
+                                Spacer()
+                                if rule.hits > 0 {
+                                    Text("命中 \(rule.hits)")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
                                 }
+                                if let size = rule.size, size > 0 {
+                                    Text("\(size) 条")
+                                        .font(.caption2.monospacedDigit())
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text(rule.proxy)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(proxyColor(rule.proxy))
+                                Toggle("", isOn: Binding(
+                                    get: { !rule.disabled },
+                                    set: { _ in store.toggleRule(rule) }
+                                ))
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .controlSize(.mini)
+                                .help(rule.disabled ? "启用此规则" : "禁用此规则")
                             }
-                            Button(rule.disabled ? "启用规则" : "禁用规则") {
-                                store.toggleRule(rule)
+                            .padding(.vertical, 2)
+                            .opacity(rule.disabled ? 0.45 : 1)
+                            .contextMenu {
+                                if !rule.payload.isEmpty {
+                                    Button("复制内容") {
+                                        Clipboard.copy(rule.payload)
+                                        store.showToast("已复制 \(rule.payload)")
+                                    }
+                                    Button("模拟测试") {
+                                        matchTarget = rule.payload
+                                        runMatch()
+                                    }
+                                }
+                                Button(rule.disabled ? "启用规则" : "禁用规则") {
+                                    store.toggleRule(rule)
+                                }
                             }
                         }
                     }
                 }
+                .listStyle(.inset)
             }
         }
-        .listStyle(.inset)
         .navigationTitle("规则")
         .searchable(text: $searchText, prompt: "搜索类型、域名或策略")
         .toolbar {
