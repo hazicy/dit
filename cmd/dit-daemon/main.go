@@ -224,8 +224,9 @@ func (d *daemon) streamLogs(conn net.Conn) {
 		return err == nil
 	}
 
-	for _, entry := range snapshot {
-		if !writeEntry(entry) {
+	if b, err := json.Marshal(snapshot); err == nil {
+		b = append(b, '\n')
+		if _, err = conn.Write(b); err != nil {
 			return
 		}
 	}

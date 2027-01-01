@@ -192,13 +192,18 @@ final class CoreStore {
     func streamLogs() async {
         #if os(macOS)
         if daemonRunning {
-            logs = []
             do {
-                for try await entry in DaemonClient.streamLogs() {
+                for try await event in DaemonClient.streamLogs() {
                     if Task.isCancelled { return }
-                    logs.insert(entry, at: 0)
-                    if logs.count > 500 {
-                        logs.removeLast(logs.count - 500)
+                    switch event {
+                    case .snapshot(let batch):
+                        let next = Array(batch.reversed())
+                        if next != logs { logs = next }
+                    case .entry(let entry):
+                        logs.insert(entry, at: 0)
+                        if logs.count > 500 {
+                            logs.removeLast(logs.count - 500)
+                        }
                     }
                 }
             } catch {

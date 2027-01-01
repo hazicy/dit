@@ -126,7 +126,12 @@ enum DaemonClient {
     /// Streams live diagnostic log entries over a dedicated Unix domain socket.
     /// Closing or cancelling the consuming Task immediately closes the socket and
     /// unsubscribes on the daemon side.
-    static func streamLogs() -> AsyncThrowingStream<LogEntry, Error> {
+    enum LogStreamEvent: Sendable {
+        case snapshot([LogEntry])
+        case entry(LogEntry)
+    }
+
+    static func streamLogs() -> AsyncThrowingStream<LogStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let fd: Int32
             do {
@@ -163,6 +168,7 @@ enum DaemonClient {
                 let decoder = JSONDecoder()
                 var pending = Data()
                 var buf = [UInt8](repeating: 0, count: 8192)
+                var gotSnapshot = false
                 while true {
                     let n = Darwin.read(fd, &buf, buf.count)
                     if n <= 0 { break }
@@ -170,8 +176,12 @@ enum DaemonClient {
                     while let nl = pending.firstIndex(of: 0x0A) {
                         let line = pending[pending.startIndex..<nl]
                         pending.removeSubrange(pending.startIndex...nl)
-                        if let entry = try? decoder.decode(LogEntry.self, from: line) {
-                            continuation.yield(entry)
+                        if !gotSnapshot, let batch = try? decoder.decode([LogEntry].self, from: line) {
+                            gotSnapshot = true
+                            continuation.yield(.snapshot(batch))
+                        } else if let entry = try? decoder.decode(LogEntry.self, from: line) {
+                            gotSnapshot = true
+                            continuation.yield(.entry(entry))
                         }
                     }
                 }
