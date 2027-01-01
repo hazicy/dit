@@ -6,7 +6,6 @@ struct LogsView: View {
     @State private var showInfo = true
     @State private var showWarn = true
     @State private var showError = true
-    @State private var kernelLogLevel = ""
     @State private var isPaused = false
     @State private var searchText = ""
     @State private var clearedAt: String?
@@ -86,32 +85,6 @@ struct LogsView: View {
         .searchable(text: $searchText, prompt: "过滤日志")
         .toolbar {
             ToolbarItemGroup {
-                if !kernelLogLevel.isEmpty {
-                    Menu {
-                        ForEach(["debug", "info", "warning", "error", "silent"], id: \.self) { level in
-                            Button {
-                                guard level != kernelLogLevel else { return }
-                                Task {
-                                    if let next = try? await store.apiApply(RtOverrides(log: level)) {
-                                        kernelLogLevel = next.log.lowercased()
-                                        store.showToast("日志等级已切换为 \(kernelLogLevel.capitalized)")
-                                    }
-                                }
-                            } label: {
-                                if level == kernelLogLevel {
-                                    Label(level.capitalized, systemImage: "checkmark")
-                                } else {
-                                    Text(level.capitalized)
-                                }
-                            }
-                        }
-                    } label: {
-                        Text("等级: \(kernelLogLevel.capitalized)")
-                    }
-                    .menuIndicator(.visible)
-                    .help("切换内核输出日志等级")
-                }
-
                 Menu {
                     Toggle("Debug", isOn: $showDebug)
                     Toggle("Info", isOn: $showInfo)
@@ -139,13 +112,6 @@ struct LogsView: View {
                     clearedAt = store.logs.last?.time ?? ISO8601DateFormatter().string(from: Date())
                 }
                 .disabled(filteredLogs.isEmpty)
-            }
-        }
-        .task(id: store.isConnected) {
-            if let r = try? await store.apiInspect() {
-                kernelLogLevel = r.log.lowercased()
-            } else {
-                kernelLogLevel = ""
             }
         }
         .task(id: "\(store.isMainWindowVisible)|\(isPaused)|\(store.daemonRunning)") {
