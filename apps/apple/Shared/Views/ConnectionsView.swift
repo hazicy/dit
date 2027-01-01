@@ -27,7 +27,7 @@ struct ConnectionsView: View {
                     Text(searchText.isEmpty ? (store.isConnected ? "发起网络请求后将在此实时显示" : "连接代理后即可观测实时连接") : "尝试修改搜索关键词")
                 }
             } else {
-                Form {
+                List {
                     Section {
                         ForEach(filtered) { conn in
                             connectionRow(conn)
@@ -36,7 +36,7 @@ struct ConnectionsView: View {
                         Text("活跃连接（\(filtered.count)）")
                     }
                 }
-                .formStyle(.grouped)
+                .listStyle(.inset)
             }
         }
         .navigationTitle("连接")
@@ -73,7 +73,8 @@ struct ConnectionsView: View {
                 }
             }
         }
-        .task {
+        .task(id: store.isMainWindowVisible) {
+            guard store.isMainWindowVisible else { return }
             while !Task.isCancelled {
                 if !isPaused && tab == 0 {
                     await store.reloadConnections()

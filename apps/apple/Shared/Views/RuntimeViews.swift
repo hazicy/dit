@@ -221,9 +221,10 @@ struct TrafficAnalyticsView: View {
             }
         }
         .formStyle(.grouped)
-        .task(id: period) { [period] in
-            entries = []
+        .task(id: "\(period)|\(store.isMainWindowVisible)") { [period] in
             if period.isEmpty {
+                guard store.isMainWindowVisible else { return }
+                entries = []
                 summary = "等待实时流量采样…"
                 while !Task.isCancelled {
                     do {

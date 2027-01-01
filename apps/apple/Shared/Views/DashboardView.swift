@@ -7,7 +7,7 @@ struct DashboardView: View {
         Form {
             Section {
                 heroHeader
-                trafficRow
+                DashboardTrafficRow(traffic: store.traffic, isConnected: store.isConnected)
             }
 
             Section("代理控制") {
@@ -99,9 +99,12 @@ struct DashboardView: View {
                     Text(store.statusText)
                         .font(.title2.weight(.semibold))
                 }
-                Text(store.connectionHint)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                DashboardHintText(
+                    traffic: store.traffic,
+                    isConnected: store.isConnected,
+                    nodeCount: store.nodes.count,
+                    modeTitle: store.routingMode.title
+                )
             }
 
             Spacer()
@@ -131,23 +134,51 @@ struct DashboardView: View {
         }
         .padding(.vertical, 4)
     }
+}
 
-    private var trafficRow: some View {
+private struct DashboardHintText: View {
+    let traffic: TrafficMonitor
+    let isConnected: Bool
+    let nodeCount: Int
+    let modeTitle: String
+
+    var body: some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+    }
+
+    private var text: String {
+        if isConnected {
+            return "已运行 \(traffic.duration) · 累计 \(traffic.totalTraffic)"
+        }
+        if nodeCount == 0 {
+            return "请先在「订阅」页添加订阅"
+        }
+        return "共 \(nodeCount) 个节点 · \(modeTitle)模式"
+    }
+}
+
+private struct DashboardTrafficRow: View {
+    let traffic: TrafficMonitor
+    let isConnected: Bool
+
+    var body: some View {
         HStack(spacing: 24) {
             trafficMetric(
                 label: "↓ 下载",
-                speed: store.isConnected ? store.traffic.downloadSpeed : "0 B/s",
-                samples: store.isConnected ? store.traffic.downloadHistory : [],
+                speed: isConnected ? traffic.downloadSpeed : "0 B/s",
+                samples: isConnected ? traffic.downloadHistory : [],
                 color: .accentColor
             )
             trafficMetric(
                 label: "↑ 上传",
-                speed: store.isConnected ? store.traffic.uploadSpeed : "0 B/s",
-                samples: store.isConnected ? store.traffic.uploadHistory : [],
+                speed: isConnected ? traffic.uploadSpeed : "0 B/s",
+                samples: isConnected ? traffic.uploadHistory : [],
                 color: .green
             )
         }
-        .opacity(store.isConnected ? 1 : 0.45)
+        .opacity(isConnected ? 1 : 0.45)
         .padding(.vertical, 4)
     }
 

@@ -45,8 +45,11 @@ final class CoreStore {
     var errorMessage: String?
     var toastMessage: String?
     var busy = false
+    var isMainWindowVisible: Bool = true
 
     let traffic = TrafficMonitor()
+
+    private var nodesByName: [String: Node] = [:]
 
     private var client: MobileClient?
     private var manager: NETunnelProviderManager?
@@ -92,7 +95,7 @@ final class CoreStore {
     }
 
     func node(named name: String) -> Node? {
-        nodes.first { $0.name == name }
+        nodesByName[name]
     }
 
     func delay(forProxy name: String, in group: ProxyGroup) -> Int64? {
@@ -157,7 +160,9 @@ final class CoreStore {
 
     func reloadNodes() async throws {
         let list = try await apiNodes()
-        nodes = list.map { Node(id: $0.id, name: $0.name, subscription: $0.subscription, protocolName: $0.protocolName) }
+        let mapped = list.map { Node(id: $0.id, name: $0.name, subscription: $0.subscription, protocolName: $0.protocolName) }
+        nodes = mapped
+        nodesByName = Dictionary(mapped.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         if selectedNodeID == nil || !nodes.contains(where: { $0.id == selectedNodeID }) {
             selectedNodeID = nodes.first?.id
         }
@@ -176,7 +181,8 @@ final class CoreStore {
     func reloadLogs() {
         Task {
             if let decoded = try? await apiLogs() {
-                logs = decoded.map { LogEntry(time: $0.time, level: $0.level, message: $0.message) }.reversed()
+                let next = Array(decoded.map { LogEntry(time: $0.time, level: $0.level, message: $0.message) }.reversed())
+                if next != logs { logs = next }
             }
         }
     }
@@ -205,7 +211,7 @@ final class CoreStore {
 
     func reloadConnections() async {
         if let decoded = try? await apiConnections() {
-            connections = decoded.map {
+            let next = decoded.map {
                 Connection(
                     id: $0.id,
                     host: $0.host,
@@ -217,6 +223,7 @@ final class CoreStore {
                     start: $0.start
                 )
             }.sorted { $0.start > $1.start }
+            if next != connections { connections = next }
         }
     }
 
@@ -606,9 +613,19 @@ final class CoreStore {
 
     private var trafficVisible = false
 
+    func setMainWindowVisible(_ visible: Bool) {
+        guard isMainWindowVisible != visible else { return }
+        isMainWindowVisible = visible
+        syncTrafficSampling()
+    }
+
     func setTrafficSamplingActive(_ active: Bool) {
         trafficVisible = active
-        if active && isConnected {
+        syncTrafficSampling()
+    }
+
+    private func syncTrafficSampling() {
+        if trafficVisible && isMainWindowVisible && isConnected {
             if trafficTask == nil { startTrafficUpdates() }
         } else {
             trafficTask?.cancel()
@@ -623,7 +640,7 @@ final class CoreStore {
     }
 
     private func startTrafficUpdates() {
-        guard trafficVisible else { return }
+        guard trafficVisible && isMainWindowVisible else { return }
         trafficTask?.cancel()
         trafficTask = Task { [weak self] in
             while !Task.isCancelled {

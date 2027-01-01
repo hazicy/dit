@@ -35,12 +35,15 @@ struct DitApp: App {
 private final class MenuBarController: NSObject, NSPopoverDelegate {
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
+    private weak var store: CoreStore?
     private var openMainWindow: (() -> Void)?
     private var globalMonitor: Any?
     private var closeObserver: Any?
+    private var visibilityObservers: [NSObjectProtocol] = []
     private var terminationObserver: Any?
 
     func setup(store: CoreStore, openMainWindow: @escaping () -> Void) {
+        self.store = store
         self.openMainWindow = openMainWindow
         guard statusItem == nil else { return }
 
@@ -56,9 +59,9 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
 
         popover.behavior = .transient
         popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: MenuBarPanel(store: store))
 
         observeConnectionState(store: store)
+        observeWindowVisibility(store: store)
 
         terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
@@ -82,6 +85,28 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
                     }
                 }
             }
+        }
+    }
+
+    private func observeWindowVisibility(store: CoreStore) {
+        let update = { [weak store] in
+            let visible = NSApp.windows.contains {
+                $0.canBecomeMain && $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible)
+            }
+            store?.setMainWindowVisible(visible)
+        }
+        for name in [
+            NSWindow.didChangeOcclusionStateNotification,
+            NSWindow.didMiniaturizeNotification,
+            NSWindow.didDeminiaturizeNotification,
+            NSWindow.willCloseNotification
+        ] {
+            visibilityObservers.append(
+                NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { notification in
+                    guard let win = notification.object as? NSWindow, win.canBecomeMain else { return }
+                    Task { @MainActor in update() }
+                }
+            )
         }
     }
 
@@ -118,6 +143,9 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
             if popover.isShown {
                 closePopover()
             } else {
+                if popover.contentViewController == nil, let store {
+                    popover.contentViewController = NSHostingController(rootView: MenuBarPanel(store: store))
+                }
                 popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
                 popover.contentViewController?.view.window?.makeKey()
                 startGlobalMonitor()
@@ -149,6 +177,7 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
     nonisolated func popoverDidClose(_ notification: Notification) {
         Task { @MainActor in
             stopGlobalMonitor()
+            popover.contentViewController = nil
         }
     }
 

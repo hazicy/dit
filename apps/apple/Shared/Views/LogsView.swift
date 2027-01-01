@@ -46,9 +46,9 @@ struct LogsView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(filteredLogs.enumerated()), id: \.offset) { idx, entry in
+                        ForEach(filteredLogs) { entry in
                             logRow(entry)
-                            if idx < filteredLogs.count - 1 {
+                            if entry.id != filteredLogs.last?.id {
                                 Divider().opacity(0.4)
                             }
                         }
@@ -95,7 +95,8 @@ struct LogsView: View {
                 .disabled(filteredLogs.isEmpty)
             }
         }
-        .task {
+        .task(id: store.isMainWindowVisible) {
+            guard store.isMainWindowVisible else { return }
             while !Task.isCancelled {
                 if !isPaused {
                     store.reloadLogs()
