@@ -113,6 +113,7 @@ struct LogsView: View {
                     isPaused.toggle()
                 }
 
+                #if !os(macOS)
                 Button("复制") {
                     let text = filteredLogs
                         .map { "[\($0.shortTime)] [\($0.level.uppercased())] \($0.message)" }
@@ -121,6 +122,7 @@ struct LogsView: View {
                     store.showToast("已复制 \(filteredLogs.count) 条日志")
                 }
                 .disabled(filteredLogs.isEmpty)
+                #endif
 
                 Button("清空") {
                     clearedAt = store.logs.last?.time ?? ISO8601DateFormatter().string(from: Date())
