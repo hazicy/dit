@@ -28,6 +28,7 @@ type daemon struct {
 	homeUID int
 	homeGID int
 	onStop  func()
+	dns     dnsGuard
 }
 
 type pingReply struct {
@@ -85,7 +86,17 @@ func (d *daemon) handleRaw(raw []byte) []byte {
 		if a == nil {
 			return encodeError("daemon not opened")
 		}
-		return []byte(bridge.Call(a, string(raw)))
+		reply := []byte(bridge.Call(a, string(raw)))
+		d.syncDNS(a)
+		return reply
+	}
+}
+
+func (d *daemon) syncDNS(a *app.App) {
+	if a != nil && a.Active() && a.TUNEnabled() {
+		d.dns.Apply("198.18.0.2")
+	} else {
+		d.dns.Restore()
 	}
 }
 
@@ -119,6 +130,7 @@ func (d *daemon) open(home string) error {
 }
 
 func (d *daemon) closeApp() error {
+	d.dns.Restore()
 	d.mu.Lock()
 	a := d.app
 	home := d.home
