@@ -5,7 +5,9 @@ go 1.26.2
 require (
 	github.com/mattn/go-sqlite3 v1.14.24
 	github.com/metacubex/mihomo v1.19.36
+	github.com/tailscale/go-winio v0.0.0-20231025203758-c4f33415bf55
 	go.yaml.in/yaml/v3 v3.0.5
+	golang.org/x/sys v0.51.0
 )
 
 require (
@@ -124,7 +126,6 @@ require (
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/stangelandcl/ppmd v0.1.1 // indirect
 	github.com/tailscale/certstore v0.1.1-0.20260409135935-3638fb84b77d // indirect
-	github.com/tailscale/go-winio v0.0.0-20231025203758-c4f33415bf55 // indirect
 	github.com/tailscale/hujson v0.0.0-20221223112325-20486734a56a // indirect
 	github.com/tailscale/peercred v0.0.0-20250107143737-35a0c7bd7edc // indirect
 	github.com/u-root/uio v0.0.0-20240224005618-d2acac8f3701 // indirect
@@ -145,7 +146,6 @@ require (
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.10.0 // indirect

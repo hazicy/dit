@@ -5,8 +5,8 @@ import SystemConfiguration
 import Network
 
 struct ProxyBypass: Equatable, Sendable {
-    static let local = ["*.local", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "fc00::/7", "fe80::/10"]
-    static let defaults = ["localhost", "127.0.0.0/8", "::1"]
+    static let local = ProxyExceptions.lan
+    static let defaults = ProxyExceptions.loopback
     var bypassLAN = true
     var entries = defaults
 

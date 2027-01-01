@@ -87,6 +87,34 @@
                         </Grid>
                     </Border>
 
+                    <StackPanel x:Name="LanAddresses" Spacing="4" Visibility="Collapsed"/>
+                    <Border Style="{StaticResource DitSettingCardStyle}">
+                        <StackPanel Spacing="8">
+                            <ToggleSwitch x:Name="BypassLanToggle" Header="系统代理绕过局域网地址"/>
+                            <TextBox x:Name="BypassInput" Header="代理绕过列表" AcceptsReturn="True" MaxHeight="144"
+                                     PlaceholderText="域名、IP 或通配符（如 *.example.com、192.168.*），用逗号或换行分隔"/>
+                            <TextBlock Text="合并系统已有的例外，仅影响系统代理。支持域名、IP、IPv4 网段（如 10.0.0.0/8）和通配符。" TextWrapping="Wrap" Style="{StaticResource DitCaptionStyle}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="SaveBypass" Content="保存"/>
+                                <Button x:Name="ResetBypass" Content="恢复默认"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource DitSettingCardStyle}">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="TUN 后台服务" Style="{StaticResource DitBodyStrongStyle}"/>
+                                <TextBlock x:Name="ServiceSummary" TextWrapping="Wrap" Style="{StaticResource DitCaptionStyle}"/>
+                            </StackPanel>
+                            <Button x:Name="ManageServiceButton" Grid.Column="1" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+
                     <Border x:Name="TunCard" Style="{StaticResource DitSettingCardStyle}">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
@@ -221,7 +249,7 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBox x:Name="DnsServersInput" PlaceholderText="自定义上游 DNS，多个地址用逗号分隔（如 223.5.5.5, 1.1.1.1）"/>
-                                <Button x:Name="SaveDnsServersButton" Grid.Column="1" Content="替换上游" MinHeight="{StaticResource ControlHeightCompact}"/>
+                                <Button x:Name="SaveDnsServersButton" Grid.Column="1" Content="保存上游" MinHeight="{StaticResource ControlHeightCompact}"/>
                             </Grid>
 
                             <StackPanel Spacing="6">

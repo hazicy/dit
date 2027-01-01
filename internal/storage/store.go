@@ -3,6 +3,7 @@ package storage
 import (
 	"database/sql"
 	"dit/internal/model"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"os"
@@ -11,6 +12,9 @@ import (
 
 	_ "github.com/mattn/go-sqlite3"
 )
+
+//go:embed schema.sql
+var schema string
 
 // Store persists subscriptions and kernel-independent nodes in SQLite.
 type Store struct {
@@ -21,24 +25,15 @@ func Open(root string) (*Store, error) {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite3", filepath.Join(root, "dit.sqlite3")+"?_foreign_keys=on&_busy_timeout=5000")
+	db, err := sql.Open("sqlite3", filepath.Join(root, "dit.db")+"?_foreign_keys=on&_busy_timeout=5000")
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	_, err = db.Exec(
-		"CREATE TABLE IF NOT EXISTS subscriptions(id TEXT PRIMARY KEY, source TEXT, update_hours INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0);" +
-			"CREATE TABLE IF NOT EXISTS nodes(id INTEGER PRIMARY KEY AUTOINCREMENT, subscription TEXT NOT NULL REFERENCES subscriptions(id) ON DELETE CASCADE, name TEXT NOT NULL, protocol TEXT NOT NULL, spec TEXT NOT NULL);" +
-			"CREATE INDEX IF NOT EXISTS by_subscription ON nodes(subscription);" +
-			`CREATE TABLE IF NOT EXISTS traffic(day TEXT, dimension TEXT,name TEXT,up INTEGER NOT NULL,down INTEGER NOT NULL,PRIMARY KEY(day,dimension,name)) WITHOUT ROWID;` +
-			"CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);",
-	)
-	if err != nil {
+	if _, err = db.Exec(schema); err != nil {
 		db.Close()
 		return nil, err
 	}
-	_, _ = db.Exec("ALTER TABLE subscriptions ADD COLUMN update_hours INTEGER NOT NULL DEFAULT 0")
-	_, _ = db.Exec("ALTER TABLE subscriptions ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0")
 	return &Store{db: db}, nil
 }
 
@@ -55,35 +50,39 @@ func (s *Store) SubscriptionSource(id string) (string, error) {
 	return url, err
 }
 
-type RemoteSubscription struct {
+type SubscriptionInfo struct {
 	Source      string
 	Info        string
 	UpdateHours int
 	UpdatedAt   int64
 }
 
-func (s *Store) SubscriptionDetails() (map[string]RemoteSubscription, error) {
-	rows, err := s.db.Query("SELECT id, source, COALESCE(value,''), update_hours, updated_at FROM subscriptions LEFT JOIN settings ON key='usage:'||id WHERE source IS NOT NULL")
+func (s *Store) SubscriptionDetails() (map[string]SubscriptionInfo, error) {
+	rows, err := s.db.Query("SELECT id, COALESCE(source,''), usage_header, update_hours, updated_at FROM subscriptions")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	result := make(map[string]RemoteSubscription)
+	result := make(map[string]SubscriptionInfo)
 	for rows.Next() {
-		var id, source, info string
-		var updateHours int
-		var updatedAt int64
-		if err := rows.Scan(&id, &source, &info, &updateHours, &updatedAt); err != nil {
+		var id string
+		var info SubscriptionInfo
+		if err := rows.Scan(&id, &info.Source, &info.Info, &info.UpdateHours, &info.UpdatedAt); err != nil {
 			return nil, err
 		}
-		result[id] = RemoteSubscription{
-			Source:      source,
-			Info:        info,
-			UpdateHours: updateHours,
-			UpdatedAt:   updatedAt,
-		}
+		result[id] = info
 	}
 	return result, rows.Err()
+}
+
+// Select the first profile in the same order used for listing nodes.
+func (s *Store) ActiveClashYAML() (string, error) {
+	var body string
+	err := s.db.QueryRow("SELECT clash_yaml FROM subscriptions WHERE clash_yaml IS NOT NULL ORDER BY id LIMIT 1").Scan(&body)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return body, err
 }
 
 func (s *Store) SetSubscriptionUpdateHours(id string, hours int) error {
@@ -113,11 +112,13 @@ func (s *Store) ReplaceWithInfo(id, source string, nodes []model.Node, info, yam
 		return 0, err
 	}
 	defer tx.Rollback()
-	now := time.Now().Unix()
-	_, err = tx.Exec(
-		"INSERT INTO subscriptions(id,source,updated_at) VALUES (?,NULLIF(?,''),?) ON CONFLICT(id) DO UPDATE SET source=excluded.source, updated_at=excluded.updated_at",
-		id, source, now,
-	)
+	_, err = tx.Exec(`INSERT INTO subscriptions(id,source,usage_header,clash_yaml,updated_at)
+        VALUES (?,NULLIF(?,''),?,NULLIF(?,''),?)
+        ON CONFLICT(id) DO UPDATE SET
+            source=excluded.source, usage_header=excluded.usage_header,
+            clash_yaml=excluded.clash_yaml, updated_at=excluded.updated_at,
+            update_hours=CASE WHEN excluded.source IS NULL THEN 0 ELSE subscriptions.update_hours END`,
+		id, source, info, yaml, time.Now().Unix())
 	if err != nil {
 		return 0, err
 	}
@@ -138,16 +139,6 @@ func (s *Store) ReplaceWithInfo(id, source string, nodes []model.Node, info, yam
 			return 0, err
 		}
 	}
-	for key, value := range map[string]string{"usage:" + id: info, "clash_yaml:" + id: yaml} {
-		if value == "" {
-			_, err = tx.Exec("DELETE FROM settings WHERE key=?", key)
-		} else {
-			_, err = tx.Exec("INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, value)
-		}
-		if err != nil {
-			return 0, err
-		}
-	}
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
@@ -155,22 +146,14 @@ func (s *Store) ReplaceWithInfo(id, source string, nodes []model.Node, info, yam
 }
 
 func (s *Store) RemoveSubscription(id string) error {
-	tx, err := s.db.Begin()
+	result, err := s.db.Exec("DELETE FROM subscriptions WHERE id=?", id)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
-	r, err := tx.Exec("DELETE FROM subscriptions WHERE id=?", id)
-	if err != nil {
-		return err
-	}
-	if count, _ := r.RowsAffected(); count != 1 {
+	if n, _ := result.RowsAffected(); n == 0 {
 		return errors.New("unknown subscription")
 	}
-	if _, err := tx.Exec("DELETE FROM settings WHERE key IN (?,?,?)", "usage:"+id, "clash_yaml:"+id, "pref:sub_updated:"+id); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *Store) ListNodes() ([]model.NodeSummary, error) {
@@ -248,24 +231,29 @@ func (s *Store) SetSetting(key, value string) error {
 	return err
 }
 
-func (s *Store) DeleteSetting(key string) error {
-	_, err := s.db.Exec("DELETE FROM settings WHERE key=?", key)
+func (s *Store) SetSelection(group, member string) error {
+	if member == "" {
+		_, err := s.db.Exec("DELETE FROM proxy_selections WHERE group_name=?", group)
+		return err
+	}
+	_, err := s.db.Exec(`INSERT INTO proxy_selections(group_name,member) VALUES (?,?)
+        ON CONFLICT(group_name) DO UPDATE SET member=excluded.member`, group, member)
 	return err
 }
 
-func (s *Store) ListSettingsByPrefix(prefix string) (map[string]string, error) {
-	rows, err := s.db.Query("SELECT key, value FROM settings WHERE key LIKE ?", prefix+"%")
+func (s *Store) Selections() (map[string]string, error) {
+	rows, err := s.db.Query("SELECT group_name,member FROM proxy_selections")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := make(map[string]string)
 	for rows.Next() {
-		var k, v string
-		if err := rows.Scan(&k, &v); err != nil {
+		var group, member string
+		if err := rows.Scan(&group, &member); err != nil {
 			return nil, err
 		}
-		out[k[len(prefix):]] = v
+		out[group] = member
 	}
 	return out, rows.Err()
 }

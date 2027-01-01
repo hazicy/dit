@@ -10,59 +10,29 @@ internal enum FeedAction { List, Refresh, RefreshAll, Remove, Import, Subscribe 
 internal sealed class SubscriptionService
 {
     public Node[] Nodes { get; private set; } = Array.Empty<Node>();
-    public Dictionary<string, SubscriptionDetail> Details { get; private set; } = new();
-    private readonly Dictionary<string, string> updated = new();
-    public string? UpdatedAt(string id) => updated.GetValueOrDefault(id);
+    public IReadOnlyDictionary<string, RtDetail> Details { get; private set; } = new Dictionary<string, RtDetail>();
+    public IEnumerable<string> RemoteIds => Details.Where(p => p.Value.Source.Length > 0).Select(p => p.Key);
     public event Action? Changed;
 
-    private static async Task<Node[]> Load() =>
-        (await RuntimeApi.Nodes()).Select(n => new Node(n.Id, n.Name, n.Subscription, n.Protocol)).ToArray();
-
-    public async Task Apply(FeedAction op, string id, string source)
+    public static async Task Apply(FeedAction op, string id, string source)
     {
-        try
+        switch (op)
         {
-            switch (op)
-            {
-                case FeedAction.Subscribe: await RuntimeApi.Subscribe(new(id, source)); break;
-                case FeedAction.Import: await RuntimeApi.ImportFeed(new(id, source)); break;
-                case FeedAction.Refresh: await RuntimeApi.RefreshFeed(id); break;
-                case FeedAction.Remove: await RuntimeApi.RemoveFeed(id); break;
-                case FeedAction.List: break;
-                default: throw new ArgumentOutOfRangeException(nameof(op));
-            }
-            Nodes = await Load();
+            case FeedAction.Subscribe: await RuntimeApi.Subscribe(new(id, source)); break;
+            case FeedAction.Import: await RuntimeApi.ImportFeed(new(id, source)); break;
+            case FeedAction.Refresh: await RuntimeApi.RefreshFeed(id); break;
+            case FeedAction.Remove: await RuntimeApi.RemoveFeed(id); break;
+            case FeedAction.List: break;
+            default: throw new ArgumentOutOfRangeException(nameof(op));
         }
-        catch (SubscriptionReloadException)
-        {
-            Nodes = await Load();
-            RecordChange(op, id);
-            throw;
-        }
-        if (op == FeedAction.List)
-        {
-            foreach (var name in Nodes.Select(n => n.Subscription).Distinct())
-                updated[name] = DitCore.GetSetting($"sub_updated:{name}");
-        }
-        else RecordChange(op, id);
     }
 
-    private void RecordChange(FeedAction op, string id)
+    public async Task Reload()
     {
-        if (op == FeedAction.Remove)
-        {
-            updated.Remove(id);
-            return;
-        }
-        var stamp = DateTime.Now.ToString("MM-dd HH:mm");
-        updated[id] = stamp;
-        DitCore.SetSetting($"sub_updated:{id}", stamp);
-    }
-
-    public async Task RefreshDetails()
-    {
-        Details = (await RuntimeApi.Details()).ToDictionary(p => p.Key, p =>
-            new SubscriptionDetail(p.Value.Source, p.Value.Upload, p.Value.Download, p.Value.Total, p.Value.Expire));
+        var nodes = await RuntimeApi.Nodes();
+        var details = await RuntimeApi.Details();
+        Nodes = nodes.Select(n => new Node(n.Id, n.Name, n.Subscription, n.Protocol)).ToArray();
+        Details = details;
         Changed?.Invoke();
     }
 }

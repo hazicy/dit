@@ -68,6 +68,7 @@ internal sealed class AppState
     public bool Running { get; private set; }
     public bool SystemProxyEnabled { get; private set; } = true;
     public bool TunEnabled { get; private set; }
+    public ProxyBypass Bypass { get; private set; } = ProxyBypass.Default;
     public bool CloseToTray { get; private set; } = true;
     public string Mode { get; private set; } = "rule";
     public string StatusText { get; private set; } = "未连接";
@@ -86,13 +87,22 @@ internal sealed class AppState
         dispatcher = uiDispatcher;
         var root = Environment.GetEnvironmentVariable("DIT_HOME") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "dit");
-        if (DitCore.dit_init(root) != 0)
-            throw new InvalidOperationException("无法初始化 dit");
+        KernelHost.Initialize(root);
 
         Mode = DitCore.GetMode();
         TunEnabled = DitCore.GetTun();
         SystemProxyEnabled = DitCore.GetSetting("system_proxy", "1") == "1";
         CloseToTray = DitCore.GetSetting("close_to_tray", "1") == "1";
+        var saved = DitCore.GetSetting("proxy_bypass");
+        if (saved.Length > 0)
+        {
+            try
+            {
+                var loaded = System.Text.Json.JsonSerializer.Deserialize<ProxyBypass>(saved);
+                Bypass = loaded is { Entries: not null } ? loaded : ProxyBypass.Default;
+            }
+            catch (System.Text.Json.JsonException) { Bypass = ProxyBypass.Default; }
+        }
         initialized = true;
     }
 
@@ -101,7 +111,7 @@ internal sealed class AppState
         closed = true;
         DelayTests.Reset();
         SystemProxy.Disable();
-        DitCore.dit_shutdown();
+        KernelHost.Shutdown();
     }
 
     public async Task ToggleConnection()
@@ -120,9 +130,11 @@ internal sealed class AppState
             if (Nodes.Length == 0) return;
             StatusText = "连接中";
             NotifyState();
+            if (TunEnabled) await EnsureService();
+            if (closed) return;
             await DitCore.ConnectAll();
-            if (closed) { DitCore.DisconnectSync(); return; }
-            if (SystemProxyEnabled) SystemProxy.Enable($"127.0.0.1:{MixedPort}");
+            if (closed) return;
+            if (SystemProxyEnabled) SystemProxy.Enable($"127.0.0.1:{MixedPort}", Bypass);
             Traffic.Reset();
             Running = true;
             StatusText = "已连接";
@@ -137,9 +149,22 @@ internal sealed class AppState
             _ = WatchTraffic(generation);
             await RefreshGroups();
         }
-        catch (Exception e)
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
             if (!Running) StatusText = "未连接";
+        }
+        catch (Exception e)
+        {
+            if (!Running)
+            {
+                StatusText = "未连接";
+                if (!closed)
+                {
+                    SystemProxy.Disable();
+                    try { await DitCore.Pause(); }
+                    catch (Exception cleanup) { EmitError(cleanup.Message); }
+                }
+            }
             EmitError(e.Message);
         }
         finally
@@ -175,7 +200,7 @@ internal sealed class AppState
     {
         await DitCore.SetMixedPort(port);
         if (Running && SystemProxyEnabled)
-            SystemProxy.Enable($"127.0.0.1:{port}");
+            SystemProxy.Enable($"127.0.0.1:{port}", Bypass);
         NotifyState();
     }
 
@@ -185,10 +210,22 @@ internal sealed class AppState
         DitCore.SetSetting("system_proxy", enabled ? "1" : "0");
         if (Running)
         {
-            if (enabled) SystemProxy.Enable($"127.0.0.1:{MixedPort}");
+            if (enabled) SystemProxy.Enable($"127.0.0.1:{MixedPort}", Bypass);
             else SystemProxy.Disable();
         }
         NotifyState();
+    }
+
+    public void SetBypass(ProxyBypass next)
+    {
+        if (Running && SystemProxyEnabled) SystemProxy.Enable($"127.0.0.1:{MixedPort}", next);
+        try { DitCore.SetSetting("proxy_bypass", System.Text.Json.JsonSerializer.Serialize(next)); }
+        catch
+        {
+            if (Running && SystemProxyEnabled) SystemProxy.Enable($"127.0.0.1:{MixedPort}", Bypass);
+            throw;
+        }
+        Bypass = next;
     }
 
     public void SetCloseToTray(bool enabled)
@@ -200,45 +237,64 @@ internal sealed class AppState
 
     public async Task SetTun(bool enabled)
     {
-        if (enabled && !LaunchAtLogin.IsElevated())
+        if (closed || Busy || SwitchingMode || TunEnabled == enabled) { NotifyState(); return; }
+        Busy = true;
+        NotifyState();
+        try
         {
-            var exe = Environment.ProcessPath;
-            if (string.IsNullOrWhiteSpace(exe)) return;
-            try
+            if (Running && enabled) await EnsureService();
+            if (closed) return;
+            await DitCore.SetTUN(enabled);
+            TunEnabled = enabled;
+            if (Running) await RefreshGroups();
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { }
+        catch (Exception e) { EmitError(e.Message); }
+        finally
+        {
+            Busy = false;
+            NotifyState();
+        }
+    }
+
+    // Switching is necessary only when first installing the service.
+    // Request consent before disrupting the current listener.
+    private async Task EnsureService()
+    {
+        if (KernelHost.UsingService) return;
+        if (!KernelHost.Installed) await KernelHost.Manage(true);
+        if (closed) return;
+        await KernelHost.SelectAsync(true);
+    }
+
+    public async Task ManageService()
+    {
+        if (closed || Running || Busy || SwitchingMode) return;
+        Busy = true;
+        NotifyState();
+        try
+        {
+            if (!KernelHost.Installed)
             {
-                await DitCore.SetTUN(true);
-                Process.Start(new ProcessStartInfo(exe, "--elevated")
-                {
-                    UseShellExecute = true,
-                    Verb = "runas"
-                });
-                Shutdown();
-                Environment.Exit(0);
+                await EnsureService();
+                Toast("TUN 服务已安装");
             }
-            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            else
             {
+                if (KernelHost.UsingService) await KernelHost.SelectAsync(false);
+                if (closed) return;
+                await KernelHost.Manage(false);
+                if (closed) return;
                 await DitCore.SetTUN(false);
                 TunEnabled = false;
-                NotifyState();
+                if (Nodes.Length > 0) await DitCore.StartCore();
+                Toast("TUN 服务已卸载");
             }
-            catch (Exception e)
-            {
-                TunEnabled = false;
-                NotifyState();
-                EmitError(e.Message);
-            }
-            return;
+            await RefreshGroups();
         }
-
-        TunEnabled = enabled;
-        NotifyState();
-        try { await DitCore.SetTUN(enabled); }
-        catch (Exception e)
-        {
-            TunEnabled = !enabled;
-            NotifyState();
-            EmitError(e.Message);
-        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { }
+        catch (Exception ex) { EmitError(ex.Message); }
+        finally { Busy = false; NotifyState(); }
     }
 
     public async Task SelectGroupProxy(string group, string member)
@@ -341,13 +397,13 @@ internal sealed class AppState
         try
         {
             var all = op == FeedAction.RefreshAll;
-            var ids = all ? Subscriptions.Details.Keys.ToArray() : new[] { id };
+            var ids = all ? Subscriptions.RemoteIds.ToArray() : new[] { id };
             var failures = new List<string>();
             bool reloadFailed = false;
             foreach (var name in ids)
             {
                 if (closed) return;
-                try { await Subscriptions.Apply(all ? FeedAction.Refresh : op, name, source); }
+                try { await SubscriptionService.Apply(all ? FeedAction.Refresh : op, name, source); }
                 catch (Exception e)
                 {
                     reloadFailed |= e is SubscriptionReloadException;
@@ -358,7 +414,7 @@ internal sealed class AppState
             if (failures.Count > 0) EmitError(string.Join("，", failures));
             if (failures.Count == ids.Length && !reloadFailed) return;
 
-            await Subscriptions.RefreshDetails();
+            await Subscriptions.Reload();
             if (closed) return;
             if (Running && (Nodes.Length == 0 || !DitCore.Active())) Reset();
             if (Nodes.Length > 0 && !reloadFailed)
@@ -416,15 +472,43 @@ internal sealed class AppState
             catch
             {
                 if (closed || current != generation) return;
-                if (!DitCore.Active())
+                if (!Busy && !SwitchingMode && !DitCore.Active())
                 {
-                    Reset();
-                    EmitError("代理进程已退出");
+                    await RecoverConnection(current);
                     return;
                 }
                 await Task.Delay(1000);
             }
         }
+    }
+
+    private async Task RecoverConnection(int current)
+    {
+        Busy = true;
+        StatusText = "正在恢复连接";
+        SystemProxy.Disable();
+        NotifyState();
+        try
+        {
+            await DitCore.Disconnect();
+            if (closed || current != generation) return;
+            await DitCore.StartCore();
+            await DitCore.ConnectAll();
+            if (closed || current != generation) return;
+            if (SystemProxyEnabled) SystemProxy.Enable($"127.0.0.1:{MixedPort}", Bypass);
+            StatusText = "已连接";
+            await RefreshGroups();
+            _ = WatchTraffic(current);
+        }
+        catch (Exception e)
+        {
+            if (closed) return;
+            Reset();
+            try { await DitCore.Pause(); }
+            catch (Exception cleanup) { EmitError(cleanup.Message); }
+            EmitError($"恢复连接失败：{e.Message}");
+        }
+        finally { Busy = false; NotifyState(); }
     }
 
     private void Dispatch(Action action)

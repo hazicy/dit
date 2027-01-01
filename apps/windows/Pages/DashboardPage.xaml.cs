@@ -140,6 +140,7 @@ public sealed partial class DashboardPage : UserControl
         ProxyAddressText.Text = $"127.0.0.1:{state.MixedPort}";
 
         QuickSysProxy.IsOn = state.SystemProxyEnabled;
+        QuickTun.IsEnabled = !state.Busy && !state.SwitchingMode;
         QuickTun.IsOn = state.TunEnabled;
         syncing = false;
     }

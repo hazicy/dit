@@ -249,3 +249,112 @@ func (*stubKernel) CheckProvider(name string) error          { return nil }
 func (s *stubKernel) RuntimeOptions() kernel.StartOptions    { return kernel.StartOptions{} }
 func (s *stubKernel) Reload(string, map[string]string) error { return s.stopErr }
 func (s *stubKernel) Configure(model.Overrides) error        { return nil }
+
+type tunProbe struct {
+	stubKernel
+	changes []bool
+	reject  bool
+}
+
+func (k *tunProbe) SetTUN(enabled bool) error {
+	if k.reject {
+		return errors.New("rejected")
+	}
+	k.changes = append(k.changes, enabled)
+	return nil
+}
+
+func TestWarmKernelDefersTUNUntilConnect(t *testing.T) {
+	k := &tunProbe{}
+	a, err := app.New(t.TempDir(), k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if err := a.SetTUNEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	if !a.TUNEnabled() || len(k.changes) != 0 {
+		t.Fatal("preference touched warm kernel")
+	}
+	if err := a.ConnectAll(kernel.StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Pause(); err != nil {
+		t.Fatal(err)
+	}
+	if len(k.changes) != 2 || !k.changes[0] || k.changes[1] || !a.TUNEnabled() {
+		t.Fatalf("unexpected TUN lifecycle: %v", k.changes)
+	}
+}
+
+func TestTUNChangesWhileConnected(t *testing.T) {
+	k := &tunProbe{}
+	a, err := app.New(t.TempDir(), k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if err := a.ConnectAll(kernel.StartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetTUNEnabled(true); err != nil || !a.TUNEnabled() || len(k.changes) != 1 || !k.changes[0] {
+		t.Fatal(k.changes, err)
+	}
+	k.reject = true
+	if err := a.SetTUNEnabled(false); err == nil || !a.TUNEnabled() {
+		t.Fatal("failed change persisted")
+	}
+	k.reject = false
+	if err := a.Pause(); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetTUNEnabled(false); err != nil || a.TUNEnabled() || len(k.changes) != 2 {
+		t.Fatal("standby changed listener", k.changes, err)
+	}
+}
+
+type switchProbe struct {
+	stubKernel
+	active bool
+	fail   error
+	opts   kernel.StartOptions
+}
+
+func (p *switchProbe) Active() bool                        { return p.active }
+func (p *switchProbe) RuntimeOptions() kernel.StartOptions { return p.opts }
+func (p *switchProbe) Start(_ string, opts kernel.StartOptions) error {
+	p.active, p.opts = p.fail == nil, opts
+	return p.fail
+}
+func (p *switchProbe) Stop() error { p.active = false; return nil }
+
+func TestReplaceKernelKeepsServicesAndRollsBack(t *testing.T) {
+	first, second := &switchProbe{}, &switchProbe{}
+	second.memory = 42
+	a, err := app.New(t.TempDir(), first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if _, err := a.Subscriptions.ImportSubscription("demo", "ss://YWVzLTEyOC1nY206dGVzdA==@127.0.0.1:24443#local"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.ConnectAll(kernel.StartOptions{AllowLAN: true}); err != nil {
+		t.Fatal(err)
+	}
+	subs, traffic := a.Subscriptions, a.Traffic
+	if err := a.ReplaceKernel(second); err != nil {
+		t.Fatal(err)
+	}
+	if first.active || !second.active || !second.opts.AllowLAN || a.Monitor.Memory() != 42 || a.Subscriptions != subs || a.Traffic != traffic {
+		t.Fatal("kernel switch lost runtime options or service state")
+	}
+	failure := errors.New("start failed")
+	if err := a.ReplaceKernel(&switchProbe{fail: failure}); !errors.Is(err, failure) {
+		t.Fatal(err)
+	}
+	if !second.active || a.Monitor.Memory() != 42 || a.State() != model.StateConnected {
+		t.Fatal("previous kernel was not restored")
+	}
+}

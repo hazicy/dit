@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace Dit.Services;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal static class SystemProxy
 {
     private const string KeyPath = @"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
@@ -18,7 +19,7 @@ internal static class SystemProxy
     [DllImport("wininet.dll", SetLastError = true)]
     private static extern bool InternetSetOption(IntPtr hInternet, int dwOption, IntPtr lpBuffer, int dwBufferLength);
 
-    public static void Enable(string server = "127.0.0.1:2080")
+    public static void Enable(string server, ProxyBypass bypass)
     {
         using var key = Registry.CurrentUser.OpenSubKey(KeyPath, writable: true);
         if (key == null) return;
@@ -31,7 +32,7 @@ internal static class SystemProxy
         }
         key.SetValue("ProxyEnable", 1, RegistryValueKind.DWord);
         key.SetValue("ProxyServer", server, RegistryValueKind.String);
-        key.SetValue("ProxyOverride", "localhost;127.*;10.*;172.16.*;192.168.*;<local>", RegistryValueKind.String);
+        key.SetValue("ProxyOverride", bypass.Merge(prevOverride as string), RegistryValueKind.String);
         Notify();
     }
 

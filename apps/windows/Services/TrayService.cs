@@ -24,6 +24,9 @@ internal sealed class TrayService : IDisposable
     private static readonly Microsoft.UI.Xaml.Media.FontFamily LucideFont = new("ms-appx:///Assets/Fonts/lucide.ttf#lucide");
     private readonly MenuFlyoutItem trayToggle = new() { Icon = new FontIcon { FontFamily = LucideFont, Glyph = "\uE0E8" } };
     private readonly ToggleMenuFlyoutItem traySysProxy = new() { Text = "系统代理" };
+    private readonly ToggleMenuFlyoutItem tun = new() { Text = "TUN 模式" };
+    private bool groupsDirty = true;
+    private readonly MenuFlyoutSubItem groups = new() { Text = "策略组" };
     private readonly RadioMenuFlyoutItem[] trayModes =
     {
         new() { Text = "规则", Tag = "rule" },
@@ -57,13 +60,19 @@ internal sealed class TrayService : IDisposable
         menu.Items.Add(show);
         menu.Items.Add(trayToggle);
         menu.Items.Add(traySysProxy);
+        tun.Click += async (_, _) => await state.SetTun(tun.IsChecked);
+        menu.Items.Add(tun);
         menu.Items.Add(modes);
+        menu.Items.Add(groups);
+        menu.Opening += (_, _) => PopulateGroups();
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(exit);
         icon.ContextFlyout = menu;
         Sync();
         icon.ForceCreate();
         state.StateChanged += Sync;
+        state.GroupsChanged += InvalidateGroups;
+        state.DelayTests.Changed += InvalidateGroups;
     }
 
     private async void TrayMode_Click(object sender, RoutedEventArgs e)
@@ -72,6 +81,45 @@ internal sealed class TrayService : IDisposable
     }
 
     private async void TrayToggle_Click(object sender, RoutedEventArgs e) => await state.ToggleConnection();
+
+    private void InvalidateGroups() => groupsDirty = true;
+
+    private void PopulateGroups()
+    {
+        groups.IsEnabled = !state.Busy && !state.SwitchingMode && state.Groups.Length > 0;
+        if (!groups.IsEnabled || !groupsDirty) return;
+        groupsDirty = false;
+        groups.Items.Clear();
+        foreach (var group in state.Groups)
+        {
+            var submenu = new MenuFlyoutSubItem { Text = $"{group.Name} · {group.NowDisplay}" };
+            if (group.IsFixed)
+            {
+                var reset = new MenuFlyoutItem { Text = "恢复自动" };
+                reset.Click += async (_, _) => await state.UnfixGroupProxy(group.Name);
+                submenu.Items.Add(reset);
+            }
+            var test = new MenuFlyoutItem { Text = "测试该组延迟",
+                IsEnabled = !state.DelayTests.TestingAll && !state.DelayTests.TestingGroup(group.Name) };
+            test.Click += async (_, _) => await state.TestGroupDelays(group.Name);
+            submenu.Items.Add(test);
+            submenu.Items.Add(new MenuFlyoutSeparator());
+            foreach (var member in group.Proxies ?? Array.Empty<string>())
+            {
+                var delay = state.DelayTests.Results.TryGetValue(member, out var ms)
+                    ? ms > 0 ? $" · {ms} ms" : " · 超时" : "";
+                var item = new ToggleMenuFlyoutItem { Text = member + delay,
+                    IsChecked = member == group.Now, IsEnabled = group.IsSelectable };
+                item.Click += async (_, _) =>
+                {
+                    InvalidateGroups();
+                    await state.SelectGroupProxy(group.Name, member);
+                };
+                submenu.Items.Add(item);
+            }
+            groups.Items.Add(submenu);
+        }
+    }
 
     private void Sync()
     {
@@ -82,6 +130,8 @@ internal sealed class TrayService : IDisposable
         }
         trayToggle.Text = state.Running ? "断开" : "连接";
         trayToggle.IsEnabled = !state.SwitchingMode && !state.Busy && (state.Running || state.Nodes.Length > 0);
+        tun.IsChecked = state.TunEnabled;
+        tun.IsEnabled = !state.Busy && !state.SwitchingMode;
         traySysProxy.IsChecked = state.SystemProxyEnabled;
         icon.ToolTipText = $"dit · {state.StatusText}";
     }
@@ -89,6 +139,8 @@ internal sealed class TrayService : IDisposable
     public void Dispose()
     {
         state.StateChanged -= Sync;
+        state.GroupsChanged -= InvalidateGroups;
+        state.DelayTests.Changed -= InvalidateGroups;
         icon.Dispose();
         drawingIcon?.Dispose();
     }

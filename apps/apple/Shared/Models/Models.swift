@@ -138,15 +138,7 @@ struct ProxyGroup: Identifiable, Hashable, Decodable {
     }
 }
 
-struct SubscriptionDetail: Hashable, Decodable {
-    let source: String
-    let upload: Int64?
-    let download: Int64?
-    let total: Int64?
-    let expire: Int64?
-    let updateHours: Int
-    let updatedAt: Int64
-
+extension RtDetail {
     var isRemote: Bool {
         let lower = source.lowercased()
         return lower.hasPrefix("https://") || lower.hasPrefix("http://")

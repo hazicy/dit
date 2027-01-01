@@ -19,10 +19,10 @@ internal sealed class SubRowItem
     public Visibility UsageVisibility => Usage.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility BarVisibility { get; } = Visibility.Collapsed;
 
-    public SubRowItem(string id, int count, string? updated, SubscriptionDetail? detail)
+    public SubRowItem(string id, int count, RtDetail? detail)
     {
         Id = id;
-        Remote = detail != null;
+        Remote = !string.IsNullOrEmpty(detail?.Source);
         if (detail is { Total: > 0, Upload: long up, Download: long down })
         {
             var total = detail.Total.Value;
@@ -33,7 +33,9 @@ internal sealed class SubRowItem
         }
         if (detail?.Expire is long expiry)
             Usage += (Usage.Length == 0 ? "" : "  ·  ") + $"{DateTimeOffset.FromUnixTimeSeconds(expiry).LocalDateTime:yyyy-MM-dd} 到期";
-        MetaText = string.IsNullOrEmpty(updated) ? $"{count} 个节点" : $"{count} 个节点 · {updated}";
+        MetaText = detail is { UpdatedAt: > 0 }
+            ? $"{count} 个节点 · {DateTimeOffset.FromUnixTimeSeconds(detail.UpdatedAt).LocalDateTime:MM-dd HH:mm}"
+            : $"{count} 个节点";
     }
 }
 
@@ -95,7 +97,7 @@ public sealed partial class SubscriptionsPage : UserControl
         RefreshAllButton.Click += async (_, _) =>
         {
             await state.RefreshAllSubscriptions();
-            if (state.Running || DitCore.KernelMemory() > 0)
+            if (state.Running || DitCore.Active())
             {
                 try { await DitCore.UpdateProviders(); } catch { }
             }
@@ -172,7 +174,7 @@ public sealed partial class SubscriptionsPage : UserControl
     {
         var list = state.Nodes
             .GroupBy(n => n.Subscription)
-            .Select(g => new SubRowItem(g.Key, g.Count(), state.Subscriptions.UpdatedAt(g.Key), state.Subscriptions.Details.TryGetValue(g.Key, out var detail) ? detail : null))
+            .Select(g => new SubRowItem(g.Key, g.Count(), state.Subscriptions.Details.TryGetValue(g.Key, out var detail) ? detail : null))
             .ToArray();
         SubsRepeater.ItemsSource = list;
         EmptySubsText.Visibility = list.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -182,7 +184,7 @@ public sealed partial class SubscriptionsPage : UserControl
     {
         var enabled = !state.Busy && !state.SwitchingMode;
         SubscriptionList.IsEnabled = AddSubButton.IsEnabled = enabled;
-        RefreshAllButton.IsEnabled = enabled && state.Subscriptions.Details.Count > 0;
+        RefreshAllButton.IsEnabled = enabled && state.Subscriptions.RemoteIds.Any();
         UpdateProgress.IsIndeterminate = state.UpdatingSubscriptions;
         UpdateProgress.Visibility = state.UpdatingSubscriptions ? Visibility.Visible : Visibility.Collapsed;
         if (showingProviders) _ = RefreshProviders();
@@ -196,7 +198,7 @@ public sealed partial class SubscriptionsPage : UserControl
         {
             nameBox.Text = editId;
             nameBox.IsReadOnly = true;
-            if (state.Subscriptions.Details.TryGetValue(editId, out var current)) sourceBox.Text = current.Source;
+            if (state.Subscriptions.Details.TryGetValue(editId, out var current) && current.Source.Length > 0) sourceBox.Text = current.Source;
             else sourceBox.PlaceholderText = "粘贴新配置以替换本地节点";
         }
         var panel = new StackPanel { Spacing = 12, Width = 400 };
@@ -234,7 +236,7 @@ public sealed partial class SubscriptionsPage : UserControl
 
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuFlyoutItem { Tag: string id } || !state.Subscriptions.Details.TryGetValue(id, out var detail)) return;
+        if (sender is not MenuFlyoutItem { Tag: string id } || !state.Subscriptions.Details.TryGetValue(id, out var detail) || detail.Source.Length == 0) return;
         try
         {
             var data = new DataPackage();

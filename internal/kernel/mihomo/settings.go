@@ -90,7 +90,7 @@ func (e *EmbeddedEngine) Inspect() (model.Runtime, error) {
 	return model.Runtime{Mode: tunnel.Mode().String(), Log: mlog.Level().String(), MixedPort: listener.GetPorts().MixedPort,
 		TCP: dialer.GetTcpConcurrent(), Unified: adapter.UnifiedDelay.Load(), VPN: e.opts.VPN,
 		Stack: strings.ToLower(t.Stack.String()), MTU: int(t.MTU), Hijack: append([]string{}, t.DNSHijack...),
-		DNSMode: d.EnhancedMode.String(), Servers: len(d.NameServer), Upstreams: append([]string{}, d.NameServer...), FakeRange: d.FakeIPRange,
+		DNSMode: d.EnhancedMode.String(), Upstreams: append([]string{}, d.NameServer...), FakeRange: d.FakeIPRange,
 		TestURL: e.testURLLocked(),
 		DNS:     d.Enable, IPv6: d.IPv6, Fake: d.EnhancedMode == constant.DNSFakeIP,
 		Sniffer: tunnel.IsSniffing(), Override: cfg.Sniffer.OverrideDest}, nil
@@ -142,6 +142,7 @@ func (e *EmbeddedEngine) Configure(o model.Overrides) error {
 		}
 	}
 	mlog.SetLevel(cfg.LogLevel)
+	e.snapshotLogLevel()
 	dialer.SetTcpConcurrent(cfg.TCPConcurrent)
 	adapter.UnifiedDelay.Store(cfg.UnifiedDelay)
 	e.raw = raw

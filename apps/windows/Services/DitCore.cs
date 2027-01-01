@@ -1,14 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
 namespace Dit.Services;
 
-internal sealed record SubscriptionDetail(string Source, long? Upload, long? Download, long? Total, long? Expire);
 internal sealed record LogEntry(string Time, string Level, string Message);
 internal sealed record RuleInfo(string Type, string Payload, string Proxy, int Size, int Index, ulong Generation, bool Disabled, ulong Hits)
 {
@@ -58,25 +56,10 @@ internal sealed record ConnectionInfo(
 
 internal static class DitCore
 {
-    private const string Library = "dit_ffi";
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_init(
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string root);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int dit_shutdown();
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr dit_request([MarshalAs(UnmanagedType.LPUTF8Str)] string request);
-
-    [DllImport(Library, CallingConvention = CallingConvention.Cdecl)]
-    private static extern void dit_free(IntPtr ptr);
 
     internal static bool Active() => CallSync<bool>(nameof(RuntimeApi.Active));
     internal static bool GetTun() => CallSync<bool>(nameof(RuntimeApi.TUNEnabled));
-    internal static void DisconnectSync() => CallSync<bool>(nameof(RuntimeApi.Disconnect));
 
     internal static string GetSetting(string key, string fallback = "")
     {
@@ -145,27 +128,22 @@ internal static class DitCore
     internal static async Task<RuleInfo[]> Rules() =>
         (await RuntimeApi.Rules()).Select(r => new RuleInfo(r.Type, r.Payload, r.Proxy, r.Size ?? 0, r.Index, r.Generation, r.Disabled, r.Hits)).ToArray();
 
-    internal static ulong KernelMemory() => CallSync<ulong>(nameof(RuntimeApi.Memory));
-
     internal static Task FlushDns() => RuntimeApi.FlushDNS();
 
     internal static Task UpdateProviders() => RuntimeApi.UpdateProviders();
 
     private static T CallSync<T>(string method, object? parameters = null)
     {
-        var ptr = dit_request(JsonSerializer.Serialize(new { method, @params = parameters }));
-        try
+        var request = JsonSerializer.Serialize(new { method, @params = parameters });
+        var response = KernelHost.Request(request);
+        using var reply = JsonDocument.Parse(response);
+        if (reply.RootElement.TryGetProperty("error", out var error))
         {
-            using var reply = JsonDocument.Parse(Marshal.PtrToStringUTF8(ptr)!);
-            if (reply.RootElement.TryGetProperty("error", out var error))
-            {
-                if (reply.RootElement.TryGetProperty("saved", out var saved) && saved.GetBoolean())
-                    throw new SubscriptionReloadException("订阅变更已保存，但内核重载失败");
-                throw new InvalidOperationException(error.GetString());
-            }
-            return reply.RootElement.GetProperty("data").Deserialize<T>(JsonOpts) ?? throw new InvalidOperationException("未收到内核数据");
+            if (reply.RootElement.TryGetProperty("saved", out var saved) && saved.GetBoolean())
+                throw new SubscriptionReloadException("订阅变更已保存，但内核重载失败");
+            throw new InvalidOperationException(error.GetString());
         }
-        finally { dit_free(ptr); }
+        return reply.RootElement.GetProperty("data").Deserialize<T>(JsonOpts) ?? throw new InvalidOperationException("未收到内核数据");
     }
 
     internal static Task<T> Call<T>(string method, object? parameters = null) =>

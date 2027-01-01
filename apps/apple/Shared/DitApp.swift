@@ -22,9 +22,6 @@ struct DitApp: App {
                         openWindow(id: "main")
                     }
                 }
-                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-                    store.cleanupOnTerminate()
-                }
                 #endif
         }
         #if os(macOS)
@@ -41,6 +38,7 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
     private var openMainWindow: (() -> Void)?
     private var globalMonitor: Any?
     private var closeObserver: Any?
+    private var terminationObserver: Any?
 
     func setup(store: CoreStore, openMainWindow: @escaping () -> Void) {
         self.openMainWindow = openMainWindow
@@ -62,6 +60,12 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
 
         observeConnectionState(store: store)
 
+        terminationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { store.cleanupOnTerminate() }
+        }
+
         closeObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification,
             object: nil,
@@ -71,7 +75,11 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
             Task { @MainActor in
                 let hasMainWindow = NSApp.windows.contains { $0.canBecomeMain && $0.isVisible }
                 if !hasMainWindow {
-                    NSApp.setActivationPolicy(.accessory)
+                    if UserDefaults.standard.object(forKey: "closeToTray") as? Bool ?? true {
+                        NSApp.setActivationPolicy(.accessory)
+                    } else {
+                        NSApp.terminate(nil)
+                    }
                 }
             }
         }

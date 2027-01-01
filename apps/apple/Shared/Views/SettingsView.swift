@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @AppStorage("closeToTray") private var closeToTray = true
     @Bindable var store: CoreStore
     @State private var portInput: String = ""
 
@@ -22,6 +23,7 @@ struct SettingsView: View {
             #if os(macOS)
             Section("常规") {
                 SettingsToggle(icon: "lucide-power", title: "登录时启动", isOn: Binding(get: { store.launchAtLogin }, set: store.setLaunchAtLogin))
+                SettingsToggle(icon: "lucide-power", title: "关闭最后一个窗口后在菜单栏继续运行", isOn: $closeToTray)
             }
             #endif
 

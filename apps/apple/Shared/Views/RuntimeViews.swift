@@ -135,7 +135,17 @@ struct HealthSheetView: View {
 
 struct TrafficAnalyticsView: View {
     let store: CoreStore
-    @State private var mode = 0 // 0=live, 1=today, 2=month
+    @State private var mode = 0
+    @State private var date = Date()
+
+    private var period: String {
+        guard mode != 0 else { return "" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = mode == 1 ? "yyyy-MM-dd" : "yyyy-MM"
+        return formatter.string(from: date)
+    }
     @State private var dimension = ""
     @State private var summary = "等待实时流量采样…"
     @State private var entries: [RtUsage] = []
@@ -151,10 +161,18 @@ struct TrafficAnalyticsView: View {
             Section {
                 Picker("范围", selection: $mode) {
                     Text("实时").tag(0)
-                    Text("今日").tag(1)
-                    Text("本月").tag(2)
+                    Text("按日").tag(1)
+                    Text("按月").tag(2)
                 }
                 .pickerStyle(.segmented)
+
+                if mode != 0 {
+                    HStack {
+                        DatePicker("日期", selection: $date, in: ...Date(), displayedComponents: .date)
+                        Button(mode == 1 ? "今日" : "本月") { date = Date() }
+                            .buttonStyle(.borderless)
+                    }
+                }
 
                 Picker("维度", selection: $dimension) {
                     Text("全部").tag("")
@@ -203,28 +221,31 @@ struct TrafficAnalyticsView: View {
             }
         }
         .formStyle(.grouped)
-        .task(id: mode) {
-            if mode == 0 {
+        .task(id: period) { [period] in
+            entries = []
+            if period.isEmpty {
                 summary = "等待实时流量采样…"
                 while !Task.isCancelled {
                     do {
                         let live = try await store.apiLive()
+                        guard !Task.isCancelled else { return }
                         summary = "实时速率  ↑ \(TrafficMonitor.formatBytes(Double(live.rates.uploadRate)))/s   ↓ \(TrafficMonitor.formatBytes(Double(live.rates.downloadRate)))/s"
                         entries = live.entries
                     } catch {
+                        guard !Task.isCancelled else { return }
                         summary = error.localizedDescription
                         entries = []
                         return
                     }
                 }
             } else {
-                let fmt = DateFormatter()
-                fmt.dateFormat = mode == 1 ? "yyyy-MM-dd" : "yyyy-MM"
-                let period = fmt.string(from: Date())
                 summary = "历史统计（\(period)）"
                 do {
-                    entries = try await store.apiHistory(period)
+                    let history = try await store.apiHistory(period)
+                    guard !Task.isCancelled else { return }
+                    entries = history
                 } catch {
+                    guard !Task.isCancelled else { return }
                     summary = error.localizedDescription
                     entries = []
                 }

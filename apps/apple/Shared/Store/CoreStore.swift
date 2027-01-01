@@ -17,7 +17,7 @@ final class CoreStore {
     var nodes: [Node] = []
     var groups: [ProxyGroup] = []
     var connections: [Connection] = []
-    var subscriptionDetails: [String: SubscriptionDetail] = [:]
+    var subscriptionDetails: [String: RtDetail] = [:]
     var logs: [LogEntry] = []
     var rules: [RuleItem] = []
     var kernelMemory: Int64 = 0
@@ -168,17 +168,7 @@ final class CoreStore {
     func reloadSubscriptionDetails() {
         Task {
             if let decoded = try? await apiDetails() {
-                subscriptionDetails = decoded.mapValues {
-                    SubscriptionDetail(
-                        source: $0.source,
-                        upload: $0.upload,
-                        download: $0.download,
-                        total: $0.total,
-                        expire: $0.expire,
-                        updateHours: $0.updateHours,
-                        updatedAt: $0.updatedAt
-                    )
-                }
+                subscriptionDetails = decoded
             }
         }
     }
@@ -436,29 +426,22 @@ final class CoreStore {
         guard enabled != tunEnabled else { return }
         tunEnabled = enabled
         #if os(macOS)
-        guard isConnected else {
-            Task { _ = try? await apiSetTUNEnabled(enabled) }
-            showToast(enabled ? "连接后将自动开启 TUN 模式" : "已关闭 TUN 模式")
-            return
-        }
         Task {
             do {
-                if self.daemonRunning {
-                    _ = try await self.apiSetTUNEnabled(enabled)
-                    self.showToast(enabled ? "已开启 TUN 模式" : "已关闭 TUN 模式")
-                } else if enabled && self.localRunning {
-                    try await self.performThrowing {
-                        self.localRunning = false
-                        self.stopTrafficUpdates()
+                if enabled && localRunning {
+                    try await performThrowing {
                         try await self.startDaemon(enableTUN: true)
-                        self.showToast("已开启 TUN 模式")
                     }
+                } else {
+                    _ = try await apiSetTUNEnabled(enabled)
                 }
-            } catch DaemonError.userCanceled {
-                self.tunEnabled = !enabled
+                guard tunEnabled == enabled else { return }
+                showToast(enabled ? (isConnected ? "已开启 TUN 模式" : "连接后将自动开启 TUN 模式") : "已关闭 TUN 模式")
             } catch {
-                self.tunEnabled = !enabled
-                self.errorMessage = error.localizedDescription
+                guard tunEnabled == enabled else { return }
+                tunEnabled = !enabled
+                if case DaemonError.userCanceled = error { return }
+                errorMessage = error.localizedDescription
             }
         }
         #endif
@@ -485,8 +468,10 @@ final class CoreStore {
     private func startDaemon(enableTUN: Bool) async throws {
         self.localConnecting = true
         defer { self.localConnecting = false }
-        self.client?.stop()
         try await DaemonClient.ensureInstalledAndRunning()
+        self.localRunning = false
+        self.stopTrafficUpdates()
+        self.client?.stop()
         self.daemonInstalled = DaemonClient.isInstalled
         let root = Self.sharedContainerURL().path
         try await Task.detached {

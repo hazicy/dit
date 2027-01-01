@@ -35,7 +35,7 @@ struct SettingsEditor: View {
             SettingsListEditor(
                 title: kind.rawValue,
                 hint: "支持粘贴多个上游 DNS 地址，用逗号或换行分隔。",
-                original: runtime.upstreams ?? [],
+                original: runtime.upstreams,
                 validate: { $0.isEmpty ? "请至少保留一个服务器" : nil }
             ) { entries in
                 saved(try await store.apiApply(RtOverrides(servers: entries)))

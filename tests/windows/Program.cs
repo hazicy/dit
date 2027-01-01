@@ -20,8 +20,8 @@ Check(traffic.TotalTraffic == "0B" && traffic.DownloadSpeed == "—", "Session r
 
 ProxyGroup[] groups =
 [
-    new("group", "Selector", "A", null, ["A", "B", "DIRECT", "REJECT", "region"], null, null),
-    new("region", "Selector", "A", null, ["A", "C"], null, null)
+    new("group", "Selector", null, true, "A", null, null, null, ["A", "B", "DIRECT", "REJECT", "region"], null, null),
+    new("region", "Selector", null, true, "A", null, null, null, ["A", "C"], null, null)
 ];
 var measured = new List<string>();
 var tests = new DelayTestService(name =>
@@ -41,3 +41,23 @@ tests.Reset();
 pending.SetResult(100);
 Check(await run == null && tests.Results.Count == 0 && tests.CanTestAll, "Stale results after reset");
 Console.WriteLine("Traffic and delay checks passed.");
+
+
+var defaults = ProxyBypass.Default.Merge(null).Split(';');
+Check(defaults.Contains("127.*") && defaults.Contains("[::1]") && defaults.Contains("[fea*]"), "Shared exceptions lost");
+var bypass = ProxyBypass.Parse(true, "localhost, LOCALHOST;*.example.org\n127.*;::1");
+var merged = bypass.Merge("intranet;localhost").Split(';');
+Check(merged.Count(s => s == "localhost") == 1 && merged.Contains("intranet"), "Lost OS exceptions");
+Check(merged.Contains("[::1]") && merged.Contains("*.example.org"), "Missing custom bypass");
+Check(Enumerable.Range(16, 16).All(i => merged.Contains($"172.{i}.*")), "Incomplete private range");
+Check(!merged.Contains("172.32.*") && !merged.Contains("172.15.*"), "Overbroad private range");
+Check(ProxyBypass.Parse(false, "").Merge("office") == "office", "LAN bypass should be optional");
+foreach (var invalid in new[] { "https://invalid", "192.168.0.0/33", "999.*", "*", "host:80" })
+{
+    try { ProxyBypass.Parse(false, invalid); throw new Exception($"Accepted {invalid}"); }
+    catch (FormatException) { }
+}
+var network = ProxyBypass.Parse(false, "192.168.0.0/16,10.0.0.128/25").Merge(null).Split(';');
+Check(network.Length == 129 && network[0] == "192.168.*" && network[1] == "10.0.0.128" &&
+    network[^1] == "10.0.0.255", "CIDR expansion crossed a subnet boundary");
+Console.WriteLine("Proxy bypass checks passed.");

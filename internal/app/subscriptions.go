@@ -8,39 +8,17 @@ import (
 	"dit/internal/subscription"
 	"errors"
 	"fmt"
-	"slices"
 	"sync"
 )
 
 type SubscriptionService struct {
-	store *storage.Store
-	prefs interface {
-		Pref(string) (string, bool)
-		SetPref(string, string) error
-	}
+	store          *storage.Store
 	reload         func() error
 	logger         *diagnostics.Logger
 	autoUpdateMu   sync.Mutex
 	autoUpdateStop context.CancelFunc
 	workers        sync.WaitGroup
 	stopped        bool
-}
-
-func (a *SubscriptionService) activeClashYAML() string {
-	yamls, err := a.store.ListSettingsByPrefix("clash_yaml:")
-	if err != nil || len(yamls) == 0 {
-		return ""
-	}
-	keys := make([]string, 0, len(yamls))
-	for id, body := range yamls {
-		if body != "" {
-			keys = append(keys, id)
-		}
-	}
-	if len(keys) > 0 {
-		return yamls[slices.Min(keys)]
-	}
-	return ""
 }
 
 func (a *SubscriptionService) ListNodes() ([]model.NodeSummary, error) {

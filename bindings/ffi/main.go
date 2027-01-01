@@ -11,38 +11,33 @@ import (
 )
 
 var (
-	mu       sync.Mutex
+	mu       sync.RWMutex
+	home     string
 	instance *app.App
 )
-
-func currentApp() *app.App {
-	mu.Lock()
-	defer mu.Unlock()
-	return instance
-}
 
 //export dit_init
 func dit_init(root *C.char) C.int {
 	mu.Lock()
 	defer mu.Unlock()
-	rootStr := C.GoString(root)
-	if instance != nil || rootStr == "" {
+	path := C.GoString(root)
+	if instance != nil || path == "" {
 		return -1
 	}
-	a, err := app.New(rootStr, mihomo.NewEmbeddedEngine(rootStr))
+	a, err := app.New(path, mihomo.NewEmbeddedEngine(path))
 	if err != nil {
 		return -1
 	}
-	instance = a
+	instance, home = a, path
 	return 0
 }
 
 //export dit_shutdown
 func dit_shutdown() C.int {
 	mu.Lock()
+	defer mu.Unlock()
 	a := instance
-	instance = nil
-	mu.Unlock()
+	instance, home = nil, ""
 	if a != nil && a.Close() != nil {
 		return -1
 	}
@@ -51,7 +46,9 @@ func dit_shutdown() C.int {
 
 //export dit_request
 func dit_request(input *C.char) *C.char {
-	return C.CString(bridge.Call(currentApp(), C.GoString(input)))
+	mu.RLock()
+	defer mu.RUnlock()
+	return C.CString(bridge.Call(instance, C.GoString(input)))
 }
 
 //export dit_free

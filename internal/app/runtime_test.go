@@ -1,8 +1,10 @@
 package app
 
 import (
+	"context"
 	"dit/internal/kernel"
 	"dit/internal/kernel/mihomo"
+	"dit/internal/kernel/remote"
 	"dit/internal/model"
 	"fmt"
 	"io"
@@ -40,10 +42,14 @@ func TestUsageDeltas(t *testing.T) {
 func TestRuntimeLoopback(t *testing.T) {
 	root := os.Getenv("DIT_LOOPBACK_ROOT")
 	if root == "" {
-		cmd := exec.Command(os.Args[0], "-test.run=^TestRuntimeLoopback$", "-test.timeout=30s")
-		cmd.Env = append(os.Environ(), "DIT_LOOPBACK_ROOT="+t.TempDir())
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("%v: %s", err, out)
+		for _, transport := range []string{"local", "rpc"} {
+			t.Run(transport, func(t *testing.T) {
+				cmd := exec.Command(os.Args[0], "-test.run=^TestRuntimeLoopback$", "-test.timeout=30s")
+				cmd.Env = append(os.Environ(), "DIT_LOOPBACK_ROOT="+t.TempDir(), "DIT_TEST_TRANSPORT="+transport)
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("%v: %s", err, out)
+				}
+			})
 		}
 		return
 	}
@@ -60,7 +66,15 @@ func TestRuntimeLoopback(t *testing.T) {
 	client := &http.Client{Transport: tr, Timeout: 4 * time.Second}
 	profile := fmt.Sprintf("mixed-port: %d\nmode: rule\nrules: ['MATCH,DIRECT']\n", port)
 	open := func() *App {
-		a, err := New(root, mihomo.NewEmbeddedEngine(root))
+		var engine kernel.Kernel = mihomo.NewEmbeddedEngine(root)
+		if os.Getenv("DIT_TEST_TRANSPORT") == "rpc" {
+			engine = remote.New(engine, func(context.Context) (net.Conn, error) {
+				client, server := net.Pipe()
+				go remote.Serve(server, mihomo.NewEmbeddedEngine(root))
+				return client, nil
+			})
+		}
+		a, err := New(root, engine)
 		if err != nil {
 			t.Fatal(err)
 		}

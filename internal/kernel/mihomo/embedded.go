@@ -33,6 +33,7 @@ type EmbeddedEngine struct {
 	opts               kernel.StartOptions
 	done               chan error
 	logMu              sync.RWMutex
+	logLevel           mlog.LogLevel
 	logHandler         func(level, message string)
 	logSub             observable.Subscription[mlog.Event]
 }
@@ -75,6 +76,7 @@ func (e *EmbeddedEngine) Start(config string, opts kernel.StartOptions) error {
 	if err := hub.Parse([]byte(config)); err != nil {
 		return err
 	}
+	e.snapshotLogLevel()
 	e.opts = opts
 	e.raw = config
 	e.base = base
@@ -120,6 +122,7 @@ func (e *EmbeddedEngine) applyLocked(raw string, saved map[string]string, preser
 		cfg.General.Tun = listener.LastTunConf
 	}
 	executor.ApplyConfig(cfg, false)
+	e.snapshotLogLevel()
 	e.raw = raw
 	e.generation++
 	e.providerErrors.Clear()
@@ -134,15 +137,21 @@ func (e *EmbeddedEngine) applyLocked(raw string, saved map[string]string, preser
 	return nil
 }
 
+// Mihomo changes its global log threshold during configuration. Publish a
+// per-engine snapshot while holding e.mu so log delivery never races a reload
+// or observes the threshold of a later session.
+func (e *EmbeddedEngine) snapshotLogLevel() {
+	e.logMu.Lock()
+	e.logLevel = mlog.Level()
+	e.logMu.Unlock()
+}
+
 func (e *EmbeddedEngine) forwardLogs(sub observable.Subscription[mlog.Event]) {
 	for ev := range sub {
-		if ev.LogLevel == mlog.SILENT || ev.LogLevel < mlog.Level() {
-			continue
-		}
 		e.logMu.RLock()
-		fn := e.logHandler
+		fn, threshold := e.logHandler, e.logLevel
 		e.logMu.RUnlock()
-		if fn == nil {
+		if fn == nil || ev.LogLevel == mlog.SILENT || ev.LogLevel < threshold {
 			continue
 		}
 		level := "info"

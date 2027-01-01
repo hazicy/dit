@@ -124,7 +124,7 @@ internal fun RuntimeSettingsSections(
 
             Spacer(Modifier.height(4.dp))
             Text(
-                "DNS 与嗅探（${r.dnsMode} · ${r.servers} 上游）",
+                "DNS 与嗅探（${r.dnsMode} · ${r.upstreams.size} 上游）",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

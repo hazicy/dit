@@ -23,14 +23,21 @@ jobs:
       - name: Run Go Tests
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           $env:CGO_ENABLED = '1'
           New-Item -ItemType Directory -Force target/go | Out-Null
+          go generate ./internal/kernel/remote
+          git diff --exit-code -- internal/kernel/remote/methods_gen.go
           go test -tags with_gvisor -count=1 -v ./...
           go vet -tags with_gvisor ./...
+      - name: Test Windows Services
+        run: dotnet run --project tests/windows/ServiceChecks.csproj
       - name: Build Windows Client
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           $env:CGO_ENABLED = '1'
+          go build -tags with_gvisor -ldflags="-s -w" -o target/go/dit-service.exe ./cmd/dit-service
           go build -tags with_gvisor -buildmode=c-shared -o target/go/dit_ffi.dll ./bindings/ffi
           go build -tags with_gvisor -o target/go/dit.exe ./cmd/dit
           dotnet build apps/windows/Dit.csproj -c Debug

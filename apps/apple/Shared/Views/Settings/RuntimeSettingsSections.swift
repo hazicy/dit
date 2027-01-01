@@ -43,9 +43,8 @@ struct RuntimeSettingsSections: View {
                         }
                         .labelsHidden().fixedSize()
                     }
-                    editRow(.servers, nil, "\(r.servers) 个")
-                        .disabled(r.servers > 0 && r.upstreams == nil)
-                        .help(r.upstreams == nil && r.servers > 0 ? "请更新后台服务以编辑现有地址" : "编辑上游服务器")
+                    editRow(.servers, nil, "\(r.upstreams.count) 个")
+                        .help("编辑上游服务器")
                     SettingsToggle(title: "IPv6 解析", isOn: binding(r.ipv6) { RtOverrides(ipv6: $0) })
                 }
             }

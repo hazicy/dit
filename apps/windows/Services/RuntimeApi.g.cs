@@ -5,6 +5,12 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 namespace Dit.Services;
 
+internal static class ProxyExceptions
+{
+    internal static string[] Loopback => ["localhost","127.0.0.0/8","::1"];
+    internal static string[] Lan => ["*.local","10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","169.254.0.0/16","fc00::/7","fe80::/10"];
+}
+
 internal sealed record RtAnswer(
     [property: JsonPropertyName("Kind")] string Kind,
     [property: JsonPropertyName("Result")] string Result,
@@ -145,8 +151,7 @@ internal sealed record RtRuntime(
     [property: JsonPropertyName("TestURL")] string TestURL,
     [property: JsonPropertyName("MixedPort")] int MixedPort,
     [property: JsonPropertyName("MTU")] int MTU,
-    [property: JsonPropertyName("Servers")] int Servers,
-    [property: JsonPropertyName("Upstreams")] string[]? Upstreams,
+    [property: JsonPropertyName("Upstreams")] string[] Upstreams,
     [property: JsonPropertyName("Hijack")] string[] Hijack,
     [property: JsonPropertyName("VPN")] bool VPN,
     [property: JsonPropertyName("TCP")] bool TCP,

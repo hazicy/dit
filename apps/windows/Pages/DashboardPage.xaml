@@ -121,9 +121,9 @@
                         <FontIcon FontFamily="{StaticResource LucideFont}" Glyph="&#xE158;" FontSize="16" VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                             <TextBlock Text="TUN 模式" Style="{StaticResource DitBodyStrongStyle}"/>
-                            <TextBlock Text="接管全局流量（需管理员权限）" Style="{StaticResource DitCaptionStyle}"/>
+                            <TextBlock Text="由后台服务接管全局流量" Style="{StaticResource DitCaptionStyle}"/>
                         </StackPanel>
-                        <ToggleSwitch x:Name="QuickTun" AutomationProperties.Name="TUN 模式" ToolTipService.ToolTip="需要管理员权限" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
+                        <ToggleSwitch x:Name="QuickTun" AutomationProperties.Name="TUN 模式" ToolTipService.ToolTip="首次安装 TUN 服务时需要管理员授权" Grid.Column="2" Style="{StaticResource DitCompactSwitchStyle}"/>
                     </Grid>
                 </Border>
             </Grid>

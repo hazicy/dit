@@ -19,18 +19,14 @@ type App struct {
 	Traffic       *TrafficService
 	Settings      *SettingsService
 	Runtime       *RuntimeService
-	sessionMu sync.Mutex
-	closed    bool
-	closeOnce sync.Once
-	closeErr  error
-	store     *storage.Store
-	kernel    interface {
-		kernel.Lifecycle
-		kernel.Compiler
-		kernel.Network
-	}
-	routing routing.Config
-	logger  *diagnostics.Logger
+	sessionMu     sync.Mutex
+	closed        bool
+	closeOnce     sync.Once
+	closeErr      error
+	store         *storage.Store
+	kernel        *engineSlot
+	routing       routing.Config
+	logger        *diagnostics.Logger
 
 	mu       sync.Mutex
 	state    model.ConnectionState
@@ -38,7 +34,11 @@ type App struct {
 	listener func(model.Event)
 }
 
-func New(root string, k kernel.Kernel) (*App, error) {
+// All services reference the same slot. The desktop host changes it only
+// after draining bridge requests and stopping the traffic sampler.
+type engineSlot struct{ kernel.Kernel }
+
+func New(root string, engine kernel.Kernel) (*App, error) {
 	store, err := storage.Open(root)
 	if err != nil {
 		return nil, err
@@ -49,6 +49,7 @@ func New(root string, k kernel.Kernel) (*App, error) {
 			route.Mode = m
 		}
 	}
+	k := &engineSlot{engine}
 	a := &App{
 		store:   store,
 		kernel:  k,
@@ -59,19 +60,8 @@ func New(root string, k kernel.Kernel) (*App, error) {
 	a.Monitor = k
 	a.Proxies = &ProxyService{kernel: k, store: store}
 	a.Settings = &SettingsService{store: store, engine: k}
-	a.Subscriptions = &SubscriptionService{store: store, logger: a.logger, reload: a.reloadIfActive, prefs: a.Settings}
-	k.SetLogHandler(func(level, message string) {
-		switch level {
-		case "debug":
-			a.logger.Log("debug", message)
-		case "error":
-			a.logger.Error(message)
-		case "warn":
-			a.logger.Warn(message)
-		default:
-			a.logger.Info(message)
-		}
-	})
+	a.Subscriptions = &SubscriptionService{store: store, logger: a.logger, reload: a.reloadIfActive}
+	k.SetLogHandler(a.logKernelMessage)
 
 	a.Runtime = &RuntimeService{engine: k, emit: a.emit}
 	if err := a.Settings.load(); err != nil {
@@ -81,6 +71,74 @@ func New(root string, k kernel.Kernel) (*App, error) {
 	a.Traffic = newTraffic(k, store, a.logger)
 	a.Subscriptions.initAutoUpdate()
 	return a, nil
+}
+
+func (a *App) logKernelMessage(level, message string) {
+	switch level {
+	case "debug":
+		a.logger.Log("debug", message)
+	case "error":
+		a.logger.Error(message)
+	case "warn":
+		a.logger.Warn(message)
+	default:
+		a.logger.Info(message)
+	}
+}
+
+// ReplaceKernel is exclusive to the desktop bridge, which holds its write
+// lock for the entire operation. sessionMu also excludes automatic reloads.
+// SQLite, subscription workers, log history and settings keep their owners.
+func (a *App) ReplaceKernel(next kernel.Kernel) error {
+	a.sessionMu.Lock()
+	defer a.sessionMu.Unlock()
+	if a.closed {
+		return errors.New("app closed")
+	}
+	next.SetLogHandler(a.logKernelMessage)
+	if err := next.Configure(a.Settings.current); err != nil {
+		return err
+	}
+
+	previous := a.kernel.Kernel
+	active := previous.Active()
+	a.mu.Lock()
+	nodeID := a.nodeID
+	a.mu.Unlock()
+	var opts kernel.StartOptions
+	if active {
+		opts = previous.RuntimeOptions()
+	}
+	restart := func() error {
+		if nodeID == 0 {
+			return a.applyCore(opts, false)
+		}
+		cfg, err := a.CompileConfig(nodeID, opts)
+		if err != nil {
+			return err
+		}
+		return a.startKernel(cfg, opts)
+	}
+	if err := a.stopKernel(); err != nil {
+		if active {
+			if !previous.Active() {
+				return errors.Join(err, restart())
+			}
+			a.Traffic.startMeter()
+		}
+		return err
+	}
+	a.kernel.Kernel = next
+	if !active {
+		return nil
+	}
+
+	if err := restart(); err != nil {
+		stopErr := next.Stop()
+		a.kernel.Kernel = previous
+		return errors.Join(err, stopErr, restart())
+	}
+	return nil
 }
 
 func (a *App) Close() error {
@@ -175,16 +233,18 @@ func (a *App) SetRoutingMode(mode routing.Mode) error {
 }
 
 func (a *App) TUNEnabled() bool {
-	val, ok, err := a.store.GetSetting("tun_enabled")
-	return err == nil && ok && val == "1"
+	value, _ := a.Settings.Pref("tun_enabled")
+	return value == "true"
 }
 
+// A standby kernel serves probes but must never take over system traffic.
 func (a *App) SetTUNEnabled(enabled bool) error {
-	value := "0"
-	if enabled {
-		value = "1"
-	}
-	return updateNetwork(a, "tun_enabled", value, enabled, a.TUNEnabled, a.kernel.SetTUN)
+	return updateNetwork(a, "pref:tun_enabled", strconv.FormatBool(enabled), enabled, a.TUNEnabled, func(next bool) error {
+		if a.State() != model.StateConnected {
+			return nil
+		}
+		return a.kernel.SetTUN(next)
+	})
 }
 
 func (a *App) FlushDNS() error {
@@ -280,7 +340,11 @@ func (a *App) applyCore(opts kernel.StartOptions, reload bool) error {
 	route := a.routing
 	a.mu.Unlock()
 	var cfg string
-	if raw := a.Subscriptions.activeClashYAML(); raw != "" {
+	raw, err := a.store.ActiveClashYAML()
+	if err != nil {
+		return err
+	}
+	if raw != "" {
 		cfg, err = a.kernel.InjectRuntime(raw, route, opts)
 	} else {
 		cfg, err = a.kernel.CompileAll(nodes, route, opts)
@@ -289,7 +353,7 @@ func (a *App) applyCore(opts kernel.StartOptions, reload bool) error {
 		a.logger.Error("compile config failed: " + err.Error())
 		return err
 	}
-	saved, err := a.store.ListSettingsByPrefix("group:")
+	saved, err := a.store.Selections()
 	if err != nil {
 		return err
 	}
@@ -383,8 +447,12 @@ func (a *App) Connect(nodeID int64, opts kernel.StartOptions) error {
 
 // Pause disables active TUN takeover without stopping the standby kernel process.
 func (a *App) Pause() error {
+	a.sessionMu.Lock()
+	defer a.sessionMu.Unlock()
 	if a.Active() && a.TUNEnabled() {
-		_ = a.kernel.SetTUN(false)
+		if err := a.kernel.SetTUN(false); err != nil {
+			return err
+		}
 	}
 	a.logger.Info("paused")
 	a.emit(model.Event{Type: model.EventStateChanged, State: model.StateDisconnected})

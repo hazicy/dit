@@ -21,16 +21,7 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var cmdArgs = Environment.GetCommandLineArgs();
-        var elevatedRelaunch = Array.Exists(cmdArgs, a => string.Equals(a, "--elevated", StringComparison.OrdinalIgnoreCase));
         AppInstance mainInstance = AppInstance.FindOrRegisterForKey("dit_main_instance");
-        if (!mainInstance.IsCurrent && elevatedRelaunch)
-        {
-            for (int i = 0; i < 15 && !mainInstance.IsCurrent; i++)
-            {
-                await System.Threading.Tasks.Task.Delay(100);
-                mainInstance = AppInstance.FindOrRegisterForKey("dit_main_instance");
-            }
-        }
         if (!mainInstance.IsCurrent)
         {
             await mainInstance.RedirectActivationToAsync(AppInstance.GetCurrent().GetActivatedEventArgs());

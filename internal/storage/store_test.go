@@ -28,11 +28,28 @@ func TestSubscriptionDetails(t *testing.T) {
 	if err != nil || details["demo"].Source != source || details["demo"].Info != info {
 		t.Fatalf("unexpected remote details %v: %v", details, err)
 	}
+	if err = db.SetSubscriptionUpdateHours("demo", 6); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ReplaceWithInfo("demo", source, nodes, info, "profile"); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := db.SubscriptionDetails(); err != nil || rows["demo"].UpdateHours != 6 {
+		t.Fatal(rows, err)
+	}
+	if body, err := db.ActiveClashYAML(); err != nil || body != "profile" {
+		t.Fatal(body, err)
+	}
 	if _, err = db.ReplaceSubscription("demo", "", nodes); err != nil {
 		t.Fatal(err)
 	}
-	if details, err = db.SubscriptionDetails(); err != nil || len(details) != 0 {
-		t.Fatalf("local import retained remote metadata: %v, %v", details, err)
+	details, err = db.SubscriptionDetails()
+	local := details["demo"]
+	if err != nil || local.UpdatedAt == 0 || local.Source != "" || local.Info != "" || local.UpdateHours != 0 {
+		t.Fatal("invalid local metadata", details, err)
+	}
+	if body, err := db.ActiveClashYAML(); err != nil || body != "" {
+		t.Fatal("stale profile", body, err)
 	}
 }
 
@@ -112,5 +129,22 @@ func TestStoreRollback(t *testing.T) {
 	items, err := db.ListNodes()
 	if err != nil || len(items) != 1 || items[0].Protocol != "ss" {
 		t.Fatal("lost original node on rollback", err)
+	}
+}
+
+func TestSelections(t *testing.T) {
+	db, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, member := range []string{"A", "B", ""} {
+		if err := db.SetSelection("region", member); err != nil {
+			t.Fatal(err)
+		}
+		got, err := db.Selections()
+		if err != nil || got["region"] != member || member == "" && len(got) != 0 {
+			t.Fatal(got, err)
+		}
 	}
 }

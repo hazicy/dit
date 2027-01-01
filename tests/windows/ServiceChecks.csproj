@@ -7,6 +7,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../apps/windows/Services/DitCore.cs" />
+    <Compile Include="../../apps/windows/Services/SubscriptionService.cs" />
+    <Compile Include="../../apps/windows/Services/RuntimeApi.g.cs" />
+    <Compile Include="../../apps/windows/Services/ProxyBypass.cs" />
+    <Compile Include="../../apps/windows/Services/KernelHost.cs" />
+    <Compile Include="../../apps/windows/Services/SystemProxy.cs" />
+    <Compile Include="../../apps/windows/Services/LaunchAtLogin.cs" />
     <Compile Include="../../apps/windows/Services/DelayTestService.cs" />
     <Compile Include="../../apps/windows/Services/TrafficMonitor.cs" />
   </ItemGroup>

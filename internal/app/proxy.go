@@ -30,7 +30,7 @@ func (a *ProxyService) SelectGroupProxy(group, name string) error {
 	if group == "" || name == "" {
 		return errors.New("invalid proxy selection")
 	}
-	if err := a.store.SetSetting("group:"+group, name); err != nil {
+	if err := a.store.SetSelection(group, name); err != nil {
 		return err
 	}
 	if a.kernel.Active() {
@@ -47,7 +47,9 @@ func (a *ProxyService) UnfixGroupProxy(group string) error {
 	if group == "" {
 		return nil
 	}
-	_ = a.store.SetSetting("group:"+group, "")
+	if err := a.store.SetSelection(group, ""); err != nil {
+		return err
+	}
 	if !a.kernel.Active() {
 		return nil
 	}

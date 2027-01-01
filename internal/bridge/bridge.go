@@ -108,7 +108,9 @@ var Methods = []Method{
 	method("ConnectNode", func(a *app.App, node int64) (bool, error) { return done(a.Connect(node, kernel.StartOptions{})) }),
 	read("ConnectAll", func(a *app.App) (bool, error) { return done(a.ConnectAll(kernel.StartOptions{})) }),
 	read("Groups", func(a *app.App) ([]model.ProxyGroup, error) { return a.Proxies.Groups() }),
-	method("SelectGroupProxy", func(a *app.App, gp GroupProxy) (bool, error) { return done(a.Proxies.SelectGroupProxy(gp.Group, gp.Name)) }),
+	method("SelectGroupProxy", func(a *app.App, gp GroupProxy) (bool, error) {
+		return done(a.Proxies.SelectGroupProxy(gp.Group, gp.Name))
+	}),
 	method("UnfixGroupProxy", func(a *app.App, group string) (bool, error) { return done(a.Proxies.UnfixGroupProxy(group)) }),
 	method("SelectProxy", func(a *app.App, name string) (bool, error) { return done(a.Proxies.SelectProxy(name)) }),
 	read("TestAllDelays", func(a *app.App) (map[string]int64, error) { return a.Proxies.TestAllDelays(context.Background()) }),
