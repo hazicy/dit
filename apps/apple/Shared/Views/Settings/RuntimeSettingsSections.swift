@@ -6,6 +6,7 @@ struct RuntimeSettingsSections: View {
     @State private var busy = false
     @State private var editor: SettingsEditor.Kind?
     @State private var confirmRemoval = false
+    @State private var mtuText = ""
 
     var body: some View {
         Group {
@@ -22,7 +23,11 @@ struct RuntimeSettingsSections: View {
                 let value = try? await store.apiInspect()
                 guard !Task.isCancelled else { return }
                 runtime = value
-                if value == nil { editor = nil }
+                if let value {
+                    mtuText = String(value.mtu >= 1280 ? value.mtu : 1500)
+                } else {
+                    editor = nil
+                }
             }
             .sheet(item: $editor) { kind in
                 if let runtime {
@@ -86,6 +91,31 @@ struct RuntimeSettingsSections: View {
                 } message: {
                     Text("再次使用 TUN 时需要重新安装。")
                 }
+                if let r = runtime, !r.vpn {
+                    SettingsRow(title: "TUN 协议栈") {
+                        Picker("TUN 协议栈", selection: Binding(
+                            get: { ["mixed", "system", "gvisor"].contains(r.stack) ? r.stack : "mixed" },
+                            set: { apply(RtOverrides(stack: $0)) }
+                        )) {
+                            Text("Mixed").tag("mixed")
+                            Text("System").tag("system")
+                            Text("gVisor").tag("gvisor")
+                        }
+                        .labelsHidden().fixedSize()
+                    }
+                    .disabled(busy)
+                    SettingsRow(title: "TUN MTU") {
+                        HStack(spacing: 6) {
+                            TextField("1500", text: $mtuText)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 80)
+                                .onSubmit { commitMTU() }
+                            Button("保存") { commitMTU() }
+                                .controlSize(.small)
+                        }
+                    }
+                    .disabled(busy)
+                }
             }
             #endif
 
@@ -113,12 +143,15 @@ struct RuntimeSettingsSections: View {
                         run("已清空 Fake-IP 映射") { _ = try await store.apiClearFakeIP() }
                     }
                 }
-                SettingsDisclosure(title: "地理数据库", icon: "lucide-library") {
+                SettingsDisclosure(title: "地理数据库与提供者", icon: "lucide-library") {
                     SettingsActionRow(title: "GeoIP / MMDB", button: "更新") {
                         run("GeoIP 已更新") { _ = try await store.apiUpdateGeoIP() }
                     }
                     SettingsActionRow(title: "GeoSite", button: "更新") {
                         run("GeoSite 已更新") { _ = try await store.apiUpdateGeoSite() }
+                    }
+                    SettingsActionRow(title: "全部提供者", button: "更新") {
+                        run("已更新全部提供者") { _ = try await store.apiUpdateProviders() }
                     }
                 }
                 if busy { ProgressView().controlSize(.small) }
@@ -136,7 +169,19 @@ struct RuntimeSettingsSections: View {
     }
 
     private func apply(_ patch: RtOverrides) {
-        run("设置已保存") { runtime = try await store.apiApply(patch) }
+        run("设置已保存") {
+            let next = try await store.apiApply(patch)
+            runtime = next
+            mtuText = String(next.mtu >= 1280 ? next.mtu : 1500)
+        }
+    }
+
+    private func commitMTU() {
+        guard let mtu = Int(mtuText.trimmingCharacters(in: .whitespaces)), (1280...65535).contains(mtu) else {
+            store.showToast("请输入有效 MTU（1280–65535）")
+            return
+        }
+        apply(RtOverrides(mtu: mtu))
     }
 
     private func run(_ message: String, _ work: @escaping () async throws -> Void) {

@@ -28,7 +28,12 @@ struct DashboardView: View {
                         Image("lucide-route")
                             .foregroundStyle(.secondary)
                             .frame(width: 18)
-                        Text("分流模式")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("分流模式")
+                            Text(store.routingMode.hint)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
 

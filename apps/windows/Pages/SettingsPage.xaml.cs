@@ -25,7 +25,23 @@ public sealed partial class SettingsPage : UserControl
         TunStackBox.ItemsSource = new[] { "mixed", "system", "gvisor" };
         LogLevelBox.ItemsSource = new[] { "debug", "info", "warning", "error", "silent" };
 
-        ManageServiceButton.Click += async (_, _) => await state.ManageService();
+        ManageServiceButton.Click += async (_, _) =>
+        {
+            if (KernelHost.Installed)
+            {
+                var dialog = new ContentDialog
+                {
+                    Title = "卸载 TUN 后台服务？",
+                    Content = "卸载将关闭 TUN 模式，再次使用时需要重新安装。",
+                    PrimaryButtonText = "卸载",
+                    CloseButtonText = "取消",
+                    DefaultButton = ContentDialogButton.Close,
+                    XamlRoot = XamlRoot
+                };
+                if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            }
+            await state.ManageService();
+        };
         ShowBypass(state.Bypass);
         ResetBypass.Click += (_, _) => ShowBypass(ProxyBypass.Default);
         SaveBypass.Click += (_, _) =>
@@ -117,7 +133,13 @@ public sealed partial class SettingsPage : UserControl
         SaveTestUrlButton.Click += async (_, _) =>
         {
             var url = TestUrlInput.Text.Trim();
-            if (string.IsNullOrEmpty(url)) return;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) ||
+                (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps) ||
+                string.IsNullOrEmpty(parsed.Host))
+            {
+                state.Toast("请输入有效的 HTTP/HTTPS 测速地址");
+                return;
+            }
             await ApplyOverride(new RtOverrides(TestURL: url), "测速地址已保存");
         };
 

@@ -209,11 +209,14 @@ private struct MenuBarPanel: View {
                 Text("TUN 模式")
                     .font(.body)
                 Spacer()
-                Toggle("", isOn: $store.tunEnabled)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    .disabled(store.isConnected)
+                Toggle("", isOn: Binding(
+                    get: { store.tunEnabled },
+                    set: { store.setTUNEnabled($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(store.busy)
             }
             .padding(.horizontal, 4)
 
