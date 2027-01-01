@@ -714,7 +714,7 @@ final class CoreStore {
             do {
                 rules = try await apiRules().map { r in
                     RuleItem(index: r.index, generation: r.generation, disabled: r.disabled,
-                             type: r.type, payload: r.payload, proxy: r.proxy, size: r.size)
+                             hits: r.hits, type: r.type, payload: r.payload, proxy: r.proxy, size: r.size)
                 }
             } catch { rules = [] }
         }

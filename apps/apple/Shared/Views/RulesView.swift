@@ -3,6 +3,7 @@ import SwiftUI
 struct RulesView: View {
     @Bindable var store: CoreStore
     @State private var searchText = ""
+    @State private var sortByHits = false
     @State private var matchTarget = ""
     @State private var matchResult: RtRouteMatch?
     @State private var matchError = ""
@@ -10,16 +11,22 @@ struct RulesView: View {
 
     private var filteredRules: [RuleItem] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let list = q.isEmpty ? store.rules : store.rules.filter {
+        var list = q.isEmpty ? store.rules : store.rules.filter {
             $0.type.lowercased().contains(q)
                 || $0.payload.lowercased().contains(q)
                 || $0.proxy.lowercased().contains(q)
         }
-        return Array(list.prefix(300))
+        if sortByHits {
+            list.sort { a, b in
+                if a.hits != b.hits { return a.hits > b.hits }
+                return a.index < b.index
+            }
+        }
+        return list
     }
 
     var body: some View {
-        Form {
+        List {
             Section("路由模拟测试") {
                 HStack {
                     TextField("输入域名或 IP:端口（如 openai.com）", text: $matchTarget)
@@ -56,7 +63,7 @@ struct RulesView: View {
                     }
                 }
             } else {
-                Section("生效规则（共 \(store.rules.count) 条）") {
+                Section(searchText.isEmpty ? "生效规则（共 \(store.rules.count) 条）" : "匹配规则（\(filteredRules.count) / \(store.rules.count)）") {
                     ForEach(filteredRules) { rule in
                         HStack(spacing: 8) {
                             Text(rule.type)
@@ -68,26 +75,48 @@ struct RulesView: View {
                                     .lineLimit(1)
                             }
                             Spacer()
+                            if rule.hits > 0 {
+                                Text("命中 \(rule.hits)")
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
+                            }
                             if let size = rule.size, size > 0 {
                                 Text("\(size) 条")
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }
-                            Button(rule.disabled ? "启用" : "禁用") { store.toggleRule(rule) }
-                                .buttonStyle(.bordered)
                             Text(rule.proxy)
                                 .font(.caption.weight(.medium))
                                 .foregroundStyle(.tint)
+                            Toggle("", isOn: Binding(
+                                get: { !rule.disabled },
+                                set: { _ in store.toggleRule(rule) }
+                            ))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.mini)
+                            .help(rule.disabled ? "启用此规则" : "禁用此规则")
                         }
+                        .opacity(rule.disabled ? 0.45 : 1)
                     }
                 }
             }
         }
-        .formStyle(.grouped)
+        .listStyle(.inset)
         .navigationTitle("规则")
         .searchable(text: $searchText, prompt: "搜索类型、域名或策略")
         .toolbar {
-            ToolbarItem {
+            ToolbarItemGroup {
+                Button {
+                    sortByHits.toggle()
+                } label: {
+                    Text(sortByHits ? "按命中" : "默认顺序")
+                }
+                .help("切换规则排序方式")
+
                 Button {
                     store.reloadRules()
                 } label: {

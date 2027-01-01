@@ -90,6 +90,7 @@ struct RuleItem: Identifiable, Hashable, Decodable {
     let index: Int
     let generation: UInt64
     let disabled: Bool
+    let hits: UInt64
     let type: String
     let payload: String
     let proxy: String
