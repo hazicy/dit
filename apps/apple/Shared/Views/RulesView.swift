@@ -35,6 +35,7 @@ struct RulesView: View {
                     Button("测试") { runMatch() }
                         .disabled(matching || matchTarget.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+                .listRowSeparator(.hidden)
                 if let m = matchResult {
                     HStack(spacing: 6) {
                         Text(m.ruleType)
@@ -48,10 +49,12 @@ struct RulesView: View {
                         Text("→").font(.caption).foregroundStyle(.secondary)
                         Text(m.resolved.isEmpty || m.resolved == m.proxy ? m.proxy : "\(m.proxy) → \(m.resolved)")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tint)
+                            .foregroundStyle(proxyColor(m.proxy))
                     }
+                    .listRowSeparator(.hidden)
                 } else if !matchError.isEmpty {
                     Text(matchError).font(.caption).foregroundStyle(.red)
+                        .listRowSeparator(.hidden)
                 }
             }
             if filteredRules.isEmpty {
@@ -65,14 +68,17 @@ struct RulesView: View {
             } else {
                 Section(searchText.isEmpty ? "生效规则（共 \(store.rules.count) 条）" : "匹配规则（\(filteredRules.count) / \(store.rules.count)）") {
                     ForEach(filteredRules) { rule in
-                        HStack(spacing: 8) {
+                        HStack(spacing: 10) {
                             Text(rule.type)
-                                .font(.caption.monospaced().weight(.semibold))
+                                .font(.caption.monospaced().weight(.medium))
                                 .foregroundStyle(.secondary)
+                                .frame(width: 96, alignment: .leading)
+                                .lineLimit(1)
                             if !rule.payload.isEmpty {
                                 Text(rule.payload)
                                     .font(.callout.monospaced())
                                     .lineLimit(1)
+                                    .truncationMode(.middle)
                             }
                             Spacer()
                             if rule.hits > 0 {
@@ -90,7 +96,7 @@ struct RulesView: View {
                             }
                             Text(rule.proxy)
                                 .font(.caption.weight(.medium))
-                                .foregroundStyle(.tint)
+                                .foregroundStyle(proxyColor(rule.proxy))
                             Toggle("", isOn: Binding(
                                 get: { !rule.disabled },
                                 set: { _ in store.toggleRule(rule) }
@@ -100,7 +106,23 @@ struct RulesView: View {
                             .controlSize(.mini)
                             .help(rule.disabled ? "启用此规则" : "禁用此规则")
                         }
+                        .padding(.vertical, 2)
                         .opacity(rule.disabled ? 0.45 : 1)
+                        .contextMenu {
+                            if !rule.payload.isEmpty {
+                                Button("复制内容") {
+                                    Clipboard.copy(rule.payload)
+                                    store.showToast("已复制 \(rule.payload)")
+                                }
+                                Button("模拟测试") {
+                                    matchTarget = rule.payload
+                                    runMatch()
+                                }
+                            }
+                            Button(rule.disabled ? "启用规则" : "禁用规则") {
+                                store.toggleRule(rule)
+                            }
+                        }
                     }
                 }
             }
@@ -126,6 +148,14 @@ struct RulesView: View {
         }
         .onAppear {
             store.reloadRules()
+        }
+    }
+
+    private func proxyColor(_ proxy: String) -> Color {
+        switch proxy.uppercased() {
+        case "DIRECT": .green
+        case "REJECT", "REJECT-DROP": .red
+        default: .accentColor
         }
     }
 
