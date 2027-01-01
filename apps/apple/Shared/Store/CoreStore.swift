@@ -181,7 +181,7 @@ final class CoreStore {
     func reloadLogs() {
         Task {
             if let decoded = try? await apiLogs() {
-                let next = Array(decoded.map { LogEntry(time: $0.time, level: $0.level, message: $0.message) }.reversed())
+                let next = decoded.map { LogEntry(time: $0.time, level: $0.level, message: $0.message) }
                 if next != logs { logs = next }
             }
         }
@@ -197,12 +197,11 @@ final class CoreStore {
                     if Task.isCancelled { return }
                     switch event {
                     case .snapshot(let batch):
-                        let next = Array(batch.reversed())
-                        if next != logs { logs = next }
+                        if batch != logs { logs = batch }
                     case .entry(let entry):
-                        logs.insert(entry, at: 0)
+                        logs.append(entry)
                         if logs.count > 500 {
-                            logs.removeLast(logs.count - 500)
+                            logs.removeFirst(logs.count - 500)
                         }
                     }
                 }
@@ -214,7 +213,7 @@ final class CoreStore {
         #endif
         while !Task.isCancelled {
             if let decoded = try? await apiLogs() {
-                let next = Array(decoded.map { LogEntry(time: $0.time, level: $0.level, message: $0.message) }.reversed())
+                let next = decoded.map { LogEntry(time: $0.time, level: $0.level, message: $0.message) }
                 if next != logs { logs = next }
             }
             try? await Task.sleep(for: .seconds(2))

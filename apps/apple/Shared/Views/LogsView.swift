@@ -44,21 +44,34 @@ struct LogsView: View {
                     Text(searchText.isEmpty ? "连接或操作后的内核诊断日志会显示在这里" : "尝试修改搜索关键词或级别筛选")
                 }
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(filteredLogs) { entry in
-                            logRow(entry)
-                            if entry.id != filteredLogs.last?.id {
-                                Divider().opacity(0.4)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(filteredLogs) { entry in
+                                logRow(entry)
+                                    .id(entry.id)
+                                if entry.id != filteredLogs.last?.id {
+                                    Divider().opacity(0.4)
+                                }
                             }
                         }
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                        )
+                        .padding(20)
                     }
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                    )
-                    .padding(20)
+                    .onAppear {
+                        if let lastID = filteredLogs.last?.id {
+                            proxy.scrollTo(lastID, anchor: .bottom)
+                        }
+                    }
+                    .onChange(of: filteredLogs.last?.id) { _, lastID in
+                        if let lastID, !isPaused {
+                            proxy.scrollTo(lastID, anchor: .bottom)
+                        }
+                    }
                 }
             }
         }
@@ -89,7 +102,7 @@ struct LogsView: View {
                 .disabled(filteredLogs.isEmpty)
 
                 Button("清空") {
-                    clearedAt = store.logs.first?.time ?? ISO8601DateFormatter().string(from: Date())
+                    clearedAt = store.logs.last?.time ?? ISO8601DateFormatter().string(from: Date())
                 }
                 .disabled(filteredLogs.isEmpty)
             }
