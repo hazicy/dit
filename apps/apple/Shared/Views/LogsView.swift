@@ -49,11 +49,11 @@ struct LogsView: View {
                         LazyVStack(spacing: 0) {
                             ForEach(filteredLogs) { entry in
                                 logRow(entry)
-                                    .id(entry.id)
                                 if entry.id != filteredLogs.last?.id {
                                     Divider().opacity(0.4)
                                 }
                             }
+                            Color.clear.frame(height: 1).id("log-bottom")
                         }
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(
@@ -63,13 +63,16 @@ struct LogsView: View {
                         .padding(20)
                     }
                     .onAppear {
-                        if let lastID = filteredLogs.last?.id {
-                            proxy.scrollTo(lastID, anchor: .bottom)
+                        proxy.scrollTo("log-bottom", anchor: .bottom)
+                    }
+                    .onChange(of: filteredLogs.count) { _, _ in
+                        if !isPaused {
+                            proxy.scrollTo("log-bottom", anchor: .bottom)
                         }
                     }
-                    .onChange(of: filteredLogs.last?.id) { _, lastID in
-                        if let lastID, !isPaused {
-                            proxy.scrollTo(lastID, anchor: .bottom)
+                    .onChange(of: filteredLogs.last?.id) { _, _ in
+                        if !isPaused {
+                            proxy.scrollTo("log-bottom", anchor: .bottom)
                         }
                     }
                 }
