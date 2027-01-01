@@ -137,7 +137,7 @@ enum DaemonClient {
             }
 
             let closeOnce = OSAllocatedUnfairLock(initialState: false)
-            let closeFD = {
+            let closeFD: @Sendable () -> Void = {
                 let shouldClose = closeOnce.withLock { closed -> Bool in
                     if closed { return false }
                     closed = true

@@ -89,7 +89,7 @@ private final class MenuBarController: NSObject, NSPopoverDelegate {
     }
 
     private func observeWindowVisibility(store: CoreStore) {
-        let update = { [weak store] in
+        let update: @MainActor @Sendable () -> Void = { [weak store] in
             let visible = NSApp.windows.contains {
                 $0.canBecomeMain && $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible)
             }
