@@ -6,6 +6,8 @@ import (
 	"dit/internal/kernel"
 	"dit/internal/kernel/mihomo"
 	"dit/internal/model"
+	"sync"
+	"time"
 )
 
 // Shared TUN parameters used by Android VpnService and Apple NEPacketTunnelProvider.
@@ -24,9 +26,16 @@ type EventListener interface {
 	OnEvent(eventType string, state string, nodeID int64, message string)
 }
 
+// LogListener receives live diagnostic log entries pushed from the core.
+type LogListener interface {
+	OnLog(timestamp string, level string, message string)
+}
+
 // Client is the thin gomobile facade over core/app.
 type Client struct {
-	app *app.App
+	app          *app.App
+	logMu        sync.Mutex
+	cancelLogSub func()
 }
 
 func Open(root string) (*Client, error) {
@@ -47,6 +56,30 @@ func (c *Client) SetEventListener(listener EventListener) {
 	})
 }
 
+func (c *Client) SetLogListener(listener LogListener) {
+	c.logMu.Lock()
+	if c.cancelLogSub != nil {
+		c.cancelLogSub()
+		c.cancelLogSub = nil
+	}
+	if listener == nil {
+		c.logMu.Unlock()
+		return
+	}
+	snapshot, ch, cancel := c.app.SubscribeLogs()
+	c.cancelLogSub = cancel
+	c.logMu.Unlock()
+
+	go func() {
+		for _, entry := range snapshot {
+			listener.OnLog(entry.Time.Format(time.RFC3339Nano), string(entry.Level), entry.Message)
+		}
+		for entry := range ch {
+			listener.OnLog(entry.Time.Format(time.RFC3339Nano), string(entry.Level), entry.Message)
+		}
+	}()
+}
+
 func (c *Client) Start(fd int32, node int64) error {
 	if node > 0 {
 		_ = c.app.Proxies.SetSelectedNode(node)
@@ -59,6 +92,7 @@ func (c *Client) Stop() {
 }
 
 func (c *Client) Close() error {
+	c.SetLogListener(nil)
 	return c.app.Close()
 }
 

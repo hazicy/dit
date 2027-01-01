@@ -1,6 +1,7 @@
 #if os(macOS)
 import Foundation
 import Darwin
+import os
 
 enum DaemonError: LocalizedError {
     case binaryNotFound
@@ -41,50 +42,48 @@ enum DaemonClient {
         let error: String?
     }
 
-    static func send(_ requestData: Data) throws -> Data {
+    private static func connectSocket(timeoutSeconds: Int? = nil) throws -> Int32 {
         let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else {
             throw DaemonError.socketUnavailable(String(cString: strerror(errno)))
         }
-        defer { Darwin.close(fd) }
-
-        var timeout = timeval(tv_sec: 15, tv_usec: 0)
-        _ = withUnsafePointer(to: &timeout) {
-            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, $0, socklen_t(MemoryLayout<timeval>.size))
+        if let secs = timeoutSeconds {
+            var timeout = timeval(tv_sec: secs, tv_usec: 0)
+            _ = withUnsafePointer(to: &timeout) {
+                setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, $0, socklen_t(MemoryLayout<timeval>.size))
+            }
+            _ = withUnsafePointer(to: &timeout) {
+                setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, $0, socklen_t(MemoryLayout<timeval>.size))
+            }
         }
-        _ = withUnsafePointer(to: &timeout) {
-            setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, $0, socklen_t(MemoryLayout<timeval>.size))
-        }
-
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)
         let pathBytes = Array(socketPath.utf8)
         let maxLen = MemoryLayout.size(ofValue: addr.sun_path) - 1
         guard pathBytes.count <= maxLen else {
+            Darwin.close(fd)
             throw DaemonError.socketUnavailable("socket 路径过长")
         }
         withUnsafeMutablePointer(to: &addr.sun_path) { ptr in
             ptr.withMemoryRebound(to: UInt8.self, capacity: maxLen + 1) { dst in
-                for (i, b) in pathBytes.enumerated() {
-                    dst[i] = b
-                }
+                for (i, b) in pathBytes.enumerated() { dst[i] = b }
                 dst[pathBytes.count] = 0
             }
         }
-
         let addrLen = socklen_t(MemoryLayout<sa_family_t>.size + pathBytes.count + 1)
         let rc = withUnsafePointer(to: &addr) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.connect(fd, $0, addrLen)
-            }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, addrLen) }
         }
         guard rc == 0 else {
-            throw DaemonError.socketUnavailable(String(cString: strerror(errno)))
+            let err = String(cString: strerror(errno))
+            Darwin.close(fd)
+            throw DaemonError.socketUnavailable(err)
         }
+        return fd
+    }
 
-        var payload = requestData
-        payload.append(0x0A) // '\n'
-        try payload.withUnsafeBytes { rawBuf in
+    private static func writeAll(_ fd: Int32, _ data: Data) throws {
+        try data.withUnsafeBytes { rawBuf in
             guard let base = rawBuf.baseAddress else { return }
             var sent = 0
             while sent < rawBuf.count {
@@ -95,6 +94,15 @@ enum DaemonClient {
                 sent += n
             }
         }
+    }
+
+    static func send(_ requestData: Data) throws -> Data {
+        let fd = try connectSocket(timeoutSeconds: 15)
+        defer { Darwin.close(fd) }
+
+        var payload = requestData
+        payload.append(0x0A) // '\n'
+        try writeAll(fd, payload)
 
         var response = Data()
         var buf = [UInt8](repeating: 0, count: 8192)
@@ -113,6 +121,63 @@ enum DaemonClient {
             response.append(contentsOf: buf[0..<n])
         }
         return response
+    }
+
+    /// Streams live diagnostic log entries over a dedicated Unix domain socket.
+    /// Closing or cancelling the consuming Task immediately closes the socket and
+    /// unsubscribes on the daemon side.
+    static func streamLogs() -> AsyncThrowingStream<LogEntry, Error> {
+        AsyncThrowingStream { continuation in
+            let fd: Int32
+            do {
+                fd = try connectSocket()
+            } catch {
+                continuation.finish(throwing: error)
+                return
+            }
+
+            let closeOnce = OSAllocatedUnfairLock(initialState: false)
+            let closeFD = {
+                let shouldClose = closeOnce.withLock { closed -> Bool in
+                    if closed { return false }
+                    closed = true
+                    return true
+                }
+                if shouldClose {
+                    Darwin.shutdown(fd, SHUT_RDWR)
+                    Darwin.close(fd)
+                }
+            }
+
+            continuation.onTermination = { _ in closeFD() }
+
+            DispatchQueue.global(qos: .utility).async {
+                defer { closeFD() }
+                do {
+                    try writeAll(fd, Data("{\"method\":\"_daemon_logs\"}\n".utf8))
+                } catch {
+                    continuation.finish(throwing: error)
+                    return
+                }
+
+                let decoder = JSONDecoder()
+                var pending = Data()
+                var buf = [UInt8](repeating: 0, count: 8192)
+                while true {
+                    let n = Darwin.read(fd, &buf, buf.count)
+                    if n <= 0 { break }
+                    pending.append(contentsOf: buf[0..<n])
+                    while let nl = pending.firstIndex(of: 0x0A) {
+                        let line = pending[pending.startIndex..<nl]
+                        pending.removeSubrange(pending.startIndex...nl)
+                        if let entry = try? decoder.decode(LogEntry.self, from: line) {
+                            continuation.yield(entry)
+                        }
+                    }
+                }
+                continuation.finish()
+            }
+        }
     }
 
     static func ping() -> DaemonPing? {

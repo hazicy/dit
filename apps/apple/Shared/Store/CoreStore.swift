@@ -187,6 +187,35 @@ final class CoreStore {
         }
     }
 
+    /// Streams live log entries from the daemon (push) when running in daemon mode,
+    /// falling back to a visibility-gated refresh in local/mobile mode.
+    func streamLogs() async {
+        #if os(macOS)
+        if daemonRunning {
+            logs = []
+            do {
+                for try await entry in DaemonClient.streamLogs() {
+                    if Task.isCancelled { return }
+                    logs.insert(entry, at: 0)
+                    if logs.count > 500 {
+                        logs.removeLast(logs.count - 500)
+                    }
+                }
+            } catch {
+                if Task.isCancelled { return }
+            }
+            return
+        }
+        #endif
+        while !Task.isCancelled {
+            if let decoded = try? await apiLogs() {
+                let next = Array(decoded.map { LogEntry(time: $0.time, level: $0.level, message: $0.message) }.reversed())
+                if next != logs { logs = next }
+            }
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
+
     func reloadGroups() {
         Task {
             if let decoded = try? await apiGroups() {

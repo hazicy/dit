@@ -159,6 +159,10 @@ func (a *App) SetEventListener(fn func(model.Event)) {
 	a.listener = fn
 }
 
+func (a *App) SubscribeLogs() ([]diagnostics.Entry, <-chan diagnostics.Entry, func()) {
+	return a.logger.Subscribe()
+}
+
 func (a *App) emit(ev model.Event) {
 	a.mu.Lock()
 	if ev.State != "" {

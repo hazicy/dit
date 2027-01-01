@@ -77,7 +77,6 @@ struct LogsView: View {
 
                 Button(isPaused ? "继续" : "暂停") {
                     isPaused.toggle()
-                    if !isPaused { store.reloadLogs() }
                 }
 
                 Button("复制") {
@@ -95,14 +94,9 @@ struct LogsView: View {
                 .disabled(filteredLogs.isEmpty)
             }
         }
-        .task(id: store.isMainWindowVisible) {
-            guard store.isMainWindowVisible else { return }
-            while !Task.isCancelled {
-                if !isPaused {
-                    store.reloadLogs()
-                }
-                try? await Task.sleep(for: .seconds(2))
-            }
+        .task(id: "\(store.isMainWindowVisible)|\(isPaused)|\(store.daemonRunning)") {
+            guard store.isMainWindowVisible && !isPaused else { return }
+            await store.streamLogs()
         }
     }
 

@@ -184,12 +184,64 @@ func encodeError(msg string) []byte {
 	return b
 }
 
+func (d *daemon) streamLogs(conn net.Conn) {
+	d.mu.Lock()
+	a := d.app
+	d.mu.Unlock()
+	if a == nil {
+		_, _ = conn.Write(append(encodeError("daemon not opened"), '\n'))
+		return
+	}
+	snapshot, ch, cancel := a.SubscribeLogs()
+	defer cancel()
+
+	// Unblock when client closes the stream.
+	closed := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(io.Discard, conn)
+		close(closed)
+	}()
+
+	writeEntry := func(entry any) bool {
+		b, err := json.Marshal(entry)
+		if err != nil {
+			return true
+		}
+		b = append(b, '\n')
+		_, err = conn.Write(b)
+		return err == nil
+	}
+
+	for _, entry := range snapshot {
+		if !writeEntry(entry) {
+			return
+		}
+	}
+	for {
+		select {
+		case entry, ok := <-ch:
+			if !ok || !writeEntry(entry) {
+				return
+			}
+		case <-closed:
+			return
+		}
+	}
+}
+
 func serveConn(conn net.Conn, d *daemon) {
 	defer conn.Close()
 	reader := bufio.NewReaderSize(conn, 1024*1024)
 	for {
 		line, err := reader.ReadBytes('\n')
 		if len(line) > 0 {
+			var probe struct {
+				Method string `json:"method"`
+			}
+			if json.Unmarshal(line, &probe) == nil && probe.Method == "_daemon_logs" {
+				d.streamLogs(conn)
+				return
+			}
 			resp := d.handleRaw(line)
 			resp = append(resp, '\n')
 			if _, werr := conn.Write(resp); werr != nil {
