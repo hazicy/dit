@@ -275,6 +275,8 @@ internal data class RtQuota(
 }
 
 internal data class RtRouteMatch(
+    val index: Int?,
+    val generation: Long?,
     val ruleType: String,
     val rulePayload: String,
     val proxy: String,
@@ -282,6 +284,8 @@ internal data class RtRouteMatch(
 ) {
     companion object {
         fun decode(o: JSONObject) = RtRouteMatch(
+            index = if (o.isNull("index")) null else (o.get("index") as Number).toInt(),
+            generation = if (o.isNull("generation")) null else (o.get("generation") as Number).toLong(),
             ruleType = o.get("RuleType") as String,
             rulePayload = o.get("RulePayload") as String,
             proxy = o.get("Proxy") as String,

@@ -38,7 +38,7 @@ struct SettingsEditor: View {
                 original: runtime.upstreams,
                 validate: { $0.isEmpty ? "请至少保留一个服务器" : nil }
             ) { entries in
-                saved(try await store.apiApply(RtOverrides(servers: entries)))
+                saved(try await store.applyOverrides(RtOverrides(servers: entries)))
             }
         } else {
             singleField
@@ -99,7 +99,7 @@ struct SettingsEditor: View {
                     if result.isEmpty { result = "未找到记录" }
                 } else {
                     let patch = RtOverrides(testURL: value)
-                    saved(try await store.apiApply(patch))
+                    saved(try await store.applyOverrides(patch))
                     dismiss()
                 }
             } catch {

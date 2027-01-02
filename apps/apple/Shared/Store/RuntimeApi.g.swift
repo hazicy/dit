@@ -240,11 +240,15 @@ struct RtQuota: Codable, Sendable {
 }
 
 struct RtRouteMatch: Codable, Sendable {
+    let index: Int?
+    let generation: UInt64?
     let ruleType: String
     let rulePayload: String
     let proxy: String
     let resolved: String
     enum CodingKeys: String, CodingKey {
+        case index = "index"
+        case generation = "generation"
         case ruleType = "RuleType"
         case rulePayload = "RulePayload"
         case proxy = "Proxy"

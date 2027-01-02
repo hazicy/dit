@@ -85,16 +85,8 @@ struct Node: Identifiable, Hashable {
     let protocolName: String
 }
 
-struct RuleItem: Identifiable, Hashable, Decodable {
+extension RtRule: Identifiable {
     var id: Int { index }
-    let index: Int
-    let generation: UInt64
-    let disabled: Bool
-    let hits: UInt64
-    let type: String
-    let payload: String
-    let proxy: String
-    let size: Int?
 }
 
 struct ProxyGroup: Identifiable, Hashable, Decodable {

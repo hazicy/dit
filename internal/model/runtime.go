@@ -37,6 +37,9 @@ type Runtime struct {
 	VPN, TCP, Unified, DNS, IPv6, Fake, Sniffer, Override bool
 }
 type RouteMatch struct {
+	// Only actual rule matches have an index and a configuration generation.
+	Index                                  *int    `json:"index,omitempty"`
+	Generation                             *uint64 `json:"generation,omitempty"`
 	RuleType, RulePayload, Proxy, Resolved string
 }
 type Probe struct {

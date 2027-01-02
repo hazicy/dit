@@ -121,6 +121,8 @@ internal sealed record RtQuota(
     [property: JsonPropertyName("Expire")] long Expire);
 
 internal sealed record RtRouteMatch(
+    [property: JsonPropertyName("index")] int? Index,
+    [property: JsonPropertyName("generation")] ulong? Generation,
     [property: JsonPropertyName("RuleType")] string RuleType,
     [property: JsonPropertyName("RulePayload")] string RulePayload,
     [property: JsonPropertyName("Proxy")] string Proxy,

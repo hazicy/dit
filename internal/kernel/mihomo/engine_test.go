@@ -93,6 +93,49 @@ func TestReloadPreservesSession(t *testing.T) {
 	if err != nil || len(rules) != 1 || rules[0].Proxy != "DIRECT" || done != e.Done() {
 		t.Fatalf("reload: %v %v", rules, err)
 	}
+
+	t.Run("simulation preserves counters", func(t *testing.T) {
+		if err := e.Reload("mode: rule\nrules: ['DOMAIN,example.org,REJECT', 'DOMAIN,example.org,REJECT']", nil); err != nil {
+			t.Fatal(err)
+		}
+		before, err := e.Rules()
+		if err != nil || len(before) != 2 {
+			t.Fatalf("rules: %v %v", before, err)
+		}
+		check := func(host, want string, index int) {
+			t.Helper()
+			got, err := e.MatchRule(host)
+			if err != nil || got.Proxy != want {
+				t.Fatalf("match %s: %v %v", host, got, err)
+			}
+			if index < 0 {
+				if got.Index != nil || got.Generation != nil {
+					t.Fatalf("fallback identified a rule: %+v", got)
+				}
+			} else if got.Index == nil || *got.Index != index || got.Generation == nil || *got.Generation != before[index].Generation {
+				t.Fatalf("expected rule %d in generation %d, got %+v", index, before[index].Generation, got)
+			}
+		}
+		check("example.org", "REJECT", 0)
+		check("example.net", "DIRECT", -1)
+		if err := e.SetRule(model.RuleChange{Index: 0, Generation: before[0].Generation, Disabled: true}); err != nil {
+			t.Fatal(err)
+		}
+		check("example.org", "REJECT", 1)
+		if err := e.SetMode(routing.ModeDirect); err != nil {
+			t.Fatal(err)
+		}
+		check("example.org", "DIRECT", -1)
+		after, err := e.Rules()
+		if err != nil || len(after) != len(before) {
+			t.Fatalf("rules: %v %v", after, err)
+		}
+		for i, r := range after {
+			if r.Hits != before[i].Hits || r.Misses != before[i].Misses {
+				t.Fatalf("simulation changed counters: %v -> %v", before[i], r)
+			}
+		}
+	})
 }
 
 func TestOverlayInheritsProfileAndProtectsVPN(t *testing.T) {

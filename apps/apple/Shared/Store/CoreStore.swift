@@ -19,7 +19,8 @@ final class CoreStore {
     var connections: [Connection] = []
     var subscriptionDetails: [String: RtDetail] = [:]
     var logs: [LogEntry] = []
-    var rules: [RuleItem] = []
+    private(set) var rules: [RtRule] = []
+    private(set) var rulesRevision = 0
     var kernelMemory: Int64 = 0
     var selectedNodeID: Int64? {
         didSet {
@@ -146,8 +147,11 @@ final class CoreStore {
             #endif
             if !daemonRunning && !daemonInstalled && !nodes.isEmpty {
                 Task { [weak self] in
-                    _ = try? await self?.apiStartCore()
-                    self?.reloadGroups()
+                    guard let self else { return }
+                    if (try? await self.apiStartCore()) == true {
+                        self.invalidateRules()
+                    }
+                    self.reloadGroups()
                 }
             }
             #else
@@ -159,6 +163,7 @@ final class CoreStore {
     }
 
     func reloadNodes() async throws {
+        invalidateRules()
         let list = try await apiNodes()
         let mapped = list.map { Node(id: $0.id, name: $0.name, subscription: $0.subscription, protocolName: $0.protocolName) }
         nodes = mapped
@@ -521,6 +526,7 @@ final class CoreStore {
         do {
             _ = try await self.apiSetTUNEnabled(enableTUN)
             _ = try await self.apiConnectAll()
+            self.invalidateRules()
         } catch {
             self.daemonRunning = false
             try? await Task.detached {
@@ -709,24 +715,40 @@ final class CoreStore {
         try await work()
     }
 
-    func reloadRules() {
-        Task {
-            do {
-                rules = try await apiRules().map { r in
-                    RuleItem(index: r.index, generation: r.generation, disabled: r.disabled,
-                             hits: r.hits, type: r.type, payload: r.payload, proxy: r.proxy, size: r.size)
-                }
-            } catch { rules = [] }
+    func applyOverrides(_ overrides: RtOverrides) async throws -> RtRuntime {
+        let runtime = try await apiApply(overrides)
+        invalidateRules()
+        return runtime
+    }
+
+    func refreshProviders() async throws {
+        _ = try await apiUpdateProviders()
+        invalidateRules()
+    }
+
+    private func invalidateRules() {
+        rulesRevision += 1
+    }
+
+    func reloadRules() async {
+        do {
+            let snapshot = try await apiRules()
+            guard !Task.isCancelled else { return }
+            rules = snapshot
+        } catch {
+            guard !Task.isCancelled else { return }
+            rules = []
+            if isConnected { showToast("读取规则失败：\(error.localizedDescription)") }
         }
     }
 
-    func toggleRule(_ rule: RuleItem) {
+    func toggleRule(_ rule: RtRule) {
         Task {
             let change = RtRuleChange(index: rule.index, generation: rule.generation, disabled: !rule.disabled)
             do {
                 _ = try await apiSetRule(change)
             } catch { showToast(error.localizedDescription) }
-            reloadRules()
+            invalidateRules()
         }
     }
 
@@ -764,7 +786,7 @@ final class CoreStore {
     func updateProviders() {
         Task {
             await perform { [self] in
-                _ = try await apiUpdateProviders()
+                try await refreshProviders()
                 showToast("已更新全部外部 Provider")
             }
         }

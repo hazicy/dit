@@ -132,9 +132,8 @@ func (e *EmbeddedEngine) MatchRule(target string) (model.RouteMatch, error) {
 		return model.RouteMatch{}, errors.New("invalid target host or IP")
 	}
 	e.mu.Lock()
-	active := e.active
-	e.mu.Unlock()
-	if !active {
+	defer e.mu.Unlock()
+	if !e.active {
 		return model.RouteMatch{}, errors.New("kernel is offline")
 	}
 
@@ -181,12 +180,18 @@ func (e *EmbeddedEngine) MatchRule(target string) (model.RouteMatch, error) {
 		meta.Host = host
 	}
 
-	for _, r := range tunnel.Rules() {
-		if w, ok := r.(constant.RuleWrapper); ok && w.IsDisabled() {
-			continue
+	generation := e.generation
+	for i, r := range tunnel.Rules() {
+		if w, ok := r.(constant.RuleWrapper); ok {
+			if w.IsDisabled() {
+				continue
+			}
+			// Simulations must not record traffic hits or misses.
+			r = w.Unwrap()
 		}
 		if matched, adapter := r.Match(&meta, constant.RuleMatchHelper{}); matched {
 			return model.RouteMatch{
+				Index: &i, Generation: &generation,
 				RuleType:    r.RuleType().String(),
 				RulePayload: r.Payload(),
 				Proxy:       adapter,

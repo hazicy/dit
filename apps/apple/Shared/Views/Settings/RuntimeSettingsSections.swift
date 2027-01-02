@@ -151,7 +151,7 @@ struct RuntimeSettingsSections: View {
                         run("GeoSite 已更新") { _ = try await store.apiUpdateGeoSite() }
                     }
                     SettingsActionRow(title: "全部提供者", button: "更新") {
-                        run("已更新全部提供者") { _ = try await store.apiUpdateProviders() }
+                        run("已更新全部提供者") { try await store.refreshProviders() }
                     }
                 }
                 if busy { ProgressView().controlSize(.small) }
@@ -170,7 +170,7 @@ struct RuntimeSettingsSections: View {
 
     private func apply(_ patch: RtOverrides) {
         run("设置已保存") {
-            let next = try await store.apiApply(patch)
+            let next = try await store.applyOverrides(patch)
             runtime = next
             mtuText = String(next.mtu >= 1280 ? next.mtu : 1500)
         }
