@@ -13,8 +13,12 @@ struct LogsView: View {
     @State private var searchText = ""
     @State private var clearedAt: String?
 
+    private var trimmedQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private var filteredLogs: [LogEntry] {
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let q = trimmedQuery.lowercased()
         return store.logs.filter { entry in
             let afterClear = clearedAt.map { entry.time > $0 } ?? true
             let levelMatch: Bool = switch entry.level.lowercased() {
@@ -45,9 +49,9 @@ struct LogsView: View {
         Group {
             if filteredLogs.isEmpty {
                 ContentUnavailableView {
-                    Label(searchText.isEmpty ? "暂无日志" : "没有匹配日志", image: searchText.isEmpty ? "lucide-file-text" : "lucide-search")
+                    Label(trimmedQuery.isEmpty ? "暂无日志" : "没有匹配日志", image: trimmedQuery.isEmpty ? "lucide-file-text" : "lucide-search")
                 } description: {
-                    Text(searchText.isEmpty ? "连接或操作后的内核诊断日志会显示在这里" : "尝试修改搜索关键词或级别筛选")
+                    Text(trimmedQuery.isEmpty ? "连接或操作后的内核诊断日志会显示在这里" : "尝试修改搜索关键词或级别筛选")
                 }
             } else {
                 #if os(macOS)
@@ -96,7 +100,7 @@ struct LogsView: View {
             }
         }
         .navigationTitle("日志")
-        .searchable(text: $searchText, prompt: "过滤日志")
+        .searchable(text: $searchText, prompt: "搜索日志")
         .toolbar {
             ToolbarItemGroup {
                 Menu {

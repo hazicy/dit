@@ -19,8 +19,12 @@ struct RulesView: View {
         }
     }
 
+    private var trimmedQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private var filteredRules: [RtRule] {
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let q = trimmedQuery.lowercased()
         var list = q.isEmpty ? store.rules : store.rules.filter {
             $0.type.lowercased().contains(q)
                 || $0.payload.lowercased().contains(q)
@@ -52,7 +56,7 @@ struct RulesView: View {
         }
         #endif
         .navigationTitle("规则")
-        .searchable(text: $searchText, prompt: "搜索类型、域名或策略")
+        .searchable(text: $searchText, prompt: "搜索规则")
         .toolbar {
             ToolbarItemGroup {
                 #if os(macOS)
@@ -194,9 +198,9 @@ struct RulesView: View {
     private func ruleContent(_ rules: [RtRule]) -> some View {
         if rules.isEmpty {
             ContentUnavailableView {
-                Label(searchText.isEmpty ? "暂无分流规则" : "没有匹配规则", image: searchText.isEmpty ? "lucide-route" : "lucide-search")
+                Label(trimmedQuery.isEmpty ? "暂无分流规则" : "没有匹配规则", image: trimmedQuery.isEmpty ? "lucide-route" : "lucide-search")
             } description: {
-                Text(searchText.isEmpty ? "连接代理后即可查看生效规则" : "尝试修改搜索关键词")
+                Text(trimmedQuery.isEmpty ? "连接代理后即可查看生效规则" : "尝试修改搜索关键词")
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -223,7 +227,7 @@ struct RulesView: View {
         let disabledCount = store.rules.filter(\.disabled).count
         let totalHits = store.rules.reduce(UInt64(0)) { $0 + $1.hits }
         var parts: [String] = []
-        if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if trimmedQuery.isEmpty {
             parts.append("共 \(count) 条规则")
         } else {
             parts.append("匹配 \(count) / \(store.rules.count) 条规则")
@@ -244,7 +248,7 @@ struct RulesView: View {
     #else
     private func mobileRules(_ rules: [RtRule]) -> some View {
         List {
-            Section(searchText.isEmpty ? "生效规则（共 \(store.rules.count) 条）" : "匹配规则（\(rules.count) / \(store.rules.count)）") {
+            Section(trimmedQuery.isEmpty ? "生效规则（共 \(store.rules.count) 条）" : "匹配规则（\(rules.count) / \(store.rules.count)）") {
                 ForEach(rules) { rule in
                     mobileRow(rule)
                 }

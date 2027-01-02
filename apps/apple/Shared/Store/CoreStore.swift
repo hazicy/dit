@@ -17,6 +17,7 @@ final class CoreStore {
     var nodes: [Node] = []
     var groups: [ProxyGroup] = []
     var connections: [Connection] = []
+    var liveTraffic: RtLiveTraffic?
     var subscriptionDetails: [String: RtDetail] = [:]
     var logs: [LogEntry] = []
     private(set) var rules: [RtRule] = []

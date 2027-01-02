@@ -70,6 +70,7 @@ struct MainView: View {
         case .dashboard: DashboardView(store: store)
         case .proxies: ProxiesView(store: store)
         case .connections: ConnectionsView(store: store)
+        case .traffic: TrafficAnalyticsView(store: store)
         case .rules: RulesView(store: store)
         case .logs: LogsView(store: store)
         case .subscriptions: SubscriptionsView(store: store)

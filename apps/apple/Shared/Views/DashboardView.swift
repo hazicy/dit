@@ -7,7 +7,15 @@ struct DashboardView: View {
         Form {
             Section {
                 heroHeader
+                #if os(macOS)
                 DashboardTrafficRow(traffic: store.traffic, isConnected: store.isConnected)
+                #else
+                NavigationLink {
+                    TrafficAnalyticsView(store: store)
+                } label: {
+                    DashboardTrafficRow(traffic: store.traffic, isConnected: store.isConnected)
+                }
+                #endif
             }
 
             Section("代理控制") {

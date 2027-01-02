@@ -123,7 +123,7 @@ struct ProxiesView: View {
             }
         }
         .navigationTitle("代理")
-        .searchable(text: $searchText, prompt: "搜索分组或节点")
+        .searchable(text: $searchText, prompt: "搜索节点")
         .sheet(isPresented: $showDetails) { HealthSheetView(store: store) }
         .toolbar {
             ToolbarItem { Button("节点健康") { showDetails = true } }
