@@ -17,9 +17,5 @@ func TCPDelay(ctx context.Context, host string, port uint16) (int64, error) {
 		return 0, err
 	}
 	_ = conn.Close()
-	ms := time.Since(start).Milliseconds()
-	if ms < 1 {
-		ms = 1
-	}
-	return ms, nil
+	return max(time.Since(start).Milliseconds(), 1), nil
 }

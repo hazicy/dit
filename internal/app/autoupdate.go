@@ -38,9 +38,7 @@ func (a *SubscriptionService) SetSubscriptionUpdateHours(id string, hours int) e
 	if hours > int((1<<63-1)/time.Hour) {
 		return fmt.Errorf("invalid update interval")
 	}
-	if hours < 0 {
-		hours = 0
-	}
+	hours = max(hours, 0)
 	if err := a.store.SetSubscriptionUpdateHours(id, hours); err != nil {
 		return err
 	}
