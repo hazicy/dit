@@ -2,7 +2,6 @@ import SwiftUI
 
 struct ProxiesView: View {
     @Bindable var store: CoreStore
-    @State private var showDetails = false
     @State private var searchText = ""
     @AppStorage("proxy_sort") private var sortModeRaw: Int = ProxySortMode.default.rawValue
     @State private var expandedGroups: Set<String> = []
@@ -105,6 +104,7 @@ struct ProxiesView: View {
                             LazyVGrid(columns: gridColumns, spacing: 10) {
                                 ForEach(filteredStandaloneNodes) { node in
                                     ProxyNodeCard(
+                                        store: store,
                                         name: node.name,
                                         typeLabel: node.protocolName.uppercased(),
                                         isSelected: store.selectedNodeID == node.id,
@@ -124,9 +124,7 @@ struct ProxiesView: View {
         }
         .navigationTitle("代理")
         .searchable(text: $searchText, prompt: "搜索节点")
-        .sheet(isPresented: $showDetails) { HealthSheetView(store: store) }
         .toolbar {
-            ToolbarItem { Button("节点健康") { showDetails = true } }
             if !store.groups.isEmpty || !store.nodes.isEmpty {
                 ToolbarItemGroup {
                     Button {
@@ -280,6 +278,7 @@ struct ProxiesView: View {
                             let typeLabel = rawType.isEmpty ? "策略" : rawType
                             let delay = store.delay(forProxy: name, in: group)
                             ProxyNodeCard(
+                                store: store,
                                 name: name,
                                 typeLabel: typeLabel,
                                 isSelected: group.now == name,
@@ -298,6 +297,7 @@ struct ProxiesView: View {
 }
 
 private struct ProxyNodeCard: View {
+    let store: CoreStore
     let name: String
     let typeLabel: String
     let isSelected: Bool
@@ -306,6 +306,7 @@ private struct ProxyNodeCard: View {
     let onTestDelay: (() -> Void)?
 
     @State private var isHovered = false
+    @State private var showHistory = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -354,6 +355,89 @@ private struct ProxyNodeCard: View {
         .contentShape(.rect(cornerRadius: 8))
         .onTapGesture { onSelect?() }
         .onHover { isHovered = onSelect != nil && $0 }
+        .contextMenu {
+            if let onTestDelay {
+                Button("测速") { onTestDelay() }
+                Button("测速历史") { showHistory = true }
+            }
+            Button("复制名称") {
+                Clipboard.copy(name)
+                store.showToast("已复制 \(name)")
+            }
+        }
+        .popover(isPresented: $showHistory) {
+            NodeHealthPopover(store: store, nodeName: name)
+        }
+    }
+}
+
+private struct NodeHealthPopover: View {
+    let store: CoreStore
+    let nodeName: String
+    @State private var health: RtHealth?
+    @State private var isLoading = true
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                if let health {
+                    Circle()
+                        .fill(health.samples.isEmpty ? Color.secondary : (health.alive ? Color.green : Color.red))
+                        .frame(width: 8, height: 8)
+                }
+                Text(nodeName)
+                    .font(.headline)
+                    .lineLimit(1)
+                Spacer(minLength: 12)
+                if let health {
+                    Text(health.samples.isEmpty ? "未测速" : (health.alive ? "可用" : "不可用"))
+                        .font(.caption)
+                        .foregroundStyle(health.samples.isEmpty ? Color.secondary : (health.alive ? Color.green : Color.red))
+                }
+            }
+
+            Divider()
+
+            if isLoading {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            } else if let error {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            } else if let samples = health?.samples, !samples.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(samples.reversed().enumerated()), id: \.offset) { _, s in
+                        HStack {
+                            Text(Date(timeIntervalSince1970: TimeInterval(s.at)).formatted(date: .omitted, time: .standard))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            DelayBadge(delay: Int64(s.delay))
+                        }
+                    }
+                }
+            } else {
+                Text("暂无测速历史")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 8)
+            }
+        }
+        .padding(14)
+        .frame(width: 240)
+        .task {
+            do {
+                let all = try await store.apiHealth()
+                health = all.first { $0.name == nodeName || $0.name.hasSuffix(" / \(nodeName)") }
+            } catch {
+                self.error = error.localizedDescription
+            }
+            isLoading = false
+        }
     }
 }
 
