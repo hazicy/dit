@@ -41,6 +41,7 @@ final class CoreStore {
     var daemonRunning: Bool = false
     var daemonInstalled: Bool = false
     var delays: [Int64: Int64] = [:]
+    var testingNodes: Set<Int64> = []
     var testingGroups: Set<String> = []
     var isTestingAll: Bool = false
     var vpnStatus: NEVPNStatus = .disconnected
@@ -422,6 +423,8 @@ final class CoreStore {
     }
 
     func testDelay(for nodeID: Int64) async {
+        guard testingNodes.insert(nodeID).inserted else { return }
+        defer { testingNodes.remove(nodeID) }
         let ms = (try? await apiTestDelay(nodeID)) ?? -1
         delays[nodeID] = ms
     }

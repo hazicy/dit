@@ -60,7 +60,10 @@ struct StatusDot: View {
 
 struct DelayBadge: View {
     let delay: Int64?
+    var isTesting: Bool = false
     var action: (() -> Void)?
+
+    @State private var isHovered = false
 
     private var text: String {
         guard let delay else { return "测速" }
@@ -79,13 +82,25 @@ struct DelayBadge: View {
             .font(.caption.weight(.medium))
             .monospacedDigit()
             .foregroundStyle(color)
+            .padding(.horizontal, action != nil ? 5 : 0)
+            .padding(.vertical, action != nil ? 2 : 0)
+            .background(
+                action != nil && isHovered ? AnyShapeStyle(.quaternary.opacity(0.75)) : AnyShapeStyle(.clear),
+                in: .rect(cornerRadius: 4)
+            )
             .contentShape(.rect)
     }
 
     var body: some View {
-        if let action {
+        if isTesting {
+            ProgressView()
+                .controlSize(.mini)
+                .frame(height: 16)
+        } else if let action {
             Button(action: action) { label }
                 .buttonStyle(.plain)
+                .onHover { isHovered = $0 }
+                .help("点击测速")
         } else {
             label
         }

@@ -109,6 +109,7 @@ struct ProxiesView: View {
                                         typeLabel: node.protocolName.uppercased(),
                                         isSelected: store.selectedNodeID == node.id,
                                         delay: store.delays[node.id],
+                                        isTesting: store.testingNodes.contains(node.id),
                                         onSelect: { store.selectedNodeID = node.id },
                                         onTestDelay: { Task { await store.testDelay(for: node.id) } }
                                     )
@@ -238,12 +239,15 @@ struct ProxiesView: View {
                     Button {
                         Task { await store.testGroupDelays(group) }
                     } label: {
-                        if isTesting {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image("lucide-zap")
-                                .foregroundStyle(.secondary)
+                        Group {
+                            if isTesting {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image("lucide-zap")
+                                    .foregroundStyle(.secondary)
+                            }
                         }
+                        .frame(width: 18, height: 18)
                     }
                     .buttonStyle(.borderless)
                     .disabled(isTesting)
@@ -283,6 +287,7 @@ struct ProxiesView: View {
                                 typeLabel: typeLabel,
                                 isSelected: group.now == name,
                                 delay: delay,
+                                isTesting: node.map { store.testingNodes.contains($0.id) } ?? false,
                                 onSelect: group.isSelectable ? { store.selectGroupProxy(group.name, name: name) } : nil,
                                 onTestDelay: node.map { n in { Task { await store.testDelay(for: n.id) } } }
                             )
@@ -302,6 +307,7 @@ private struct ProxyNodeCard: View {
     let typeLabel: String
     let isSelected: Bool
     let delay: Int64?
+    var isTesting: Bool = false
     let onSelect: (() -> Void)?
     let onTestDelay: (() -> Void)?
 
@@ -329,7 +335,7 @@ private struct ProxyNodeCard: View {
                     .lineLimit(1)
                 Spacer()
                 if let onTestDelay {
-                    DelayBadge(delay: delay, action: onTestDelay)
+                    DelayBadge(delay: delay, isTesting: isTesting, action: onTestDelay)
                 } else if let delay {
                     DelayBadge(delay: delay)
                 }
