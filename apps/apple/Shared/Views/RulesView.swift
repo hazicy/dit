@@ -85,55 +85,109 @@ struct RulesView: View {
     }
 
     private var routeTester: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 #if os(macOS)
-                Text("路由测试").foregroundStyle(.secondary)
-                TextField("输入域名或 IP:端口", text: targetBinding)
+                Image("lucide-route")
+                    .foregroundStyle(.secondary)
+                TextField("路由测试：输入域名或 IP:端口（如 openai.com）", text: targetBinding)
+                    .textFieldStyle(.roundedBorder)
                     .onSubmit { runMatch() }
-                if case .success(let m) = match {
-                    let route = m.resolved.isEmpty || m.resolved == m.proxy ? m.proxy : "\(m.proxy) → \(m.resolved)"
-                    let summary = "\(m.ruleType) \(m.rulePayload) → \(route)"
-                    Label(summary, systemImage: "checkmark.circle")
-                        .font(.callout)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .frame(maxWidth: 300, alignment: .leading)
-                        .help(summary)
-                } else if case .failure(let message) = match {
-                    Text(message).foregroundStyle(.red).lineLimit(1).help(message)
-                }
                 #else
                 TextField("路由模拟测试：输入域名或 IP:端口（如 openai.com）", text: targetBinding)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { runMatch() }
                 #endif
-                Button("测试") { runMatch() }
-                    .disabled(match.pendingTarget != nil || matchTarget.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-            #if !os(macOS)
-            if case .success(let m) = match {
-                HStack(spacing: 6) {
-                    Text(m.ruleType)
-                        .font(.caption.monospaced().weight(.semibold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(.quaternary, in: .rect(cornerRadius: 4))
-                    if !m.rulePayload.isEmpty {
-                        Text(m.rulePayload).font(.caption.monospaced())
+                Button {
+                    runMatch()
+                } label: {
+                    if match.pendingTarget != nil {
+                        ProgressView()
+                            .controlSize(.small)
+                            .frame(minWidth: 28)
+                    } else {
+                        Text("测试")
                     }
-                    Text("→").font(.caption).foregroundStyle(.secondary)
-                    Text(m.resolved.isEmpty || m.resolved == m.proxy ? m.proxy : "\(m.proxy) → \(m.resolved)")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(proxyColor(m.proxy))
                 }
-            } else if case .failure(let message) = match {
-                Text(message).font(.caption).foregroundStyle(.red)
+                .disabled(match.pendingTarget != nil || matchTarget.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            #endif
+            matchResultRow
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
+    }
+
+    @ViewBuilder
+    private var matchResultRow: some View {
+        if case .success(let m) = match {
+            let route = m.resolved.isEmpty || m.resolved == m.proxy ? m.proxy : "\(m.proxy) → \(m.resolved)"
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+                ruleTypeBadge(m.ruleType)
+                if !m.rulePayload.isEmpty {
+                    Text(m.rulePayload)
+                        .font(.caption.monospaced())
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Text("→")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(route)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(proxyColor(m.proxy))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button {
+                    match = .idle
+                } label: {
+                    Image("lucide-x")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .help("清除测试结果")
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(.quaternary.opacity(0.45), in: .rect(cornerRadius: 6))
+        } else if case .failure(let message) = match {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                Text(message)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .lineLimit(1)
+                    .help(message)
+                Spacer(minLength: 4)
+                Button {
+                    match = .idle
+                } label: {
+                    Image("lucide-x")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .help("清除")
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(.red.opacity(0.08), in: .rect(cornerRadius: 6))
+        }
+    }
+
+    private func ruleTypeBadge(_ type: String) -> some View {
+        Text(type)
+            .font(.caption.monospaced().weight(.medium))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 4))
+            .lineLimit(1)
     }
 
     @ViewBuilder
@@ -166,18 +220,26 @@ struct RulesView: View {
 
     #if os(macOS)
     private func ruleCount(_ count: Int) -> some View {
-        Group {
-            if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text("共 \(count) 条规则")
-            } else {
-                Text("匹配 \(count) 条，共 \(store.rules.count) 条规则")
-            }
+        let disabledCount = store.rules.filter(\.disabled).count
+        let totalHits = store.rules.reduce(UInt64(0)) { $0 + $1.hits }
+        var parts: [String] = []
+        if searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            parts.append("共 \(count) 条规则")
+        } else {
+            parts.append("匹配 \(count) / \(store.rules.count) 条规则")
         }
-        .font(.caption.monospacedDigit())
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-        .background(.bar)
+        if disabledCount > 0 {
+            parts.append("已禁用 \(disabledCount)")
+        }
+        if totalHits > 0 {
+            parts.append("总命中 \(totalHits.formatted())")
+        }
+        return Text(parts.joined(separator: " · "))
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(.bar)
     }
     #else
     private func mobileRules(_ rules: [RtRule]) -> some View {
@@ -273,31 +335,51 @@ struct RulesView: View {
     #if os(macOS)
     private func rulesTable(_ rules: [RtRule]) -> some View {
         Table(rules, selection: $selection) {
-            TableColumn("类型") { rule in
-                Text(rule.type).foregroundStyle(.secondary).help(rule.type)
+            TableColumn("#") { rule in
+                Text("\(rule.index + 1)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .opacity(rule.disabled ? 0.45 : 1)
             }
-            .width(min: 86, ideal: 100)
+            .width(34)
+            TableColumn("类型") { rule in
+                ruleTypeBadge(rule.type)
+                    .help(rule.type)
+                    .opacity(rule.disabled ? 0.45 : 1)
+            }
+            .width(min: 92, ideal: 110)
             TableColumn("规则内容") { rule in
-                HStack {
+                HStack(spacing: 6) {
                     Text(rule.payload)
                         .font(.callout.monospaced())
                         .truncationMode(.middle)
                         .help(rule.payload)
                     if let size = rule.size, size > 0 {
-                        Text("\(size) 条").font(.caption).foregroundStyle(.secondary)
+                        Text("\(size) 条")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(.quaternary.opacity(0.6), in: .capsule)
                     }
                 }
+                .opacity(rule.disabled ? 0.45 : 1)
             }
             .width(min: 140, ideal: 300)
             TableColumn("命中") { rule in
-                Text(rule.hits == 0 ? "" : rule.hits.formatted())
+                Text(rule.hits == 0 ? "–" : rule.hits.formatted())
                     .monospacedDigit()
+                    .foregroundStyle(rule.hits == 0 ? .tertiary : .primary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .opacity(rule.disabled ? 0.45 : 1)
             }
-            .width(64)
+            .width(56)
             TableColumn("策略") { rule in
                 Text(rule.proxy)
                     .foregroundStyle(proxyColor(rule.proxy))
                     .help(rule.proxy)
+                    .opacity(rule.disabled ? 0.45 : 1)
             }
             .width(min: 80, ideal: 116)
             TableColumn("启用") { rule in
@@ -306,10 +388,10 @@ struct RulesView: View {
                     set: { _ in store.toggleRule(rule) }
                 ))
                 .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.mini)
+                .toggleStyle(.checkbox)
+                .frame(maxWidth: .infinity, alignment: .center)
             }
-            .width(44)
+            .width(40)
         }
         .contextMenu(forSelectionType: Int.self) { ids in
             if let rule = rules.first(where: { ids.contains($0.id) }) {
